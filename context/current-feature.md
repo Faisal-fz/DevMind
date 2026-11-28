@@ -1,40 +1,18 @@
-# Current Feature: Rate Limiting for Auth
+# Current Feature
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-In Progress
+Completed
 
 ## Goals
 
 <!-- Goals & requirements -->
 
-- Rate limit auth flows to stop brute force, credential stuffing and abuse of email-sending endpoints
-- Use Upstash Redis with `@upstash/ratelimit` (sliding window), configured via `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`
-- Reusable utility in `src/lib/rate-limit.ts` that returns `{ success, remaining, reset }`
-- Limits:
-  - Credentials sign-in: 5 attempts / 15 min, keyed by IP + email
-  - Register: 3 attempts / 1 hour, keyed by IP
-  - Forgot password: 3 attempts / 1 hour, keyed by IP
-  - Reset password: 5 attempts / 15 min, keyed by IP
-  - Resend verification: 3 attempts / 15 min, keyed by IP + email
-- Get the IP from `x-forwarded-for` (Vercel), falling back to the request
-- API routes return 429 with `{ error: "Too many attempts. Please try again in X minutes." }` and a `Retry-After` header
-- Frontend shows the rate limit error to the user via toast
-- Fail open (allow the request) if Upstash is unavailable or not configured
-
 ## Notes
 
 <!-- Any extra notes -->
-
-- Spec: `context/features/rate-limiting-spec.md`
-- The spec lists everything as `/api/auth/*` routes, but in this codebase only register is an API route (`POST /api/auth/register`). Sign-in, forgot password, reset password and resend verification are server actions (`src/actions/auth.ts`, `src/actions/password-reset.ts`), so those return the rate limit error through the `{ success, data, error }` pattern instead of a 429; IP comes from `headers()` there
-- Limiting sign-in inside the server action (before `signIn`) avoids a custom NextAuth handler; the action is the only entry point the UI uses, but `/api/auth/callback/credentials` can still be posted to directly, so the limit may also belong in `authorize` in `src/auth.ts`
-- Closes the High "no rate limiting" finding in `docs/audit-results/AUTH_SECURITY_REVIEW.md`
-- Document the two env vars in `.env.example`
-- Upstash free tier (10k requests/day) is enough for auth limiting
-- Rate limiting middleware can come later
 
 ## History
 
@@ -59,3 +37,4 @@ In Progress
 - Forgot Password — "Forgot password?" link next to the sign-in password label (new `labelAction` prop on `FormField`); `/forgot-password` page (`ForgotPasswordForm`) calls `requestPasswordReset` in `src/actions/password-reset.ts`, which always returns the same message and only emails users with a password (GitHub-only accounts get none); reset email via Resend (`src/lib/email/password-reset-email.ts`); single-use 1h tokens with a 60s request cooldown in `VerificationToken` under a `password-reset:<email>` identifier, SHA-256 hash only, no migration (`src/lib/email/password-reset-token.ts`, token claimed with `deleteMany` before the password update so concurrent requests can't reuse it); `/reset-password?token=` page checks the token before showing `ResetPasswordForm`, `resetPassword` action bcrypt-hashes (cost 12) and redirects to `/sign-in?reset=1` ("Password updated" alert), `tokenInvalid` flag shows a "Request a new reset link" link only for bad/expired/used tokens; shared `newPasswordSchema` + `resetPasswordSchema` in `src/lib/validations/auth.ts`; `escapeHtml` moved to `src/lib/email/escape-html.ts`; existing sessions are not revoked on reset
 - Profile Page — `/profile` (added to the proxy matcher) sharing the dashboard shell via new `AppShell` (`src/components/layout/AppShell.tsx`); user info card (`UserAvatar` with new `fallbackClassName`, name, email, Email/GitHub badge, join date) and usage stats (total items, collections, per-type counts) loaded for the session user via `getUserProfile`/`getProfileStats` in `src/lib/db/profile.ts`; page redirects to `/sign-in` if the session's user no longer exists; `changePassword` and `deleteAccount` server actions in `src/actions/profile.ts`; change password (email accounts only, hidden for GitHub-only) in a shadcn Dialog with current-password check via `changePasswordSchema`, closes and shows a toast on success; delete account in a shadcn AlertDialog requiring the user to type `DELETE` (`DELETE_ACCOUNT_CONFIRMATION` in `src/lib/constants/auth.ts`, checked client and server side), deletes verification/reset tokens and the user in one transaction (cascades handle the rest), then signs out to `/sign-in?deleted=1`; Sonner toaster added to the root layout (dark only, `next-themes` removed); password reset identifier helper moved to `src/lib/email/token-identifiers.ts`; other sessions are not revoked on password change or delete (JWT)
 - Fix User Enumeration — fixes the two Medium findings from the auth audit (`docs/audit-results/AUTH_SECURITY_REVIEW.md`); credentials sign-in always runs bcrypt via `verifyPassword` in `src/lib/password.ts` (dummy cost-12 hash when the user is missing or GitHub-only); forgot-password and resend-verification send their emails with `after()` from `next/server` so latency is the same for every email; with verification on, `POST /api/auth/register` hashes before the lookup and returns the same `201 { email, verificationRequired }` for existing emails, emailing the owner instead (new verification link for unverified password accounts, otherwise an "account already exists" email from `src/lib/email/account-exists-email.ts` with a 60s cooldown under an `account-exists:<email>` `VerificationToken` identifier, no migration); response no longer includes `id`, `name` or `emailSent`, and `CheckInboxNotice` always shows "Check your inbox"; with verification off, register still returns 409 (accepted trade-off, no private channel to the owner); rate limiting (High) and the 72-byte password limit (Low) are still open
+- Rate Limiting for Auth — fixes the High rate limiting finding from the auth audit; `@upstash/ratelimit` + `@upstash/redis` sliding-window limits in `src/lib/rate-limit.ts` (`checkRateLimit` returns `{ success, remaining, reset }`, lazy per-limit clients under a `devmind:ratelimit:<name>` prefix, fails open when `UPSTASH_REDIS_REST_URL`/`UPSTASH_REDIS_REST_TOKEN` are missing, Upstash errors, or after a 2s timeout; IP from `x-forwarded-for` then `x-real-ip`; email part of keys is a SHA-256 hash); sign-in 5/15m by IP + email, checked in `authorize` in `src/auth.ts` so direct posts to `/api/auth/callback/credentials` are covered too (throws `RateLimitedError` with `RATE_LIMITED_CODE`, and `signInWithCredentials` only reads the reset via `getRateLimitReset`, so attempts aren't counted twice); `POST /api/auth/register` 3/1h by IP returns 429 with `Retry-After`; forgot password 3/1h and reset password 5/15m by IP, resend verification 3/15m by IP + email, as `rateLimited` results from their server actions; limits are checked after input validation and before any DB lookup; rate limit errors show as Sonner toasts instead of the inline alert (`useRateLimitToast` in `src/hooks/use-rate-limit-toast.ts`, with a ref so kept-mounted routes don't toast again; register form and `ResendVerificationButton` call `toast.error` directly); env vars documented in `.env.example`; successful sign-ins count toward the limit, `x-forwarded-for` is only trustworthy behind Vercel, and the 72-byte password limit (Low) is still open
