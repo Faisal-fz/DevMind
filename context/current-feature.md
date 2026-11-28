@@ -4,27 +4,15 @@
 
 <!-- Not Started|In Progress|Completed -->
 
-In Progress
+Completed
 
 ## Goals
 
 <!-- Goals & requirements -->
 
-Fix User Enumeration — fix the two Medium findings in `docs/audit-results/AUTH_SECURITY_REVIEW.md`.
-
-- **Sign-in timing:** always run `bcrypt.compare`, against a dummy hash when the user doesn't exist or has no password (GitHub-only), so response time doesn't show which emails have a password account
-- **Forgot password / resend verification timing:** send the email after the response with `after()` from `next/server`, so latency is the same whether or not the account qualifies
-- **Register response (verification on):** an existing email gets the same response as a new one (201, `{ email, verificationRequired }`), and the password is hashed in both cases to keep timing even
-  - Existing unverified account with a password: send a new verification link (respects the resend cooldown)
-  - Any other existing account: send an "account already exists" email with sign-in and forgot-password links, with a 60s cooldown stored in `VerificationToken` under an `account-exists:<email>` identifier (no migration)
-  - Emails sent with `after()`; the response no longer includes `id`, `name` or `emailSent`; `CheckInboxNotice` always shows "Check your inbox"
-- **Register response (verification off):** keeps the 409. There is no email step to tell the owner privately, so this is an accepted trade-off
-
 ## Notes
 
 <!-- Any extra notes -->
-
-- The High finding (rate limiting) and the Low finding (72-byte password limit) are out of scope and will be done later
 
 ## History
 
@@ -48,3 +36,4 @@ Fix User Enumeration — fix the two Medium findings in `docs/audit-results/AUTH
 - Email Verification Toggle — `EMAIL_VERIFICATION_ENABLED` env flag (on unless `"false"`), read via `isEmailVerificationEnabled()` in `src/lib/email/verification-config.ts`; when off, registration skips the Resend email and saves `emailVerified` as now (so re-enabling won't lock users out), credentials sign-in skips the `EmailNotVerifiedError` check, `resendVerificationEmail` returns its generic message without sending; register response adds `verificationRequired`, and the form resets itself then redirects to `/sign-in?registered=1` ("Account created" alert) instead of showing `CheckInboxNotice`; flag documented in `.env.example`
 - Forgot Password — "Forgot password?" link next to the sign-in password label (new `labelAction` prop on `FormField`); `/forgot-password` page (`ForgotPasswordForm`) calls `requestPasswordReset` in `src/actions/password-reset.ts`, which always returns the same message and only emails users with a password (GitHub-only accounts get none); reset email via Resend (`src/lib/email/password-reset-email.ts`); single-use 1h tokens with a 60s request cooldown in `VerificationToken` under a `password-reset:<email>` identifier, SHA-256 hash only, no migration (`src/lib/email/password-reset-token.ts`, token claimed with `deleteMany` before the password update so concurrent requests can't reuse it); `/reset-password?token=` page checks the token before showing `ResetPasswordForm`, `resetPassword` action bcrypt-hashes (cost 12) and redirects to `/sign-in?reset=1` ("Password updated" alert), `tokenInvalid` flag shows a "Request a new reset link" link only for bad/expired/used tokens; shared `newPasswordSchema` + `resetPasswordSchema` in `src/lib/validations/auth.ts`; `escapeHtml` moved to `src/lib/email/escape-html.ts`; existing sessions are not revoked on reset
 - Profile Page — `/profile` (added to the proxy matcher) sharing the dashboard shell via new `AppShell` (`src/components/layout/AppShell.tsx`); user info card (`UserAvatar` with new `fallbackClassName`, name, email, Email/GitHub badge, join date) and usage stats (total items, collections, per-type counts) loaded for the session user via `getUserProfile`/`getProfileStats` in `src/lib/db/profile.ts`; page redirects to `/sign-in` if the session's user no longer exists; `changePassword` and `deleteAccount` server actions in `src/actions/profile.ts`; change password (email accounts only, hidden for GitHub-only) in a shadcn Dialog with current-password check via `changePasswordSchema`, closes and shows a toast on success; delete account in a shadcn AlertDialog requiring the user to type `DELETE` (`DELETE_ACCOUNT_CONFIRMATION` in `src/lib/constants/auth.ts`, checked client and server side), deletes verification/reset tokens and the user in one transaction (cascades handle the rest), then signs out to `/sign-in?deleted=1`; Sonner toaster added to the root layout (dark only, `next-themes` removed); password reset identifier helper moved to `src/lib/email/token-identifiers.ts`; other sessions are not revoked on password change or delete (JWT)
+- Fix User Enumeration — fixes the two Medium findings from the auth audit (`docs/audit-results/AUTH_SECURITY_REVIEW.md`); credentials sign-in always runs bcrypt via `verifyPassword` in `src/lib/password.ts` (dummy cost-12 hash when the user is missing or GitHub-only); forgot-password and resend-verification send their emails with `after()` from `next/server` so latency is the same for every email; with verification on, `POST /api/auth/register` hashes before the lookup and returns the same `201 { email, verificationRequired }` for existing emails, emailing the owner instead (new verification link for unverified password accounts, otherwise an "account already exists" email from `src/lib/email/account-exists-email.ts` with a 60s cooldown under an `account-exists:<email>` `VerificationToken` identifier, no migration); response no longer includes `id`, `name` or `emailSent`, and `CheckInboxNotice` always shows "Check your inbox"; with verification off, register still returns 409 (accepted trade-off, no private channel to the owner); rate limiting (High) and the 72-byte password limit (Low) are still open
