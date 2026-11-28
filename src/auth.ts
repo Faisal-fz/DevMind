@@ -1,8 +1,8 @@
 import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { PrismaAdapter } from "@auth/prisma-adapter";
-import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
+import { verifyPassword } from "@/lib/password";
 import { isEmailVerificationEnabled } from "@/lib/email/verification-config";
 import { signInSchema } from "@/lib/validations/auth";
 import authConfig, { CREDENTIALS_FIELDS } from "./auth.config";
@@ -21,10 +21,10 @@ const credentialsProvider = Credentials({
 
     const { email, password } = parsed.data;
     const user = await prisma.user.findUnique({ where: { email } });
-    if (!user?.password) return null;
 
-    const isValid = await bcrypt.compare(password, user.password);
-    if (!isValid) return null;
+    // Always runs bcrypt, so timing doesn't reveal which emails have a password account
+    const isValid = await verifyPassword(password, user?.password);
+    if (!user || !isValid) return null;
 
     // Checked only after the password matches, so it doesn't reveal which emails exist
     if (!user.emailVerified && isEmailVerificationEnabled()) throw new EmailNotVerifiedError();

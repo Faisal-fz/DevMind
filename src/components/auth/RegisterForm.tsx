@@ -13,7 +13,6 @@ type FieldErrors = Partial<Record<RegisterField, string>>;
 
 interface RegisteredUser {
   email: string;
-  emailSent: boolean;
   verificationRequired: boolean;
 }
 
@@ -91,7 +90,7 @@ export default function RegisterForm() {
   }
 
   if (registered) {
-    return <CheckInboxNotice email={registered.email} emailSent={registered.emailSent} />;
+    return <CheckInboxNotice email={registered.email} />;
   }
 
   return (

@@ -2,6 +2,7 @@
 
 import bcrypt from "bcryptjs";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { BCRYPT_SALT_ROUNDS, emailSchema, resetPasswordSchema } from "@/lib/validations/auth";
 import { sendPasswordResetEmail } from "@/lib/email/password-reset-email";
@@ -50,8 +51,16 @@ export async function requestPasswordReset(
     });
 
     // GitHub-only accounts have no password to reset
-    if (user?.password && !(await isInPasswordResetCooldown(user.email))) {
-      await sendPasswordResetEmail(user.email, user.name);
+    if (user?.password) {
+      // Sent after the response, so timing doesn't reveal whether the account exists
+      after(async () => {
+        try {
+          if (await isInPasswordResetCooldown(user.email)) return;
+          await sendPasswordResetEmail(user.email, user.name);
+        } catch (error) {
+          console.error("Password reset email failed:", error);
+        }
+      });
     }
     return { success: true, data: { message: FORGOT_MESSAGE } };
   } catch (error) {

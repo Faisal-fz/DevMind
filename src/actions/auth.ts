@@ -1,5 +1,6 @@
 "use server";
 
+import { after } from "next/server";
 import { AuthError, CredentialsSignin } from "next-auth";
 import { EMAIL_NOT_VERIFIED_CODE, signIn, signOut } from "@/auth";
 import { prisma } from "@/lib/prisma";
@@ -97,9 +98,16 @@ export async function resendVerificationEmail(email: string): Promise<ResendVeri
       select: { email: true, name: true, password: true, emailVerified: true },
     });
 
-    const canResend = user?.password && !user.emailVerified;
-    if (canResend && !(await isInResendCooldown(user.email))) {
-      await sendVerificationEmail(user.email, user.name);
+    if (user?.password && !user.emailVerified) {
+      // Sent after the response, so timing doesn't reveal whether the account exists
+      after(async () => {
+        try {
+          if (await isInResendCooldown(user.email)) return;
+          await sendVerificationEmail(user.email, user.name);
+        } catch (error) {
+          console.error("Verification email failed:", error);
+        }
+      });
     }
     return { success: true, data: { message: RESEND_MESSAGE } };
   } catch (error) {

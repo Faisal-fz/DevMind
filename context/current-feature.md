@@ -4,15 +4,27 @@
 
 <!-- Not Started|In Progress|Completed -->
 
-Completed
+In Progress
 
 ## Goals
 
 <!-- Goals & requirements -->
 
+Fix User Enumeration — fix the two Medium findings in `docs/audit-results/AUTH_SECURITY_REVIEW.md`.
+
+- **Sign-in timing:** always run `bcrypt.compare`, against a dummy hash when the user doesn't exist or has no password (GitHub-only), so response time doesn't show which emails have a password account
+- **Forgot password / resend verification timing:** send the email after the response with `after()` from `next/server`, so latency is the same whether or not the account qualifies
+- **Register response (verification on):** an existing email gets the same response as a new one (201, `{ email, verificationRequired }`), and the password is hashed in both cases to keep timing even
+  - Existing unverified account with a password: send a new verification link (respects the resend cooldown)
+  - Any other existing account: send an "account already exists" email with sign-in and forgot-password links, with a 60s cooldown stored in `VerificationToken` under an `account-exists:<email>` identifier (no migration)
+  - Emails sent with `after()`; the response no longer includes `id`, `name` or `emailSent`; `CheckInboxNotice` always shows "Check your inbox"
+- **Register response (verification off):** keeps the 409. There is no email step to tell the owner privately, so this is an accepted trade-off
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- The High finding (rate limiting) and the Low finding (72-byte password limit) are out of scope and will be done later
 
 ## History
 

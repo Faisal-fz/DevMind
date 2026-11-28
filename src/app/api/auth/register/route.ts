@@ -1,25 +1,51 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import bcrypt from "bcryptjs";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { sendVerificationEmail } from "@/lib/email/verification-email";
+import { sendAccountExistsEmail } from "@/lib/email/account-exists-email";
+import { isInResendCooldown } from "@/lib/email/verification-token";
 import { isEmailVerificationEnabled } from "@/lib/email/verification-config";
 import { BCRYPT_SALT_ROUNDS, registerSchema } from "@/lib/validations/auth";
 
 interface RegisterResponse {
   success: boolean;
-  data?: {
-    id: string;
-    name: string | null;
-    email: string;
-    emailSent: boolean;
-    verificationRequired: boolean;
-  };
+  data?: { email: string; verificationRequired: boolean };
   error?: string;
 }
 
+interface ExistingUser {
+  email: string;
+  name: string | null;
+  password: string | null;
+  emailVerified: Date | null;
+}
+
+const USER_EXISTS_ERROR = "A user with this email already exists";
+
 function errorResponse(error: string, status: number) {
   return NextResponse.json<RegisterResponse>({ success: false, error }, { status });
+}
+
+function registeredResponse(email: string, verificationRequired: boolean) {
+  return NextResponse.json<RegisterResponse>(
+    { success: true, data: { email, verificationRequired } },
+    { status: 201 },
+  );
+}
+
+// Tells the real owner by email instead of telling whoever submitted the form
+async function notifyExistingAccount(user: ExistingUser): Promise<void> {
+  if (user.password && !user.emailVerified) {
+    if (!(await isInResendCooldown(user.email))) await sendVerificationEmail(user.email, user.name);
+    return;
+  }
+  await sendAccountExistsEmail(user.email, user.name);
+}
+
+// Emails go out after the response, so timing doesn't reveal whether the account exists
+function sendInBackground(task: () => Promise<unknown>) {
+  after(() => task().catch((error: unknown) => console.error("Registration email failed:", error)));
 }
 
 export async function POST(request: Request) {
@@ -36,15 +62,23 @@ export async function POST(request: Request) {
   }
 
   const { name, email, password } = parsed.data;
+  const verificationRequired = isEmailVerificationEnabled();
 
   try {
-    const existing = await prisma.user.findUnique({ where: { email }, select: { id: true } });
+    // Hashed before the lookup so new and existing emails take the same time
+    const hashedPassword = await bcrypt.hash(password, BCRYPT_SALT_ROUNDS);
+    const existing = await prisma.user.findUnique({
+      where: { email },
+      select: { email: true, name: true, password: true, emailVerified: true },
+    });
+
     if (existing) {
-      return errorResponse("A user with this email already exists", 409);
+      // Without verification there's no private way to tell the owner, so say it directly
+      if (!verificationRequired) return errorResponse(USER_EXISTS_ERROR, 409);
+      sendInBackground(() => notifyExistingAccount(existing));
+      return registeredResponse(email, true);
     }
 
-    const verificationRequired = isEmailVerificationEnabled();
-    const hashedPassword = await bcrypt.hash(password, BCRYPT_SALT_ROUNDS);
     const user = await prisma.user.create({
       // With verification off, mark the account verified so turning it back on won't lock it out
       data: {
@@ -53,24 +87,17 @@ export async function POST(request: Request) {
         password: hashedPassword,
         emailVerified: verificationRequired ? null : new Date(),
       },
-      select: { id: true, name: true, email: true },
+      select: { email: true, name: true },
     });
 
-    // A failed send doesn't undo the account; the user can request a new link
-    const emailSent = verificationRequired
-      ? await sendVerificationEmail(user.email, user.name).catch((error: unknown) => {
-          console.error("Verification email failed:", error);
-          return false;
-        })
-      : false;
-
-    return NextResponse.json<RegisterResponse>(
-      { success: true, data: { ...user, emailSent, verificationRequired } },
-      { status: 201 },
-    );
+    if (verificationRequired) sendInBackground(() => sendVerificationEmail(user.email, user.name));
+    return registeredResponse(user.email, verificationRequired);
   } catch (error) {
+    // Another request created this email between the lookup and the create
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      return errorResponse("A user with this email already exists", 409);
+      return verificationRequired
+        ? registeredResponse(email, true)
+        : errorResponse(USER_EXISTS_ERROR, 409);
     }
     console.error("Registration failed:", error);
     return errorResponse("Something went wrong. Please try again.", 500);
