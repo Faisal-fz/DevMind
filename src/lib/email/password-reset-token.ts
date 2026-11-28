@@ -1,12 +1,13 @@
 import { createHash, randomBytes } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { RESEND_COOLDOWN_SECONDS } from "@/lib/constants/auth";
+import {
+  PASSWORD_RESET_IDENTIFIER_PREFIX,
+  toPasswordResetIdentifier,
+} from "@/lib/email/token-identifiers";
 
 const TOKEN_TTL_MS = 60 * 60 * 1000;
 const RESEND_COOLDOWN_MS = RESEND_COOLDOWN_SECONDS * 1000;
-
-// Shares the VerificationToken table with email verification; the prefix keeps them apart
-const IDENTIFIER_PREFIX = "password-reset:";
 
 export type ResetTokenStatus = "valid" | "invalid" | "expired";
 
@@ -14,21 +15,17 @@ function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
-function toIdentifier(email: string): string {
-  return `${IDENTIFIER_PREFIX}${email}`;
-}
-
 async function findResetToken(token: string) {
   const record = await prisma.verificationToken.findUnique({
     where: { token: hashToken(token) },
   });
-  return record?.identifier.startsWith(IDENTIFIER_PREFIX) ? record : null;
+  return record?.identifier.startsWith(PASSWORD_RESET_IDENTIFIER_PREFIX) ? record : null;
 }
 
 /** Replaces any existing reset token for this email and returns the new raw token. */
 export async function createPasswordResetToken(email: string): Promise<string> {
   const token = randomBytes(32).toString("base64url");
-  const identifier = toIdentifier(email);
+  const identifier = toPasswordResetIdentifier(email);
   await prisma.$transaction([
     prisma.verificationToken.deleteMany({ where: { identifier } }),
     prisma.verificationToken.create({
@@ -45,7 +42,7 @@ export async function createPasswordResetToken(email: string): Promise<string> {
 /** True if a reset token was issued for this email within the resend cooldown. */
 export async function isInPasswordResetCooldown(email: string): Promise<boolean> {
   const latest = await prisma.verificationToken.findFirst({
-    where: { identifier: toIdentifier(email) },
+    where: { identifier: toPasswordResetIdentifier(email) },
     orderBy: { expires: "desc" },
     select: { expires: true },
   });
@@ -79,7 +76,7 @@ export async function resetPasswordWithToken(
   const claimed = await prisma.verificationToken.deleteMany({ where: { token: record.token } });
   if (claimed.count === 0) return "invalid";
 
-  const email = record.identifier.slice(IDENTIFIER_PREFIX.length);
+  const email = record.identifier.slice(PASSWORD_RESET_IDENTIFIER_PREFIX.length);
   const updated = await prisma.user.updateMany({
     where: { email, password: { not: null } },
     data: { password: passwordHash },

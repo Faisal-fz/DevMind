@@ -37,6 +37,7 @@ async function SignInOptions({ searchParams }: { searchParams: SignInSearchParam
   const verified = firstParam(params.verified) === "1";
   const verifyError = firstParam(params.verifyError);
   const passwordReset = firstParam(params.reset) === "1";
+  const accountDeleted = firstParam(params.deleted) === "1";
 
   return (
     <div className="space-y-4">
@@ -48,6 +49,9 @@ async function SignInOptions({ searchParams }: { searchParams: SignInSearchParam
       )}
       {passwordReset && (
         <FormAlert variant="success" message="Password updated. Sign in with your new password." />
+      )}
+      {accountDeleted && (
+        <FormAlert variant="success" message="Your account and all of its data have been deleted." />
       )}
       {verifyError && (
         <FormAlert message={VERIFY_ERROR_MESSAGES[verifyError] ?? VERIFY_ERROR_MESSAGES.invalid} />
