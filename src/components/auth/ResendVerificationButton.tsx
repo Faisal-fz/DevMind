@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import FormAlert from "@/components/auth/FormAlert";
 import { resendVerificationEmail } from "@/actions/auth";
@@ -32,6 +33,9 @@ export default function ResendVerificationButton({
       if (response.success && response.data) {
         setResult({ message: response.data.message, isError: false });
         setSecondsLeft(RESEND_COOLDOWN_SECONDS);
+      } else if (response.rateLimited && response.error) {
+        setResult(undefined);
+        toast.error(response.error);
       } else {
         setResult({ message: response.error ?? "Something went wrong.", isError: true });
       }

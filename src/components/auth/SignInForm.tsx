@@ -7,6 +7,7 @@ import FormField from "@/components/auth/FormField";
 import FormAlert from "@/components/auth/FormAlert";
 import ResendVerificationButton from "@/components/auth/ResendVerificationButton";
 import { signInWithCredentials, type SignInState } from "@/actions/auth";
+import { useRateLimitToast } from "@/hooks/use-rate-limit-toast";
 
 interface SignInFormProps {
   callbackUrl?: string;
@@ -16,10 +17,11 @@ const INITIAL_STATE: SignInState = {};
 
 export default function SignInForm({ callbackUrl }: SignInFormProps) {
   const [state, formAction, isPending] = useActionState(signInWithCredentials, INITIAL_STATE);
+  useRateLimitToast(state);
 
   return (
     <div className="space-y-4">
-      {state.error && <FormAlert message={state.error} />}
+      {state.error && !state.rateLimited && <FormAlert message={state.error} />}
       {state.unverified && state.email && (
         <ResendVerificationButton key={state.email} email={state.email} />
       )}

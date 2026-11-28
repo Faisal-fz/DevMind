@@ -6,11 +6,13 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import FormField from "@/components/auth/FormField";
 import FormAlert from "@/components/auth/FormAlert";
 import { requestPasswordReset, type ForgotPasswordState } from "@/actions/password-reset";
+import { useRateLimitToast } from "@/hooks/use-rate-limit-toast";
 
 const INITIAL_STATE: ForgotPasswordState = { success: false };
 
 export default function ForgotPasswordForm() {
   const [state, formAction, isPending] = useActionState(requestPasswordReset, INITIAL_STATE);
+  useRateLimitToast(state);
 
   if (state.success && state.data) {
     return (
@@ -28,7 +30,7 @@ export default function ForgotPasswordForm() {
 
   return (
     <form action={formAction} className="space-y-4" noValidate>
-      {state.error && <FormAlert message={state.error} />}
+      {state.error && !state.rateLimited && <FormAlert message={state.error} />}
       <FormField
         name="email"
         label="Email"

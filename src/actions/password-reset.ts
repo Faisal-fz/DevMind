@@ -1,9 +1,11 @@
 "use server";
 
 import bcrypt from "bcryptjs";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { checkRateLimit, getClientIp, rateLimitMessage } from "@/lib/rate-limit";
 import { BCRYPT_SALT_ROUNDS, emailSchema, resetPasswordSchema } from "@/lib/validations/auth";
 import { sendPasswordResetEmail } from "@/lib/email/password-reset-email";
 import {
@@ -19,11 +21,13 @@ export interface ForgotPasswordState {
   data?: { message: string };
   error?: string;
   email?: string;
+  rateLimited?: boolean;
 }
 
 export interface ResetPasswordState {
   success: boolean;
   error?: string;
+  rateLimited?: boolean;
   /** The reset link itself is invalid, expired or used, so the user needs a new one */
   tokenInvalid?: boolean;
   fieldErrors?: Partial<Record<ResetField, string>>;
@@ -43,6 +47,11 @@ export async function requestPasswordReset(
 
   const parsed = emailSchema.safeParse(email);
   if (!parsed.success) return { success: false, error: "Enter a valid email address.", email };
+
+  const limit = await checkRateLimit("forgotPassword", getClientIp(await headers()));
+  if (!limit.success) {
+    return { success: false, error: rateLimitMessage(limit.reset), email, rateLimited: true };
+  }
 
   try {
     const user = await prisma.user.findUnique({
@@ -89,6 +98,11 @@ export async function resetPassword(
       }
     }
     return { success: false, fieldErrors };
+  }
+
+  const limit = await checkRateLimit("resetPassword", getClientIp(await headers()));
+  if (!limit.success) {
+    return { success: false, error: rateLimitMessage(limit.reset), rateLimited: true };
   }
 
   let status: ResetTokenStatus;

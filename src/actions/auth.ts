@@ -1,9 +1,17 @@
 "use server";
 
+import { headers } from "next/headers";
 import { after } from "next/server";
 import { AuthError, CredentialsSignin } from "next-auth";
-import { EMAIL_NOT_VERIFIED_CODE, signIn, signOut } from "@/auth";
+import { EMAIL_NOT_VERIFIED_CODE, RATE_LIMITED_CODE, signIn, signOut } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import {
+  checkRateLimit,
+  getClientIp,
+  getRateLimitReset,
+  rateLimitKey,
+  rateLimitMessage,
+} from "@/lib/rate-limit";
 import { emailSchema, signInSchema } from "@/lib/validations/auth";
 import { sendVerificationEmail } from "@/lib/email/verification-email";
 import { isInResendCooldown } from "@/lib/email/verification-token";
@@ -16,12 +24,14 @@ export interface SignInState {
   fieldErrors?: Partial<Record<"email" | "password", string>>;
   email?: string;
   unverified?: boolean;
+  rateLimited?: boolean;
 }
 
 export interface ResendVerificationResult {
   success: boolean;
   data?: { message: string };
   error?: string;
+  rateLimited?: boolean;
 }
 
 // Only allow same-site relative paths to prevent open redirects
@@ -60,6 +70,12 @@ export async function signInWithCredentials(
     });
     return {};
   } catch (error) {
+    if (error instanceof CredentialsSignin && error.code === RATE_LIMITED_CODE) {
+      // The limit is enforced in authorize(); this only reads when it resets
+      const key = rateLimitKey(getClientIp(await headers()), parsed.data.email);
+      const reset = await getRateLimitReset("signIn", key);
+      return { error: rateLimitMessage(reset), email, rateLimited: true };
+    }
     if (error instanceof CredentialsSignin && error.code === EMAIL_NOT_VERIFIED_CODE) {
       return {
         error: "Please verify your email before signing in. Check your inbox for the link.",
@@ -91,6 +107,12 @@ export async function resendVerificationEmail(email: string): Promise<ResendVeri
   const parsed = emailSchema.safeParse(email);
   if (!parsed.success) return { success: false, error: "Enter a valid email address." };
   if (!isEmailVerificationEnabled()) return { success: true, data: { message: RESEND_MESSAGE } };
+
+  const key = rateLimitKey(getClientIp(await headers()), parsed.data);
+  const limit = await checkRateLimit("resendVerification", key);
+  if (!limit.success) {
+    return { success: false, error: rateLimitMessage(limit.reset), rateLimited: true };
+  }
 
   try {
     const user = await prisma.user.findUnique({

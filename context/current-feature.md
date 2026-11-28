@@ -1,18 +1,40 @@
-# Current Feature
+# Current Feature: Rate Limiting for Auth
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-Completed
+In Progress
 
 ## Goals
 
 <!-- Goals & requirements -->
 
+- Rate limit auth flows to stop brute force, credential stuffing and abuse of email-sending endpoints
+- Use Upstash Redis with `@upstash/ratelimit` (sliding window), configured via `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`
+- Reusable utility in `src/lib/rate-limit.ts` that returns `{ success, remaining, reset }`
+- Limits:
+  - Credentials sign-in: 5 attempts / 15 min, keyed by IP + email
+  - Register: 3 attempts / 1 hour, keyed by IP
+  - Forgot password: 3 attempts / 1 hour, keyed by IP
+  - Reset password: 5 attempts / 15 min, keyed by IP
+  - Resend verification: 3 attempts / 15 min, keyed by IP + email
+- Get the IP from `x-forwarded-for` (Vercel), falling back to the request
+- API routes return 429 with `{ error: "Too many attempts. Please try again in X minutes." }` and a `Retry-After` header
+- Frontend shows the rate limit error to the user via toast
+- Fail open (allow the request) if Upstash is unavailable or not configured
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- Spec: `context/features/rate-limiting-spec.md`
+- The spec lists everything as `/api/auth/*` routes, but in this codebase only register is an API route (`POST /api/auth/register`). Sign-in, forgot password, reset password and resend verification are server actions (`src/actions/auth.ts`, `src/actions/password-reset.ts`), so those return the rate limit error through the `{ success, data, error }` pattern instead of a 429; IP comes from `headers()` there
+- Limiting sign-in inside the server action (before `signIn`) avoids a custom NextAuth handler; the action is the only entry point the UI uses, but `/api/auth/callback/credentials` can still be posted to directly, so the limit may also belong in `authorize` in `src/auth.ts`
+- Closes the High "no rate limiting" finding in `docs/audit-results/AUTH_SECURITY_REVIEW.md`
+- Document the two env vars in `.env.example`
+- Upstash free tier (10k requests/day) is enough for auth limiting
+- Rate limiting middleware can come later
 
 ## History
 

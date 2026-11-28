@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import FormField from "@/components/auth/FormField";
 import FormAlert from "@/components/auth/FormAlert";
@@ -67,6 +68,12 @@ export default function RegisterForm() {
         body: JSON.stringify(values),
       });
       const result: RegisterResponse = await response.json();
+
+      if (response.status === 429) {
+        toast.error(result.error ?? "Too many attempts. Please try again later.");
+        setIsPending(false);
+        return;
+      }
 
       if (!response.ok || !result.success || !result.data) {
         setError(result.error ?? "Registration failed. Please try again.");

@@ -7,6 +7,12 @@ import { sendAccountExistsEmail } from "@/lib/email/account-exists-email";
 import { isInResendCooldown } from "@/lib/email/verification-token";
 import { isEmailVerificationEnabled } from "@/lib/email/verification-config";
 import { BCRYPT_SALT_ROUNDS, registerSchema } from "@/lib/validations/auth";
+import {
+  checkRateLimit,
+  getClientIp,
+  rateLimitMessage,
+  retryAfterSeconds,
+} from "@/lib/rate-limit";
 
 interface RegisterResponse {
   success: boolean;
@@ -25,6 +31,13 @@ const USER_EXISTS_ERROR = "A user with this email already exists";
 
 function errorResponse(error: string, status: number) {
   return NextResponse.json<RegisterResponse>({ success: false, error }, { status });
+}
+
+function rateLimitedResponse(reset: number) {
+  return NextResponse.json<RegisterResponse>(
+    { success: false, error: rateLimitMessage(reset) },
+    { status: 429, headers: { "Retry-After": String(retryAfterSeconds(reset)) } },
+  );
 }
 
 function registeredResponse(email: string, verificationRequired: boolean) {
@@ -60,6 +73,9 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return errorResponse(parsed.error.issues[0]?.message ?? "Invalid input", 400);
   }
+
+  const limit = await checkRateLimit("register", getClientIp(request.headers));
+  if (!limit.success) return rateLimitedResponse(limit.reset);
 
   const { name, email, password } = parsed.data;
   const verificationRequired = isEmailVerificationEnabled();
