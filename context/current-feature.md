@@ -1,29 +1,18 @@
-# Current Feature: Items List View
+# Current Feature
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-In Progress
+Completed
 
 ## Goals
 
 <!-- Goals & requirements -->
 
-- Dynamic route `/items/[type]` (e.g. `/items/snippets`, `/items/notes`)
-- Fetch and display the signed-in user's items filtered by type
-- Responsive grid of `ItemCard` components, two columns on medium screens and up
-- Each card has a left border colored by its item type
-- Follow existing codebase patterns
-
 ## Notes
 
 <!-- Any extra notes -->
-
-- Spec: `context/features/item-list-view-spec.md`
-- Route slugs are the plural type names; sidebar links come from the helper in `src/lib/constants/item-types.ts` (`/items/${name}s`)
-- Reuse the existing `ItemCard` (`src/components/dashboard/ItemCard.tsx`, used by `PinnedItems`/`RecentItems`) and data helpers in `src/lib/db/items.ts`
-- Page should sit in the dashboard shell (`AppShell`) and be protected by the proxy like `/dashboard` and `/profile`
 
 ## History
 
@@ -49,3 +38,4 @@ In Progress
 - Profile Page — `/profile` (added to the proxy matcher) sharing the dashboard shell via new `AppShell` (`src/components/layout/AppShell.tsx`); user info card (`UserAvatar` with new `fallbackClassName`, name, email, Email/GitHub badge, join date) and usage stats (total items, collections, per-type counts) loaded for the session user via `getUserProfile`/`getProfileStats` in `src/lib/db/profile.ts`; page redirects to `/sign-in` if the session's user no longer exists; `changePassword` and `deleteAccount` server actions in `src/actions/profile.ts`; change password (email accounts only, hidden for GitHub-only) in a shadcn Dialog with current-password check via `changePasswordSchema`, closes and shows a toast on success; delete account in a shadcn AlertDialog requiring the user to type `DELETE` (`DELETE_ACCOUNT_CONFIRMATION` in `src/lib/constants/auth.ts`, checked client and server side), deletes verification/reset tokens and the user in one transaction (cascades handle the rest), then signs out to `/sign-in?deleted=1`; Sonner toaster added to the root layout (dark only, `next-themes` removed); password reset identifier helper moved to `src/lib/email/token-identifiers.ts`; other sessions are not revoked on password change or delete (JWT)
 - Fix User Enumeration — fixes the two Medium findings from the auth audit (`docs/audit-results/AUTH_SECURITY_REVIEW.md`); credentials sign-in always runs bcrypt via `verifyPassword` in `src/lib/password.ts` (dummy cost-12 hash when the user is missing or GitHub-only); forgot-password and resend-verification send their emails with `after()` from `next/server` so latency is the same for every email; with verification on, `POST /api/auth/register` hashes before the lookup and returns the same `201 { email, verificationRequired }` for existing emails, emailing the owner instead (new verification link for unverified password accounts, otherwise an "account already exists" email from `src/lib/email/account-exists-email.ts` with a 60s cooldown under an `account-exists:<email>` `VerificationToken` identifier, no migration); response no longer includes `id`, `name` or `emailSent`, and `CheckInboxNotice` always shows "Check your inbox"; with verification off, register still returns 409 (accepted trade-off, no private channel to the owner); rate limiting (High) and the 72-byte password limit (Low) are still open
 - Rate Limiting for Auth — fixes the High rate limiting finding from the auth audit; `@upstash/ratelimit` + `@upstash/redis` sliding-window limits in `src/lib/rate-limit.ts` (`checkRateLimit` returns `{ success, remaining, reset }`, lazy per-limit clients under a `devmind:ratelimit:<name>` prefix, fails open when `UPSTASH_REDIS_REST_URL`/`UPSTASH_REDIS_REST_TOKEN` are missing, Upstash errors, or after a 2s timeout; IP from `x-forwarded-for` then `x-real-ip`; email part of keys is a SHA-256 hash); sign-in 5/15m by IP + email, checked in `authorize` in `src/auth.ts` so direct posts to `/api/auth/callback/credentials` are covered too (throws `RateLimitedError` with `RATE_LIMITED_CODE`, and `signInWithCredentials` only reads the reset via `getRateLimitReset`, so attempts aren't counted twice); `POST /api/auth/register` 3/1h by IP returns 429 with `Retry-After`; forgot password 3/1h and reset password 5/15m by IP, resend verification 3/15m by IP + email, as `rateLimited` results from their server actions; limits are checked after input validation and before any DB lookup; rate limit errors show as Sonner toasts instead of the inline alert (`useRateLimitToast` in `src/hooks/use-rate-limit-toast.ts`, with a ref so kept-mounted routes don't toast again; register form and `ResendVerificationButton` call `toast.error` directly); env vars documented in `.env.example`; successful sign-ins count toward the limit, `x-forwarded-for` is only trustworthy behind Vercel, and the 72-byte password limit (Low) is still open
+- Items List View — dynamic `/items/[type]` route (`src/app/items/[type]/page.tsx`) with its own `AppShell` layout and `/items/:path*` added to the proxy matcher; lists the session user's items for a system type via `getItemsByType(userId, typeName)` in `src/lib/db/items.ts` (pinned first, then most recently updated) in a responsive `ItemsList` grid (`src/components/items/ItemsList.tsx`, `grid-cols-1` then two columns from `md`, reusing `ItemCard` with its type-colored left border, empty message and skeleton); `generateStaticParams` prerenders the 7 type slugs, unknown slugs 404, params are read inside Suspense so navigation stays instant, per-type page titles; `getItemTypeSlug` and `getItemTypeNameFromSlug` helpers in `src/lib/constants/item-types.ts`; sidebar counts and dashboard still use `DEMO_USER_EMAIL`, so they only match this page for the demo user (follow-up fix)
