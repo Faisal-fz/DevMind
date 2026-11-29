@@ -15,6 +15,15 @@ export interface UpdateItemResult {
   fieldErrors?: Partial<Record<UpdateItemField, string>>;
 }
 
+export type CreateItemField = UpdateItemField | "type";
+
+export interface CreateItemResult {
+  success: boolean;
+  data?: ItemDetailData;
+  error?: string;
+  fieldErrors?: Partial<Record<CreateItemField, string>>;
+}
+
 export interface DeleteItemResult {
   success: boolean;
   data?: { id: string };

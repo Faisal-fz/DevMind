@@ -1,14 +1,26 @@
 import { describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ findFirst: vi.fn(), update: vi.fn(), deleteMany: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  findFirst: vi.fn(),
+  update: vi.fn(),
+  create: vi.fn(),
+  deleteMany: vi.fn(),
+  findFirstType: vi.fn(),
+}));
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
-    item: { findFirst: mocks.findFirst, update: mocks.update, deleteMany: mocks.deleteMany },
+    item: {
+      findFirst: mocks.findFirst,
+      update: mocks.update,
+      create: mocks.create,
+      deleteMany: mocks.deleteMany,
+    },
+    itemType: { findFirst: mocks.findFirstType },
   },
 }));
 
-import { deleteItem, getItemDetail, updateItem } from "./items";
+import { createItem, deleteItem, getItemDetail, updateItem } from "./items";
 
 const createdAt = new Date("2026-01-15T10:00:00Z");
 const updatedAt = new Date("2026-02-01T10:00:00Z");
@@ -168,6 +180,123 @@ describe("updateItem", () => {
     const item = await updateItem("user-1", "item-1", data);
 
     expect(item).toMatchObject({
+      id: "item-1",
+      typeName: "snippet",
+      tags: ["auth", "react"],
+      collections: [{ id: "col-1", name: "React Patterns" }],
+    });
+  });
+});
+
+describe("createItem", () => {
+  const data = {
+    type: "snippet" as const,
+    title: "useAuth",
+    description: "Auth hook",
+    content: "export function useAuth() {}",
+    url: "https://example.com",
+    language: "tsx",
+    tags: ["auth", "hooks"],
+  };
+
+  function createCall() {
+    return mocks.create.mock.calls[0][0];
+  }
+
+  it("looks up the system item type by name", async () => {
+    mocks.findFirstType.mockResolvedValue({ id: "type-snippet" });
+    mocks.create.mockResolvedValue(row);
+
+    await createItem("user-1", data);
+
+    expect(mocks.findFirstType).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { name: "snippet", isSystem: true } }),
+    );
+  });
+
+  it("returns null and creates nothing when the system type is missing", async () => {
+    mocks.findFirstType.mockResolvedValue(null);
+
+    await expect(createItem("user-1", data)).resolves.toBeNull();
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+
+  it("connects the user, type and tags", async () => {
+    mocks.findFirstType.mockResolvedValue({ id: "type-snippet" });
+    mocks.create.mockResolvedValue(row);
+
+    await createItem("user-1", data);
+
+    expect(createCall().data).toMatchObject({
+      user: { connect: { id: "user-1" } },
+      itemType: { connect: { id: "type-snippet" } },
+      tags: {
+        connectOrCreate: [
+          { where: { name: "auth" }, create: { name: "auth" } },
+          { where: { name: "hooks" }, create: { name: "hooks" } },
+        ],
+      },
+    });
+  });
+
+  it("saves a snippet as text with content and language but no URL", async () => {
+    mocks.findFirstType.mockResolvedValue({ id: "type-snippet" });
+    mocks.create.mockResolvedValue(row);
+
+    await createItem("user-1", data);
+
+    expect(createCall().data).toMatchObject({
+      title: "useAuth",
+      description: "Auth hook",
+      contentType: "TEXT",
+      content: "export function useAuth() {}",
+      language: "tsx",
+      url: null,
+    });
+  });
+
+  it("saves a link as a URL item without content or language", async () => {
+    mocks.findFirstType.mockResolvedValue({ id: "type-link" });
+    mocks.create.mockResolvedValue(row);
+
+    await createItem("user-1", { ...data, type: "link" });
+
+    expect(createCall().data).toMatchObject({
+      contentType: "URL",
+      content: null,
+      language: null,
+      url: "https://example.com",
+    });
+  });
+
+  it("saves content but not language for a note, and missing values as null", async () => {
+    mocks.findFirstType.mockResolvedValue({ id: "type-note" });
+    mocks.create.mockResolvedValue(row);
+
+    await createItem("user-1", {
+      type: "note",
+      title: "Note",
+      description: undefined,
+      content: "text",
+      language: "tsx",
+      tags: [],
+    });
+
+    expect(createCall().data).toMatchObject({
+      description: null,
+      contentType: "TEXT",
+      content: "text",
+      language: null,
+      url: null,
+      tags: { connectOrCreate: [] },
+    });
+  });
+
+  it("returns the created item flattened like getItemDetail", async () => {
+    mocks.findFirstType.mockResolvedValue({ id: "type-snippet" });
+    mocks.create.mockResolvedValue(row);
+
+    await expect(createItem("user-1", data)).resolves.toMatchObject({
       id: "item-1",
       typeName: "snippet",
       tags: ["auth", "react"],

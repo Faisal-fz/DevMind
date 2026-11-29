@@ -1,18 +1,34 @@
-# Current Feature
+# Current Feature: Item Create
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-Completed
+In Progress
 
 ## Goals
 
 <!-- Goals & requirements -->
 
+- "New Item" button in the top bar opens a shadcn Dialog for adding an item
+- Type selector with snippet, prompt, command, note and link
+- Fields shown based on the selected type:
+  - All types: title (required), description, tags
+  - snippet/command: content, language
+  - prompt/note: content
+  - link: URL (required)
+- `createItem` server action with Zod validation
+- `createItem` query function in `src/lib/db/items.ts`
+- On success: toast, close the modal and refresh
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- Spec: `context/features/item-create-spec.md`
+- File and image types are left out (they need R2 uploads, Pro-only)
+- Reuse what edit mode already has: `hasContentField`/`hasLanguageField`/`hasUrlField` in `src/lib/constants/item-types.ts`, `updateItemSchema` and `parseTagsInput` in `src/lib/validations/items.ts`, the tag connect-or-create pattern in the `updateItem` query, and the `{ success, data, error, fieldErrors }` result shape from `src/actions/items.ts`
+- Add Vitest tests for the new schema, query and action
 
 ## History
 

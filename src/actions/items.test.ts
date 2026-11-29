@@ -2,17 +2,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   auth: vi.fn(),
+  createItemQuery: vi.fn(),
   updateItemQuery: vi.fn(),
   deleteItemQuery: vi.fn(),
 }));
 
 vi.mock("@/auth", () => ({ auth: mocks.auth }));
 vi.mock("@/lib/db/items", () => ({
+  createItem: mocks.createItemQuery,
   updateItem: mocks.updateItemQuery,
   deleteItem: mocks.deleteItemQuery,
 }));
 
-import { deleteItem, updateItem } from "./items";
+import { createItem, deleteItem, updateItem } from "./items";
 
 const input = {
   title: "  useAuth Hook ",
@@ -44,6 +46,94 @@ const updated = {
 
 beforeEach(() => {
   mocks.auth.mockResolvedValue({ user: { id: "user-1" } });
+});
+
+describe("createItem", () => {
+  const createInput = { ...input, type: "snippet" };
+
+  it("returns field errors for invalid input without touching the database", async () => {
+    const result = await createItem({ ...createInput, type: "link", title: " ", url: "" });
+
+    expect(result).toEqual({
+      success: false,
+      error: "Please fix the highlighted fields.",
+      fieldErrors: { title: "Title is required", url: "URL is required" },
+    });
+    expect(mocks.auth).not.toHaveBeenCalled();
+    expect(mocks.createItemQuery).not.toHaveBeenCalled();
+  });
+
+  it("returns a type field error for a type that can't be created", async () => {
+    const result = await createItem({ ...createInput, type: "image" });
+
+    expect(result.fieldErrors).toEqual({ type: "Choose an item type" });
+    expect(mocks.createItemQuery).not.toHaveBeenCalled();
+  });
+
+  it("rejects a payload that isn't an object", async () => {
+    const result = await createItem(null);
+
+    expect(result.success).toBe(false);
+    expect(mocks.createItemQuery).not.toHaveBeenCalled();
+  });
+
+  it("returns an error when signed out", async () => {
+    mocks.auth.mockResolvedValue(null);
+
+    await expect(createItem(createInput)).resolves.toEqual({
+      success: false,
+      error: "Your session has expired. Please sign in again.",
+    });
+    expect(mocks.createItemQuery).not.toHaveBeenCalled();
+  });
+
+  it("passes the session user and parsed data to the query", async () => {
+    mocks.createItemQuery.mockResolvedValue(updated);
+
+    await createItem(createInput);
+
+    expect(mocks.createItemQuery).toHaveBeenCalledWith("user-1", {
+      type: "snippet",
+      title: "useAuth Hook",
+      description: null,
+      content: "export function useAuth() {}",
+      url: undefined,
+      language: "typescript",
+      tags: ["auth", "react"],
+    });
+  });
+
+  it("returns the created item with ISO date strings", async () => {
+    mocks.createItemQuery.mockResolvedValue(updated);
+
+    await expect(createItem(createInput)).resolves.toEqual({
+      success: true,
+      data: {
+        ...updated,
+        createdAt: "2026-01-15T10:00:00.000Z",
+        updatedAt: "2026-02-01T10:00:00.000Z",
+      },
+    });
+  });
+
+  it("returns a generic error when the item type is missing", async () => {
+    mocks.createItemQuery.mockResolvedValue(null);
+
+    await expect(createItem(createInput)).resolves.toEqual({
+      success: false,
+      error: "Something went wrong. Please try again.",
+    });
+  });
+
+  it("returns a generic error when the database fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.createItemQuery.mockRejectedValue(new Error("db down"));
+
+    await expect(createItem(createInput)).resolves.toEqual({
+      success: false,
+      error: "Something went wrong. Please try again.",
+    });
+  });
 });
 
 describe("updateItem", () => {

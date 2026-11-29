@@ -86,6 +86,11 @@ export function hasUrlField(name: string): boolean {
   return URL_ITEM_TYPES.includes(name);
 }
 
+// Types that can be created from the New Item dialog (file and image need uploads)
+export const CREATABLE_ITEM_TYPES = ["snippet", "prompt", "command", "note", "link"] as const;
+
+export type CreatableItemType = (typeof CREATABLE_ITEM_TYPES)[number];
+
 export function isItemTypeName(name: string): name is ItemTypeName {
   return name in ITEM_TYPE_ICONS;
 }

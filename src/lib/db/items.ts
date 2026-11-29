@@ -7,7 +7,7 @@ import {
   hasLanguageField,
   hasUrlField,
 } from "@/lib/constants/item-types";
-import type { UpdateItemData } from "@/lib/validations/items";
+import type { CreateItemData, UpdateItemData } from "@/lib/validations/items";
 
 const RECENT_ITEMS_LIMIT = 10;
 
@@ -171,6 +171,33 @@ export async function updateItem(
       ...toUpdateFields(existing.itemType.name, data),
       tags: {
         set: [],
+        connectOrCreate: data.tags.map((name) => ({ where: { name }, create: { name } })),
+      },
+    },
+    select: ITEM_DETAIL_SELECT,
+  });
+  return toItemDetail(item);
+}
+
+// Only the fields the type uses are saved. Returns null if the system type is missing.
+export async function createItem(userId: string, data: CreateItemData): Promise<ItemDetail | null> {
+  const itemType = await prisma.itemType.findFirst({
+    where: { name: data.type, isSystem: true },
+    select: { id: true },
+  });
+  if (!itemType) return null;
+
+  const item = await prisma.item.create({
+    data: {
+      title: data.title,
+      description: data.description ?? null,
+      contentType: hasUrlField(data.type) ? "URL" : "TEXT",
+      content: hasContentField(data.type) ? (data.content ?? null) : null,
+      language: hasLanguageField(data.type) ? (data.language ?? null) : null,
+      url: hasUrlField(data.type) ? (data.url ?? null) : null,
+      user: { connect: { id: userId } },
+      itemType: { connect: { id: itemType.id } },
+      tags: {
         connectOrCreate: data.tags.map((name) => ({ where: { name }, create: { name } })),
       },
     },

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CREATABLE_ITEM_TYPES, hasUrlField } from "@/lib/constants/item-types";
 
 // An empty field clears the value, so "" is saved as null
 function emptyToNull(value: string | null | undefined): string | null | undefined {
@@ -43,6 +44,19 @@ export const updateItemSchema = z.object({
 
 export type UpdateItemInput = z.input<typeof updateItemSchema>;
 export type UpdateItemData = z.output<typeof updateItemSchema>;
+
+export const createItemSchema = updateItemSchema
+  .extend({
+    type: z.enum(CREATABLE_ITEM_TYPES, { error: "Choose an item type" }),
+  })
+  .superRefine((data, ctx) => {
+    if (hasUrlField(data.type) && !data.url) {
+      ctx.addIssue({ code: "custom", path: ["url"], message: "URL is required" });
+    }
+  });
+
+export type CreateItemInput = z.input<typeof createItemSchema>;
+export type CreateItemData = z.output<typeof createItemSchema>;
 
 // Splits the comma-separated tags field into trimmed, non-empty tag names
 export function parseTagsInput(value: string): string[] {

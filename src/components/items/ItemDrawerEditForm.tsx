@@ -1,14 +1,14 @@
 "use client";
 
-import { useId, useState, useTransition, type ReactNode, type SubmitEvent } from "react";
+import { useState, useTransition, type SubmitEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Check, X } from "lucide-react";
 import { toast } from "sonner";
 import { updateItem } from "@/actions/items";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import ItemFormField from "@/components/items/ItemFormField";
 import { ItemDrawerMeta } from "@/components/items/ItemDrawerDetails";
 import { hasContentField, hasLanguageField, hasUrlField } from "@/lib/constants/item-types";
 import { parseTagsInput, type UpdateItemInput } from "@/lib/validations/items";
@@ -93,7 +93,7 @@ export default function ItemDrawerEditForm({ item, onCancel, onSaved }: ItemDraw
       </div>
 
       <div className="flex-1 space-y-5 overflow-y-auto p-6">
-        <EditField label="Title" error={fieldErrors.title}>
+        <ItemFormField label="Title" error={fieldErrors.title}>
           {(props) => (
             <Input
               {...props}
@@ -102,9 +102,9 @@ export default function ItemDrawerEditForm({ item, onCancel, onSaved }: ItemDraw
               onChange={(event) => setValue("title", event.target.value)}
             />
           )}
-        </EditField>
+        </ItemFormField>
 
-        <EditField label="Description" error={fieldErrors.description}>
+        <ItemFormField label="Description" error={fieldErrors.description}>
           {(props) => (
             <Textarea
               {...props}
@@ -113,10 +113,10 @@ export default function ItemDrawerEditForm({ item, onCancel, onSaved }: ItemDraw
               onChange={(event) => setValue("description", event.target.value)}
             />
           )}
-        </EditField>
+        </ItemFormField>
 
         {hasContentField(item.typeName) && (
-          <EditField label="Content" error={fieldErrors.content}>
+          <ItemFormField label="Content" error={fieldErrors.content}>
             {(props) => (
               <Textarea
                 {...props}
@@ -127,11 +127,11 @@ export default function ItemDrawerEditForm({ item, onCancel, onSaved }: ItemDraw
                 onChange={(event) => setValue("content", event.target.value)}
               />
             )}
-          </EditField>
+          </ItemFormField>
         )}
 
         {hasLanguageField(item.typeName) && (
-          <EditField label="Language" error={fieldErrors.language}>
+          <ItemFormField label="Language" error={fieldErrors.language}>
             {(props) => (
               <Input
                 {...props}
@@ -140,11 +140,11 @@ export default function ItemDrawerEditForm({ item, onCancel, onSaved }: ItemDraw
                 onChange={(event) => setValue("language", event.target.value)}
               />
             )}
-          </EditField>
+          </ItemFormField>
         )}
 
         {hasUrlField(item.typeName) && (
-          <EditField label="URL" error={fieldErrors.url}>
+          <ItemFormField label="URL" error={fieldErrors.url}>
             {(props) => (
               <Input
                 {...props}
@@ -154,10 +154,10 @@ export default function ItemDrawerEditForm({ item, onCancel, onSaved }: ItemDraw
                 onChange={(event) => setValue("url", event.target.value)}
               />
             )}
-          </EditField>
+          </ItemFormField>
         )}
 
-        <EditField label="Tags" hint="Separate tags with commas" error={fieldErrors.tags}>
+        <ItemFormField label="Tags" hint="Separate tags with commas" error={fieldErrors.tags}>
           {(props) => (
             <Input
               {...props}
@@ -166,48 +166,12 @@ export default function ItemDrawerEditForm({ item, onCancel, onSaved }: ItemDraw
               onChange={(event) => setValue("tags", event.target.value)}
             />
           )}
-        </EditField>
+        </ItemFormField>
 
         <div className="space-y-6 border-t pt-6">
           <ItemDrawerMeta item={item} />
         </div>
       </div>
     </form>
-  );
-}
-
-interface EditFieldControlProps {
-  id: string;
-  "aria-invalid"?: true;
-  "aria-describedby"?: string;
-}
-
-interface EditFieldProps {
-  label: string;
-  hint?: string;
-  error?: string;
-  children: (props: EditFieldControlProps) => ReactNode;
-}
-
-function EditField({ label, hint, error, children }: EditFieldProps) {
-  // Unique ids: Next keeps previously visited routes mounted (hidden), so plain ids can collide
-  const id = useId();
-  const messageId = `${id}-message`;
-  const message = error ?? hint;
-
-  return (
-    <div className="space-y-1.5">
-      <Label htmlFor={id}>{label}</Label>
-      {children({
-        id,
-        "aria-invalid": error ? true : undefined,
-        "aria-describedby": message ? messageId : undefined,
-      })}
-      {message && (
-        <p id={messageId} className={error ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>
-          {message}
-        </p>
-      )}
-    </div>
   );
 }

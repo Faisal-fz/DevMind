@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseTagsInput, updateItemSchema } from "./items";
+import { createItemSchema, parseTagsInput, updateItemSchema } from "./items";
 
 const valid = { title: "useAuth Hook", tags: [] };
 
@@ -77,6 +77,50 @@ describe("updateItemSchema", () => {
   it("requires tags to be an array", () => {
     expect(updateItemSchema.safeParse({ title: "Hook" }).success).toBe(false);
     expect(updateItemSchema.safeParse({ title: "Hook", tags: "react" }).success).toBe(false);
+  });
+});
+
+describe("createItemSchema", () => {
+  it("accepts each creatable type", () => {
+    for (const type of ["snippet", "prompt", "command", "note"]) {
+      expect(createItemSchema.safeParse({ ...valid, type }).success).toBe(true);
+    }
+    expect(
+      createItemSchema.safeParse({ ...valid, type: "link", url: "https://example.com" }).success,
+    ).toBe(true);
+  });
+
+  it("rejects file, image, unknown and missing types", () => {
+    for (const type of ["file", "image", "video", undefined]) {
+      const result = createItemSchema.safeParse({ ...valid, type });
+      expect(result.success).toBe(false);
+      expect(result.error?.issues[0]).toMatchObject({ path: ["type"], message: "Choose an item type" });
+    }
+  });
+
+  it("requires a URL for a link", () => {
+    for (const url of [undefined, "", "   ", null]) {
+      const result = createItemSchema.safeParse({ ...valid, type: "link", url });
+      expect(result.success).toBe(false);
+      expect(result.error?.issues[0]).toMatchObject({ path: ["url"], message: "URL is required" });
+    }
+  });
+
+  it("doesn't require a URL for other types", () => {
+    expect(createItemSchema.parse({ ...valid, type: "note" }).url).toBeUndefined();
+  });
+
+  it("still rejects non-http URLs for a link", () => {
+    const result = createItemSchema.safeParse({ ...valid, type: "link", url: "javascript:alert(1)" });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]).toMatchObject({ path: ["url"], message: "Enter a valid http(s) URL" });
+  });
+
+  it("applies the shared title and tag rules", () => {
+    const data = createItemSchema.parse({ type: "snippet", title: " Hook ", tags: ["a", "a"] });
+    expect(data).toMatchObject({ title: "Hook", tags: ["a"] });
+
+    expect(createItemSchema.safeParse({ type: "snippet", title: " ", tags: [] }).success).toBe(false);
   });
 });
 
