@@ -4,15 +4,22 @@
 
 <!-- Not Started|In Progress|Completed -->
 
-Completed
+In Progress
 
 ## Goals
 
-<!-- Goals & requirements -->
+Vitest Setup — unit testing for server actions and utilities (not components)
+
+- Install Vitest and add `test` (watch) and `test:run` scripts
+- `vitest.config.mts` with Node environment, `@/*` alias via Vite's `resolve.tsconfigPaths`, tests in `src/**/*.test.ts`
+- Example tests for utilities (item type helpers, `escapeHtml`, auth Zod schemas, rate-limit helpers) and one server action (`password-reset`) showing how to mock Prisma, Next.js APIs and external services
+- Add testing to the workflow in `context/ai-interaction.md`, coding standards, CLAUDE.md and README
 
 ## Notes
 
-<!-- Any extra notes -->
+- Vitest 5 needs Node 22+, so `@types/node` was bumped from `^20` to `^22`
+- No `vite-tsconfig-paths` plugin: Vite 8 resolves tsconfig paths natively
+- Tests never touch the real database, Redis or Resend
 
 ## History
 

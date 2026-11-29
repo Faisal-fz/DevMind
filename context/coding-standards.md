@@ -89,6 +89,13 @@ Example v4 configuration:
 - Return `{ success, data, error }` pattern from actions
 - Display user-friendly error messages via toast
 
+## Testing
+
+- Vitest unit tests for server actions and utilities only, not components
+- Tests live next to the code: `src/lib/[utility].test.ts`, `src/actions/[feature].test.ts`
+- Mock Prisma, Next.js request APIs (`next/headers`, `next/navigation`, `next/server`) and external services with `vi.mock`
+- Cover validation failures, edge cases and the `{ success, data, error }` results, not just the happy path
+
 ## Code Quality
 
 - No commented-out code unless specified

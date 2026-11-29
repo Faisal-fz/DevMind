@@ -17,6 +17,8 @@ Read the following to get the full context of the project:
 - `npm run build` — production build
 - `npm run start` — serve the production build
 - `npm run lint` — ESLint (flat config in `eslint.config.mjs`, using `eslint-config-next`)
+- `npm test` — Vitest in watch mode
+- `npm run test:run` — run unit tests once (server actions and utilities only)
 
 ## Neon Database (MCP)
 

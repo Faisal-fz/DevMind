@@ -37,6 +37,12 @@ A developer knowledge hub for snippets, commands, prompts, notes, files, images,
 - `npm run build`: production build
 - `npm run start`: serve the production build
 - `npm run lint`: ESLint
+- `npm test`: Vitest in watch mode
+- `npm run test:run`: run unit tests once
+
+## Testing
+
+Unit tests use [Vitest](https://vitest.dev) and cover server actions and utilities, not React components. Test files sit next to the code they cover as `*.test.ts`, and external services (Prisma, Next.js request APIs, Resend, Upstash) are mocked, so no database or env vars are needed.
 
 ## Database
 
