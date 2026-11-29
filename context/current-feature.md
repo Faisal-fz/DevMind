@@ -1,4 +1,4 @@
-# Current Feature: Item Drawer — Edit Mode
+# Current Feature
 
 ## Status
 
@@ -10,30 +10,9 @@ Completed
 
 <!-- Goals & requirements -->
 
-- Edit button (pencil) in the item drawer switches the same open drawer from view mode to inline edit mode
-- In edit mode the action bar is replaced with Save and Cancel buttons
-- Cancel discards local changes and returns to view mode
-- Save persists via server action, returns to view mode and refreshes the drawer from the returned `ItemDetail` (no second fetch)
-- Sonner toast on save success or error
-- Editable for all types: Title (text input, required), Description (textarea, optional), Tags (comma-separated input converted to a tag array on save)
-- Type-specific fields: Content (textarea) for snippet, prompt, command, note; Language (text input) for snippet, command; URL (text input) for link
-- Display only in edit mode: item type, collections, created/updated dates
-- Zod update schema: `title` trimmed non-empty; `description`, `content`, `language` string or null, optional; `url` valid URL or null, optional; `tags` array of trimmed non-empty strings
-- Zod errors returned in `{ success: false, error }` so the client can show them
-- `updateItem(itemId, data)` server action in `src/actions/items.ts`: validate with Zod, get session via `auth()`, check ownership, call the query function, return `{ success, data, error }`
-- `updateItem` query in `src/lib/db/items.ts`: disconnect all existing tags, connect-or-create new ones, return the updated `ItemDetail`
-- `router.refresh()` after save so the underlying card list reflects changes
-- Vitest tests for the new server action, Zod schema and query function
-
 ## Notes
 
 <!-- Any extra notes -->
-
-- Keep it simple: no form library, controlled inputs with local state
-- Client-side guard: Save disabled when title is empty; server-side Zod is the source of truth
-- Content textarea is plain, not a code editor (that comes later)
-- Collections are managed separately; item type cannot be changed
-- Spec: `context/features/item-drawer-edit-spec.md`
 
 ## History
 
@@ -62,3 +41,4 @@ Completed
 - Items List View — dynamic `/items/[type]` route (`src/app/items/[type]/page.tsx`) with its own `AppShell` layout and `/items/:path*` added to the proxy matcher; lists the session user's items for a system type via `getItemsByType(userId, typeName)` in `src/lib/db/items.ts` (pinned first, then most recently updated) in a responsive `ItemsList` grid (`src/components/items/ItemsList.tsx`, `grid-cols-1` then two columns from `md`, reusing `ItemCard` with its type-colored left border, empty message and skeleton); `generateStaticParams` prerenders the 7 type slugs, unknown slugs 404, params are read inside Suspense so navigation stays instant, per-type page titles; `getItemTypeSlug` and `getItemTypeNameFromSlug` helpers in `src/lib/constants/item-types.ts`; sidebar counts and dashboard still use `DEMO_USER_EMAIL`, so they only match this page for the demo user (follow-up fix)
 - Vitest Setup — Vitest 5 unit tests for server actions and utilities only (not components); `vitest.config.mts` (Node environment, `@/*` via Vite 8's native `resolve.tsconfigPaths`, `src/**/*.test.ts`, `mockReset` + `restoreMocks`); `npm test` (watch) and `npm run test:run`; `@types/node` bumped to `^22` (Vitest 5 needs Node 22+); tests next to the code for item type helpers, `escapeHtml`, auth Zod schemas, rate-limit helpers and the `password-reset` actions (39 tests), with `src/actions/password-reset.test.ts` as the mocking pattern for Prisma, `next/headers`/`next/navigation`/`next/server` and email/token helpers; workflow in `context/ai-interaction.md` now requires tests for new/changed actions and utilities and a passing `test:run` before commit; Testing sections added to coding standards and README, commands to CLAUDE.md; `/feature test` action added
 - Item Drawer — clicking an `ItemCard` on the dashboard or `/items/[type]` opens a right-side shadcn Sheet with the item's full details (no separate item page); `ItemDrawerProvider` (`src/components/items/ItemDrawerProvider.tsx`) inside `AppShell` holds drawer state and fetches `GET /api/items/[id]` on click, ignoring late responses from earlier clicks; the route checks the session and returns `{ success, data, error }` (401/404/500) from `getItemDetail(userId, itemId)` in `src/lib/db/items.ts`, scoped to the owner; JSON shape in `src/types/items.ts`; drawer shows type and language badges, an action bar (Favorite yellow when active, Pin, Copy, Edit, Delete right-aligned), description, content (monospace block for snippets/commands, link or file name + size by content type), tags, collections and created/updated dates in UTC, plus skeleton and error states; card title is now a client `ItemCardButton` whose `::after` covers the card, so `ItemCard` stays a server component; only Copy works so far (Favorite, Pin, Edit, Delete come with item CRUD); link URLs are clickable only for http(s) via `isSafeHttpUrl` in `src/lib/url.ts`, `formatFileSize` in `src/lib/format.ts`, tests for both and `getItemDetail` (61 tests); dashboard cards still come from `DEMO_USER_EMAIL`, so the drawer only works there for the demo user (follow-up fix)
+- Item Drawer Edit Mode — Edit button switches the open drawer to inline edit mode (`ItemDrawerEditForm` in `src/components/items/ItemDrawerEditForm.tsx`, controlled inputs, no form library) with Save/Cancel replacing the action bar; title, description and comma-separated tags for all types, content for snippet/prompt/command/note, language for snippet/command, URL for link (`hasContentField`/`hasLanguageField`/`hasUrlField` in `src/lib/constants/item-types.ts`); type, collections and dates display only via the shared `ItemDrawerMeta` from `ItemDrawerDetails`; `updateItem(itemId, data)` server action in `src/actions/items.ts` validates with `updateItemSchema` (`src/lib/validations/items.ts`: trimmed required title, blank values saved as null, content whitespace kept, http(s)-only URLs, duplicate tags removed, `parseTagsInput` helper), checks the session and returns `{ success, data, error, fieldErrors }` with ISO dates so the drawer updates without refetching; `updateItem(userId, itemId, data)` query in `src/lib/db/items.ts` is scoped to the owner, saves only the fields the item's type can edit and replaces tags with `set: []` + connect-or-create; Save disabled for an empty title, Sonner toast on success/error, inline field errors, `router.refresh()` for the card list, late save results ignored once another item is open; shadcn Textarea added; tests for the schema, field helpers, query and action (89 tests); removed tags stay in the `tags` table
