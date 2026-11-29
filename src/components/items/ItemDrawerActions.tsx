@@ -1,14 +1,16 @@
 "use client";
 
-import { Copy, Pencil, Pin, Star, Trash2 } from "lucide-react";
+import { Copy, Pencil, Pin, Star } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
+import DeleteItemDialog from "@/components/items/DeleteItemDialog";
 import type { ItemDetailData } from "@/types/items";
 
 interface ItemDrawerActionsProps {
   item: ItemDetailData;
   onEdit: () => void;
+  onDeleted: () => void;
 }
 
 // What Copy puts on the clipboard: the text, the link, or the file URL, depending on the type
@@ -18,7 +20,7 @@ function getCopyValue(item: ItemDetailData): string | null {
   return item.content;
 }
 
-export default function ItemDrawerActions({ item, onEdit }: ItemDrawerActionsProps) {
+export default function ItemDrawerActions({ item, onEdit, onDeleted }: ItemDrawerActionsProps) {
   const copyValue = getCopyValue(item);
 
   async function handleCopy() {
@@ -54,14 +56,7 @@ export default function ItemDrawerActions({ item, onEdit }: ItemDrawerActionsPro
           <Pencil />
           Edit
         </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="Delete item"
-          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-        >
-          <Trash2 />
-        </Button>
+        <DeleteItemDialog itemId={item.id} itemTitle={item.title} onDeleted={onDeleted} />
       </div>
     </div>
   );

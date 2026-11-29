@@ -31,11 +31,13 @@ interface ItemDrawerProps {
   item: ItemDetailData | null;
   error: string | null;
   onItemUpdated: (item: ItemDetailData) => void;
+  onItemDeleted: () => void;
 }
 
 interface ItemDrawerBodyProps {
   item: ItemDetailData;
   onItemUpdated: (item: ItemDetailData) => void;
+  onItemDeleted: () => void;
 }
 
 export default function ItemDrawer({
@@ -44,13 +46,19 @@ export default function ItemDrawer({
   item,
   error,
   onItemUpdated,
+  onItemDeleted,
 }: ItemDrawerProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="right" className={SHEET_CLASS}>
         {item ? (
           // Keyed by id so opening another item always starts in view mode
-          <ItemDrawerBody key={item.id} item={item} onItemUpdated={onItemUpdated} />
+          <ItemDrawerBody
+            key={item.id}
+            item={item}
+            onItemUpdated={onItemUpdated}
+            onItemDeleted={onItemDeleted}
+          />
         ) : error ? (
           <ItemDrawerError message={error} />
         ) : (
@@ -61,7 +69,7 @@ export default function ItemDrawer({
   );
 }
 
-function ItemDrawerBody({ item, onItemUpdated }: ItemDrawerBodyProps) {
+function ItemDrawerBody({ item, onItemUpdated, onItemDeleted }: ItemDrawerBodyProps) {
   const [isEditing, setIsEditing] = useState(false);
   const typeName = isItemTypeName(item.typeName) ? item.typeName : null;
   const Icon = typeName ? ITEM_TYPE_ICONS[typeName] : File;
@@ -96,7 +104,11 @@ function ItemDrawerBody({ item, onItemUpdated }: ItemDrawerBodyProps) {
         />
       ) : (
         <>
-          <ItemDrawerActions item={item} onEdit={() => setIsEditing(true)} />
+          <ItemDrawerActions
+            item={item}
+            onEdit={() => setIsEditing(true)}
+            onDeleted={onItemDeleted}
+          />
           <ItemDrawerDetails item={item} />
         </>
       )}

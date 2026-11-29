@@ -54,6 +54,9 @@ export function ItemDrawerProvider({ children }: ItemDrawerProviderProps) {
     setItem((current) => (current?.id === updated.id ? updated : current));
   }, []);
 
+  // The item is gone, so close the drawer; its content stays until the close animation ends
+  const handleItemDeleted = useCallback(() => setOpen(false), []);
+
   const value = useMemo(() => ({ openItem }), [openItem]);
 
   return (
@@ -65,6 +68,7 @@ export function ItemDrawerProvider({ children }: ItemDrawerProviderProps) {
         item={item}
         error={error}
         onItemUpdated={handleItemUpdated}
+        onItemDeleted={handleItemDeleted}
       />
     </ItemDrawerContext.Provider>
   );

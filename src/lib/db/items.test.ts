@@ -1,12 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ findFirst: vi.fn(), update: vi.fn() }));
+const mocks = vi.hoisted(() => ({ findFirst: vi.fn(), update: vi.fn(), deleteMany: vi.fn() }));
 
 vi.mock("@/lib/prisma", () => ({
-  prisma: { item: { findFirst: mocks.findFirst, update: mocks.update } },
+  prisma: {
+    item: { findFirst: mocks.findFirst, update: mocks.update, deleteMany: mocks.deleteMany },
+  },
 }));
 
-import { getItemDetail, updateItem } from "./items";
+import { deleteItem, getItemDetail, updateItem } from "./items";
 
 const createdAt = new Date("2026-01-15T10:00:00Z");
 const updatedAt = new Date("2026-02-01T10:00:00Z");
@@ -171,5 +173,27 @@ describe("updateItem", () => {
       tags: ["auth", "react"],
       collections: [{ id: "col-1", name: "React Patterns" }],
     });
+  });
+});
+
+describe("deleteItem", () => {
+  it("deletes only when the item id and owner match", async () => {
+    mocks.deleteMany.mockResolvedValue({ count: 1 });
+
+    await deleteItem("user-1", "item-1");
+
+    expect(mocks.deleteMany).toHaveBeenCalledWith({ where: { id: "item-1", userId: "user-1" } });
+  });
+
+  it("returns true when the item was deleted", async () => {
+    mocks.deleteMany.mockResolvedValue({ count: 1 });
+
+    await expect(deleteItem("user-1", "item-1")).resolves.toBe(true);
+  });
+
+  it("returns false when the item doesn't exist or belongs to someone else", async () => {
+    mocks.deleteMany.mockResolvedValue({ count: 0 });
+
+    await expect(deleteItem("user-2", "item-1")).resolves.toBe(false);
   });
 });

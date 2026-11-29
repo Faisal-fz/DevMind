@@ -1,4 +1,4 @@
-# Current Feature
+# Current Feature: Item Delete
 
 ## Status
 
@@ -10,9 +10,24 @@ Completed
 
 <!-- Goals & requirements -->
 
+- The Delete (trash) button in the item drawer's action bar opens a shadcn AlertDialog confirmation naming the item, with Cancel and a destructive Delete button
+- Cancel closes the dialog and leaves the item and drawer unchanged
+- Confirming deletes the item via a server action, closes the dialog and the drawer, and shows a Sonner success toast
+- Error toast if the delete fails; the dialog stays open so the user can retry or cancel
+- Delete button disabled (with a pending label) while the request is in flight
+- `deleteItem(itemId)` server action in `src/actions/items.ts`: get session via `auth()`, validate the id, check ownership, call the query function, return `{ success, data, error }`
+- `deleteItem(userId, itemId)` query in `src/lib/db/items.ts`, scoped to the owner so another user's item can't be deleted (returns whether anything was deleted)
+- `router.refresh()` after delete so the card lists, sidebar counts and stats update
+- Vitest tests for the new server action and query function
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- Reuse the existing shadcn AlertDialog (`src/components/ui/alert-dialog.tsx`, already used for delete account on the profile page)
+- `ItemCollection` rows cascade on item delete; tags are many-to-many, so only the join rows go (tags stay in the `tags` table)
+- Delete is only reachable from the drawer's view mode (the action bar is hidden in edit mode)
+- No undo / soft delete
 
 ## History
 

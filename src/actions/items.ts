@@ -1,9 +1,18 @@
 "use server";
 
 import { auth } from "@/auth";
-import { updateItem as updateItemQuery, type ItemDetail } from "@/lib/db/items";
+import {
+  deleteItem as deleteItemQuery,
+  updateItem as updateItemQuery,
+  type ItemDetail,
+} from "@/lib/db/items";
 import { updateItemSchema } from "@/lib/validations/items";
-import type { ItemDetailData, UpdateItemField, UpdateItemResult } from "@/types/items";
+import type {
+  DeleteItemResult,
+  ItemDetailData,
+  UpdateItemField,
+  UpdateItemResult,
+} from "@/types/items";
 
 const GENERIC_ERROR = "Something went wrong. Please try again.";
 const SIGNED_OUT_ERROR = "Your session has expired. Please sign in again.";
@@ -18,6 +27,11 @@ const UPDATE_ITEM_FIELDS: readonly PropertyKey[] = [
   "language",
   "tags",
 ];
+
+// Server actions can be called with anything, so don't trust the id's type
+function isValidItemId(itemId: unknown): itemId is string {
+  return typeof itemId === "string" && itemId.length > 0;
+}
 
 function isUpdateItemField(field: PropertyKey | undefined): field is UpdateItemField {
   return field !== undefined && UPDATE_ITEM_FIELDS.includes(field);
@@ -47,14 +61,31 @@ export async function updateItem(itemId: string, data: unknown): Promise<UpdateI
   const userId = session?.user?.id;
   if (!userId) return { success: false, error: SIGNED_OUT_ERROR };
 
+  if (!isValidItemId(itemId)) return { success: false, error: NOT_FOUND_ERROR };
+
   try {
-    // Server actions can be called with anything, so don't trust the id's type
-    if (typeof itemId !== "string" || !itemId) return { success: false, error: NOT_FOUND_ERROR };
     const item = await updateItemQuery(userId, itemId, parsed.data);
     if (!item) return { success: false, error: NOT_FOUND_ERROR };
     return { success: true, data: toItemDetailData(item) };
   } catch (error) {
     console.error("Update item failed:", error);
+    return { success: false, error: GENERIC_ERROR };
+  }
+}
+
+export async function deleteItem(itemId: string): Promise<DeleteItemResult> {
+  const session = await auth();
+  const userId = session?.user?.id;
+  if (!userId) return { success: false, error: SIGNED_OUT_ERROR };
+
+  if (!isValidItemId(itemId)) return { success: false, error: NOT_FOUND_ERROR };
+
+  try {
+    const deleted = await deleteItemQuery(userId, itemId);
+    if (!deleted) return { success: false, error: NOT_FOUND_ERROR };
+    return { success: true, data: { id: itemId } };
+  } catch (error) {
+    console.error("Delete item failed:", error);
     return { success: false, error: GENERIC_ERROR };
   }
 }

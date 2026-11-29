@@ -179,6 +179,13 @@ export async function updateItem(
   return toItemDetail(item);
 }
 
+// Scoped to the owner in the same query, so another user's item id deletes nothing.
+// Returns whether an item was deleted. Collection links cascade; tags stay.
+export async function deleteItem(userId: string, itemId: string): Promise<boolean> {
+  const { count } = await prisma.item.deleteMany({ where: { id: itemId, userId } });
+  return count > 0;
+}
+
 export interface ItemTypeSummary {
   id: string;
   name: string;
