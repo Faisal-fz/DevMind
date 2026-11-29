@@ -63,6 +63,16 @@ export async function getRecentItems(email: string = DEMO_USER_EMAIL): Promise<I
   return items.map(toItemSummary);
 }
 
+export async function getItemsByType(userId: string, typeName: string): Promise<ItemSummary[]> {
+  const items = await prisma.item.findMany({
+    where: { userId, itemType: { name: typeName, isSystem: true } },
+    orderBy: [{ isPinned: "desc" }, { updatedAt: "desc" }],
+    select: ITEM_SUMMARY_SELECT,
+  });
+
+  return items.map(toItemSummary);
+}
+
 export interface ItemTypeSummary {
   id: string;
   name: string;

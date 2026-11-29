@@ -1,18 +1,29 @@
-# Current Feature
+# Current Feature: Items List View
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-Completed
+In Progress
 
 ## Goals
 
 <!-- Goals & requirements -->
 
+- Dynamic route `/items/[type]` (e.g. `/items/snippets`, `/items/notes`)
+- Fetch and display the signed-in user's items filtered by type
+- Responsive grid of `ItemCard` components, two columns on medium screens and up
+- Each card has a left border colored by its item type
+- Follow existing codebase patterns
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- Spec: `context/features/item-list-view-spec.md`
+- Route slugs are the plural type names; sidebar links come from the helper in `src/lib/constants/item-types.ts` (`/items/${name}s`)
+- Reuse the existing `ItemCard` (`src/components/dashboard/ItemCard.tsx`, used by `PinnedItems`/`RecentItems`) and data helpers in `src/lib/db/items.ts`
+- Page should sit in the dashboard shell (`AppShell`) and be protected by the proxy like `/dashboard` and `/profile`
 
 ## History
 

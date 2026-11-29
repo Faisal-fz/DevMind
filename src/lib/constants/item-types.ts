@@ -79,8 +79,19 @@ export function getItemTypeOrder(name: string): number {
   return index === -1 ? ITEM_TYPE_ORDER.length : index;
 }
 
+export function getItemTypeSlug(name: string): string {
+  return `${name}s`;
+}
+
 export function getItemTypeHref(name: string): string {
-  return `/items/${name}s`;
+  return `/items/${getItemTypeSlug(name)}`;
+}
+
+// Maps a route slug like "snippets" back to its system type name, or null if unknown.
+export function getItemTypeNameFromSlug(slug: string): ItemTypeName | null {
+  if (!slug.endsWith("s")) return null;
+  const name = slug.slice(0, -1);
+  return Object.hasOwn(ITEM_TYPE_ICONS, name) ? (name as ItemTypeName) : null;
 }
 
 export function getItemTypeLabel(name: string): string {
