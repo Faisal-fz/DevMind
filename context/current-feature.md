@@ -4,22 +4,15 @@
 
 <!-- Not Started|In Progress|Completed -->
 
-In Progress
+Completed
 
 ## Goals
 
-Vitest Setup — unit testing for server actions and utilities (not components)
-
-- Install Vitest and add `test` (watch) and `test:run` scripts
-- `vitest.config.mts` with Node environment, `@/*` alias via Vite's `resolve.tsconfigPaths`, tests in `src/**/*.test.ts`
-- Example tests for utilities (item type helpers, `escapeHtml`, auth Zod schemas, rate-limit helpers) and one server action (`password-reset`) showing how to mock Prisma, Next.js APIs and external services
-- Add testing to the workflow in `context/ai-interaction.md`, coding standards, CLAUDE.md and README
+<!-- Goals & requirements -->
 
 ## Notes
 
-- Vitest 5 needs Node 22+, so `@types/node` was bumped from `^20` to `^22`
-- No `vite-tsconfig-paths` plugin: Vite 8 resolves tsconfig paths natively
-- Tests never touch the real database, Redis or Resend
+<!-- Any extra notes -->
 
 ## History
 
@@ -46,3 +39,4 @@ Vitest Setup — unit testing for server actions and utilities (not components)
 - Fix User Enumeration — fixes the two Medium findings from the auth audit (`docs/audit-results/AUTH_SECURITY_REVIEW.md`); credentials sign-in always runs bcrypt via `verifyPassword` in `src/lib/password.ts` (dummy cost-12 hash when the user is missing or GitHub-only); forgot-password and resend-verification send their emails with `after()` from `next/server` so latency is the same for every email; with verification on, `POST /api/auth/register` hashes before the lookup and returns the same `201 { email, verificationRequired }` for existing emails, emailing the owner instead (new verification link for unverified password accounts, otherwise an "account already exists" email from `src/lib/email/account-exists-email.ts` with a 60s cooldown under an `account-exists:<email>` `VerificationToken` identifier, no migration); response no longer includes `id`, `name` or `emailSent`, and `CheckInboxNotice` always shows "Check your inbox"; with verification off, register still returns 409 (accepted trade-off, no private channel to the owner); rate limiting (High) and the 72-byte password limit (Low) are still open
 - Rate Limiting for Auth — fixes the High rate limiting finding from the auth audit; `@upstash/ratelimit` + `@upstash/redis` sliding-window limits in `src/lib/rate-limit.ts` (`checkRateLimit` returns `{ success, remaining, reset }`, lazy per-limit clients under a `devmind:ratelimit:<name>` prefix, fails open when `UPSTASH_REDIS_REST_URL`/`UPSTASH_REDIS_REST_TOKEN` are missing, Upstash errors, or after a 2s timeout; IP from `x-forwarded-for` then `x-real-ip`; email part of keys is a SHA-256 hash); sign-in 5/15m by IP + email, checked in `authorize` in `src/auth.ts` so direct posts to `/api/auth/callback/credentials` are covered too (throws `RateLimitedError` with `RATE_LIMITED_CODE`, and `signInWithCredentials` only reads the reset via `getRateLimitReset`, so attempts aren't counted twice); `POST /api/auth/register` 3/1h by IP returns 429 with `Retry-After`; forgot password 3/1h and reset password 5/15m by IP, resend verification 3/15m by IP + email, as `rateLimited` results from their server actions; limits are checked after input validation and before any DB lookup; rate limit errors show as Sonner toasts instead of the inline alert (`useRateLimitToast` in `src/hooks/use-rate-limit-toast.ts`, with a ref so kept-mounted routes don't toast again; register form and `ResendVerificationButton` call `toast.error` directly); env vars documented in `.env.example`; successful sign-ins count toward the limit, `x-forwarded-for` is only trustworthy behind Vercel, and the 72-byte password limit (Low) is still open
 - Items List View — dynamic `/items/[type]` route (`src/app/items/[type]/page.tsx`) with its own `AppShell` layout and `/items/:path*` added to the proxy matcher; lists the session user's items for a system type via `getItemsByType(userId, typeName)` in `src/lib/db/items.ts` (pinned first, then most recently updated) in a responsive `ItemsList` grid (`src/components/items/ItemsList.tsx`, `grid-cols-1` then two columns from `md`, reusing `ItemCard` with its type-colored left border, empty message and skeleton); `generateStaticParams` prerenders the 7 type slugs, unknown slugs 404, params are read inside Suspense so navigation stays instant, per-type page titles; `getItemTypeSlug` and `getItemTypeNameFromSlug` helpers in `src/lib/constants/item-types.ts`; sidebar counts and dashboard still use `DEMO_USER_EMAIL`, so they only match this page for the demo user (follow-up fix)
+- Vitest Setup — Vitest 5 unit tests for server actions and utilities only (not components); `vitest.config.mts` (Node environment, `@/*` via Vite 8's native `resolve.tsconfigPaths`, `src/**/*.test.ts`, `mockReset` + `restoreMocks`); `npm test` (watch) and `npm run test:run`; `@types/node` bumped to `^22` (Vitest 5 needs Node 22+); tests next to the code for item type helpers, `escapeHtml`, auth Zod schemas, rate-limit helpers and the `password-reset` actions (39 tests), with `src/actions/password-reset.test.ts` as the mocking pattern for Prisma, `next/headers`/`next/navigation`/`next/server` and email/token helpers; workflow in `context/ai-interaction.md` now requires tests for new/changed actions and utilities and a passing `test:run` before commit; Testing sections added to coding standards and README, commands to CLAUDE.md; `/feature test` action added
