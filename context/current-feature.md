@@ -1,34 +1,18 @@
-# Current Feature: Item Create
+# Current Feature
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-In Progress
+Completed
 
 ## Goals
 
 <!-- Goals & requirements -->
 
-- "New Item" button in the top bar opens a shadcn Dialog for adding an item
-- Type selector with snippet, prompt, command, note and link
-- Fields shown based on the selected type:
-  - All types: title (required), description, tags
-  - snippet/command: content, language
-  - prompt/note: content
-  - link: URL (required)
-- `createItem` server action with Zod validation
-- `createItem` query function in `src/lib/db/items.ts`
-- On success: toast, close the modal and refresh
-
 ## Notes
 
 <!-- Any extra notes -->
-
-- Spec: `context/features/item-create-spec.md`
-- File and image types are left out (they need R2 uploads, Pro-only)
-- Reuse what edit mode already has: `hasContentField`/`hasLanguageField`/`hasUrlField` in `src/lib/constants/item-types.ts`, `updateItemSchema` and `parseTagsInput` in `src/lib/validations/items.ts`, the tag connect-or-create pattern in the `updateItem` query, and the `{ success, data, error, fieldErrors }` result shape from `src/actions/items.ts`
-- Add Vitest tests for the new schema, query and action
 
 ## History
 
@@ -59,3 +43,4 @@ In Progress
 - Item Drawer — clicking an `ItemCard` on the dashboard or `/items/[type]` opens a right-side shadcn Sheet with the item's full details (no separate item page); `ItemDrawerProvider` (`src/components/items/ItemDrawerProvider.tsx`) inside `AppShell` holds drawer state and fetches `GET /api/items/[id]` on click, ignoring late responses from earlier clicks; the route checks the session and returns `{ success, data, error }` (401/404/500) from `getItemDetail(userId, itemId)` in `src/lib/db/items.ts`, scoped to the owner; JSON shape in `src/types/items.ts`; drawer shows type and language badges, an action bar (Favorite yellow when active, Pin, Copy, Edit, Delete right-aligned), description, content (monospace block for snippets/commands, link or file name + size by content type), tags, collections and created/updated dates in UTC, plus skeleton and error states; card title is now a client `ItemCardButton` whose `::after` covers the card, so `ItemCard` stays a server component; only Copy works so far (Favorite, Pin, Edit, Delete come with item CRUD); link URLs are clickable only for http(s) via `isSafeHttpUrl` in `src/lib/url.ts`, `formatFileSize` in `src/lib/format.ts`, tests for both and `getItemDetail` (61 tests); dashboard cards still come from `DEMO_USER_EMAIL`, so the drawer only works there for the demo user (follow-up fix)
 - Item Drawer Edit Mode — Edit button switches the open drawer to inline edit mode (`ItemDrawerEditForm` in `src/components/items/ItemDrawerEditForm.tsx`, controlled inputs, no form library) with Save/Cancel replacing the action bar; title, description and comma-separated tags for all types, content for snippet/prompt/command/note, language for snippet/command, URL for link (`hasContentField`/`hasLanguageField`/`hasUrlField` in `src/lib/constants/item-types.ts`); type, collections and dates display only via the shared `ItemDrawerMeta` from `ItemDrawerDetails`; `updateItem(itemId, data)` server action in `src/actions/items.ts` validates with `updateItemSchema` (`src/lib/validations/items.ts`: trimmed required title, blank values saved as null, content whitespace kept, http(s)-only URLs, duplicate tags removed, `parseTagsInput` helper), checks the session and returns `{ success, data, error, fieldErrors }` with ISO dates so the drawer updates without refetching; `updateItem(userId, itemId, data)` query in `src/lib/db/items.ts` is scoped to the owner, saves only the fields the item's type can edit and replaces tags with `set: []` + connect-or-create; Save disabled for an empty title, Sonner toast on success/error, inline field errors, `router.refresh()` for the card list, late save results ignored once another item is open; shadcn Textarea added; tests for the schema, field helpers, query and action (89 tests); removed tags stay in the `tags` table
 - Item Delete — the drawer's trash button opens a shadcn AlertDialog (`DeleteItemDialog` in `src/components/items/DeleteItemDialog.tsx`, reusing the existing `alert-dialog`) naming the item with Cancel and a destructive Delete; confirming calls the `deleteItem(itemId)` server action in `src/actions/items.ts` (session check, shared `isValidItemId` helper also used by `updateItem`, returns `{ success, data: { id }, error }`), then closes the dialog and drawer (`onItemDeleted` from `ItemDrawerProvider`), shows a Sonner "Item deleted" toast and calls `router.refresh()`; on failure an error toast shows and the dialog stays open; while pending both buttons are disabled ("Deleting...") and the dialog can't be dismissed; `deleteItem(userId, itemId)` query in `src/lib/db/items.ts` is a single owner-scoped `deleteMany` returning whether anything was deleted (collection links cascade, tags stay); tests for the query and action (97 tests); a "not found" result (item already deleted elsewhere) keeps the dialog open instead of closing the drawer
+- Item Create — the top bar's "New Item" button opens `NewItemDialog` (`src/components/items/NewItemDialog.tsx`, shadcn Dialog, form remounted on every open) with an `ItemTypeSelector` (`src/components/items/ItemTypeSelector.tsx`, icon tiles over native radios) for snippet, prompt, command, note and link (`CREATABLE_ITEM_TYPES` in `src/lib/constants/item-types.ts`; file/image left out until uploads); title, description and tags for all types, content for snippet/prompt/command/note, language for snippet/command, URL for link via the existing `hasContentField`/`hasLanguageField`/`hasUrlField`, only the selected type's fields sent; `createItem(data)` server action in `src/actions/items.ts` validates with `createItemSchema` (`src/lib/validations/items.ts`, extends `updateItemSchema` with a `type` enum and "URL is required" for links), checks the session and returns `{ success, data, error, fieldErrors }` (`CreateItemResult` in `src/types/items.ts`); `createItem(userId, data)` query in `src/lib/db/items.ts` looks up the system type, saves links as `URL` and the rest as `TEXT`, stores only the fields the type uses and connect-or-creates tags (returns null if the system type is missing); Create disabled until title (and URL for links) is filled, Sonner toast, dialog closes and `router.refresh()`, dialog can't be dismissed mid-save (released in `finally`); labelled field component extracted to `ItemFormField` (`src/components/items/ItemFormField.tsx`) and reused by `ItemDrawerEditForm`; tests for the schema, query and action (118 tests); free-tier item limits not enforced yet
