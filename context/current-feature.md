@@ -1,4 +1,4 @@
-# Current Feature
+# Current Feature: Item Drawer — Edit Mode
 
 ## Status
 
@@ -10,9 +10,30 @@ Completed
 
 <!-- Goals & requirements -->
 
+- Edit button (pencil) in the item drawer switches the same open drawer from view mode to inline edit mode
+- In edit mode the action bar is replaced with Save and Cancel buttons
+- Cancel discards local changes and returns to view mode
+- Save persists via server action, returns to view mode and refreshes the drawer from the returned `ItemDetail` (no second fetch)
+- Sonner toast on save success or error
+- Editable for all types: Title (text input, required), Description (textarea, optional), Tags (comma-separated input converted to a tag array on save)
+- Type-specific fields: Content (textarea) for snippet, prompt, command, note; Language (text input) for snippet, command; URL (text input) for link
+- Display only in edit mode: item type, collections, created/updated dates
+- Zod update schema: `title` trimmed non-empty; `description`, `content`, `language` string or null, optional; `url` valid URL or null, optional; `tags` array of trimmed non-empty strings
+- Zod errors returned in `{ success: false, error }` so the client can show them
+- `updateItem(itemId, data)` server action in `src/actions/items.ts`: validate with Zod, get session via `auth()`, check ownership, call the query function, return `{ success, data, error }`
+- `updateItem` query in `src/lib/db/items.ts`: disconnect all existing tags, connect-or-create new ones, return the updated `ItemDetail`
+- `router.refresh()` after save so the underlying card list reflects changes
+- Vitest tests for the new server action, Zod schema and query function
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- Keep it simple: no form library, controlled inputs with local state
+- Client-side guard: Save disabled when title is empty; server-side Zod is the source of truth
+- Content textarea is plain, not a code editor (that comes later)
+- Collections are managed separately; item type cannot be changed
+- Spec: `context/features/item-drawer-edit-spec.md`
 
 ## History
 

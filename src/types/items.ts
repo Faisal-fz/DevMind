@@ -6,6 +6,15 @@ export type ItemDetailData = Omit<ItemDetail, "createdAt" | "updatedAt"> & {
   updatedAt: string;
 };
 
+export type UpdateItemField = "title" | "description" | "content" | "url" | "language" | "tags";
+
+export interface UpdateItemResult {
+  success: boolean;
+  data?: ItemDetailData;
+  error?: string;
+  fieldErrors?: Partial<Record<UpdateItemField, string>>;
+}
+
 export interface ItemDetailResponse {
   success: boolean;
   data?: ItemDetailData;

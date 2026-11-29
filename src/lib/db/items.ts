@@ -1,7 +1,13 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { DEMO_USER_EMAIL } from "@/lib/db/demo-user";
-import { getItemTypeOrder } from "@/lib/constants/item-types";
+import {
+  getItemTypeOrder,
+  hasContentField,
+  hasLanguageField,
+  hasUrlField,
+} from "@/lib/constants/item-types";
+import type { UpdateItemData } from "@/lib/validations/items";
 
 const RECENT_ITEMS_LIMIT = 10;
 
@@ -116,21 +122,61 @@ export interface ItemDetail {
   collections: { id: string; name: string }[];
 }
 
-// Scoped to the owner, so another user's item id returns null.
-export async function getItemDetail(userId: string, itemId: string): Promise<ItemDetail | null> {
-  const item = await prisma.item.findFirst({
-    where: { id: itemId, userId },
-    select: ITEM_DETAIL_SELECT,
-  });
-  if (!item) return null;
+type ItemDetailRow = Prisma.ItemGetPayload<{ select: typeof ITEM_DETAIL_SELECT }>;
 
-  const { itemType, tags, collections, ...rest } = item;
+function toItemDetail({ itemType, tags, collections, ...rest }: ItemDetailRow): ItemDetail {
   return {
     ...rest,
     typeName: itemType.name,
     tags: tags.map((tag) => tag.name),
     collections: collections.map(({ collection }) => collection),
   };
+}
+
+// Scoped to the owner, so another user's item id returns null.
+export async function getItemDetail(userId: string, itemId: string): Promise<ItemDetail | null> {
+  const item = await prisma.item.findFirst({
+    where: { id: itemId, userId },
+    select: ITEM_DETAIL_SELECT,
+  });
+  return item ? toItemDetail(item) : null;
+}
+
+// Only the fields the item's type can edit are saved; the rest are ignored.
+function toUpdateFields(typeName: string, data: UpdateItemData): Prisma.ItemUpdateInput {
+  return {
+    title: data.title,
+    description: data.description,
+    content: hasContentField(typeName) ? data.content : undefined,
+    language: hasLanguageField(typeName) ? data.language : undefined,
+    url: hasUrlField(typeName) ? data.url : undefined,
+  };
+}
+
+// Scoped to the owner, so another user's item id returns null and nothing is changed.
+export async function updateItem(
+  userId: string,
+  itemId: string,
+  data: UpdateItemData,
+): Promise<ItemDetail | null> {
+  const existing = await prisma.item.findFirst({
+    where: { id: itemId, userId },
+    select: { itemType: { select: { name: true } } },
+  });
+  if (!existing) return null;
+
+  const item = await prisma.item.update({
+    where: { id: itemId },
+    data: {
+      ...toUpdateFields(existing.itemType.name, data),
+      tags: {
+        set: [],
+        connectOrCreate: data.tags.map((name) => ({ where: { name }, create: { name } })),
+      },
+    },
+    select: ITEM_DETAIL_SELECT,
+  });
+  return toItemDetail(item);
 }
 
 export interface ItemTypeSummary {

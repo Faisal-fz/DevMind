@@ -8,6 +8,7 @@ import type { ItemDetailData } from "@/types/items";
 
 interface ItemDrawerActionsProps {
   item: ItemDetailData;
+  onEdit: () => void;
 }
 
 // What Copy puts on the clipboard: the text, the link, or the file URL, depending on the type
@@ -17,7 +18,7 @@ function getCopyValue(item: ItemDetailData): string | null {
   return item.content;
 }
 
-export default function ItemDrawerActions({ item }: ItemDrawerActionsProps) {
+export default function ItemDrawerActions({ item, onEdit }: ItemDrawerActionsProps) {
   const copyValue = getCopyValue(item);
 
   async function handleCopy() {
@@ -49,7 +50,7 @@ export default function ItemDrawerActions({ item }: ItemDrawerActionsProps) {
         Copy
       </Button>
       <div className="ml-auto flex items-center gap-1">
-        <Button variant="ghost">
+        <Button variant="ghost" onClick={onEdit}>
           <Pencil />
           Edit
         </Button>

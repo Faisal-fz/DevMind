@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { File } from "lucide-react";
 import { cn } from "cn";
 import { Badge } from "@/components/ui/badge";
@@ -12,6 +13,7 @@ import {
 } from "@/components/ui/sheet";
 import ItemDrawerActions from "@/components/items/ItemDrawerActions";
 import ItemDrawerDetails from "@/components/items/ItemDrawerDetails";
+import ItemDrawerEditForm from "@/components/items/ItemDrawerEditForm";
 import {
   ITEM_TYPE_BG_COLORS,
   ITEM_TYPE_ICONS,
@@ -28,14 +30,27 @@ interface ItemDrawerProps {
   onOpenChange: (open: boolean) => void;
   item: ItemDetailData | null;
   error: string | null;
+  onItemUpdated: (item: ItemDetailData) => void;
 }
 
-export default function ItemDrawer({ open, onOpenChange, item, error }: ItemDrawerProps) {
+interface ItemDrawerBodyProps {
+  item: ItemDetailData;
+  onItemUpdated: (item: ItemDetailData) => void;
+}
+
+export default function ItemDrawer({
+  open,
+  onOpenChange,
+  item,
+  error,
+  onItemUpdated,
+}: ItemDrawerProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="right" className={SHEET_CLASS}>
         {item ? (
-          <ItemDrawerBody item={item} />
+          // Keyed by id so opening another item always starts in view mode
+          <ItemDrawerBody key={item.id} item={item} onItemUpdated={onItemUpdated} />
         ) : error ? (
           <ItemDrawerError message={error} />
         ) : (
@@ -46,7 +61,8 @@ export default function ItemDrawer({ open, onOpenChange, item, error }: ItemDraw
   );
 }
 
-function ItemDrawerBody({ item }: { item: ItemDetailData }) {
+function ItemDrawerBody({ item, onItemUpdated }: ItemDrawerBodyProps) {
+  const [isEditing, setIsEditing] = useState(false);
   const typeName = isItemTypeName(item.typeName) ? item.typeName : null;
   const Icon = typeName ? ITEM_TYPE_ICONS[typeName] : File;
 
@@ -69,8 +85,21 @@ function ItemDrawerBody({ item }: { item: ItemDetailData }) {
           </SheetDescription>
         </div>
       </SheetHeader>
-      <ItemDrawerActions item={item} />
-      <ItemDrawerDetails item={item} />
+      {isEditing ? (
+        <ItemDrawerEditForm
+          item={item}
+          onCancel={() => setIsEditing(false)}
+          onSaved={(updated) => {
+            onItemUpdated(updated);
+            setIsEditing(false);
+          }}
+        />
+      ) : (
+        <>
+          <ItemDrawerActions item={item} onEdit={() => setIsEditing(true)} />
+          <ItemDrawerDetails item={item} />
+        </>
+      )}
     </>
   );
 }

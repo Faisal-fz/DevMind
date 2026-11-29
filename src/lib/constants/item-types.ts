@@ -69,6 +69,23 @@ export function isProItemType(name: string): boolean {
   return PRO_ITEM_TYPES.includes(name);
 }
 
+// Which type-specific fields an item of each type can edit
+const CONTENT_ITEM_TYPES: readonly string[] = ["snippet", "prompt", "command", "note"];
+const LANGUAGE_ITEM_TYPES: readonly string[] = ["snippet", "command"];
+const URL_ITEM_TYPES: readonly string[] = ["link"];
+
+export function hasContentField(name: string): boolean {
+  return CONTENT_ITEM_TYPES.includes(name);
+}
+
+export function hasLanguageField(name: string): boolean {
+  return LANGUAGE_ITEM_TYPES.includes(name);
+}
+
+export function hasUrlField(name: string): boolean {
+  return URL_ITEM_TYPES.includes(name);
+}
+
 export function isItemTypeName(name: string): name is ItemTypeName {
   return name in ITEM_TYPE_ICONS;
 }

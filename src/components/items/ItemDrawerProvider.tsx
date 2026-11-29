@@ -49,12 +49,23 @@ export function ItemDrawerProvider({ children }: ItemDrawerProviderProps) {
     else setError(result.error);
   }, []);
 
+  // A save that finishes after another item was opened must not replace that item in the drawer
+  const handleItemUpdated = useCallback((updated: ItemDetailData) => {
+    setItem((current) => (current?.id === updated.id ? updated : current));
+  }, []);
+
   const value = useMemo(() => ({ openItem }), [openItem]);
 
   return (
     <ItemDrawerContext.Provider value={value}>
       {children}
-      <ItemDrawer open={open} onOpenChange={setOpen} item={item} error={error} />
+      <ItemDrawer
+        open={open}
+        onOpenChange={setOpen}
+        item={item}
+        error={error}
+        onItemUpdated={handleItemUpdated}
+      />
     </ItemDrawerContext.Provider>
   );
 }

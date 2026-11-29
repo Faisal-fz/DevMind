@@ -5,9 +5,37 @@ import {
   getItemTypeNameFromSlug,
   getItemTypeOrder,
   getItemTypeSlug,
+  hasContentField,
+  hasLanguageField,
+  hasUrlField,
   isItemTypeName,
   isProItemType,
 } from "./item-types";
+
+describe("editable field helpers", () => {
+  it("gives content to the text types only", () => {
+    for (const name of ["snippet", "prompt", "command", "note"]) {
+      expect(hasContentField(name)).toBe(true);
+    }
+    for (const name of ["file", "image", "link", "custom"]) {
+      expect(hasContentField(name)).toBe(false);
+    }
+  });
+
+  it("gives language to snippets and commands only", () => {
+    expect(hasLanguageField("snippet")).toBe(true);
+    expect(hasLanguageField("command")).toBe(true);
+    expect(hasLanguageField("prompt")).toBe(false);
+    expect(hasLanguageField("note")).toBe(false);
+    expect(hasLanguageField("link")).toBe(false);
+  });
+
+  it("gives a URL to links only", () => {
+    expect(hasUrlField("link")).toBe(true);
+    expect(hasUrlField("snippet")).toBe(false);
+    expect(hasUrlField("file")).toBe(false);
+  });
+});
 
 describe("item type helpers", () => {
   it("flags only file and image as Pro types", () => {

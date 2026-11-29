@@ -105,27 +105,36 @@ export default function ItemDrawerDetails({ item }: ItemDrawerDetailsProps) {
           </DetailSection>
         )}
 
-        {item.collections.length > 0 && (
-          <DetailSection title="Collections" icon={FolderOpen}>
-            <div className="flex flex-wrap gap-1.5">
-              {item.collections.map((collection) => (
-                <Badge key={collection.id} variant="outline">
-                  {collection.name}
-                </Badge>
-              ))}
-            </div>
-          </DetailSection>
-        )}
-
-        <DetailSection title="Details" icon={Calendar}>
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
-            <dt className="text-muted-foreground">Created</dt>
-            <dd className="text-right">{DATE_FORMAT.format(new Date(item.createdAt))}</dd>
-            <dt className="text-muted-foreground">Updated</dt>
-            <dd className="text-right">{DATE_FORMAT.format(new Date(item.updatedAt))}</dd>
-          </dl>
-        </DetailSection>
+        <ItemDrawerMeta item={item} />
       </div>
     </div>
+  );
+}
+
+// Collections and dates: display only in both view and edit mode
+export function ItemDrawerMeta({ item }: ItemDrawerDetailsProps) {
+  return (
+    <>
+      {item.collections.length > 0 && (
+        <DetailSection title="Collections" icon={FolderOpen}>
+          <div className="flex flex-wrap gap-1.5">
+            {item.collections.map((collection) => (
+              <Badge key={collection.id} variant="outline">
+                {collection.name}
+              </Badge>
+            ))}
+          </div>
+        </DetailSection>
+      )}
+
+      <DetailSection title="Details" icon={Calendar}>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
+          <dt className="text-muted-foreground">Created</dt>
+          <dd className="text-right">{DATE_FORMAT.format(new Date(item.createdAt))}</dd>
+          <dt className="text-muted-foreground">Updated</dt>
+          <dd className="text-right">{DATE_FORMAT.format(new Date(item.updatedAt))}</dd>
+        </dl>
+      </DetailSection>
+    </>
   );
 }
