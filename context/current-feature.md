@@ -1,32 +1,18 @@
-# Current Feature: Item Drawer
+# Current Feature
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-In Progress
+Completed
 
 ## Goals
 
 <!-- Goals & requirements -->
 
-- Right-side slide-in drawer (shadcn Sheet) that opens when an `ItemCard` is clicked, showing that item's full details
-- Works on both the dashboard and the `/items/[type]` list pages
-- Client wrapper component manages drawer state, since the pages are server components
-- Action bar: Favorite (star, yellow when active), Pin, Copy, Edit (pencil) and Delete (trash, right-aligned), laid out as in the screenshot
-- Full item detail (content, collections, language, etc.) fetched on click from `GET /api/items/[id]` with an auth check; query function in `src/lib/db/items.ts`
-- Skeleton/loading state in the drawer while fetching
-- Feels snappy: fetch on click, no page navigation
-
 ## Notes
 
 <!-- Any extra notes -->
-
-- The drawer is the item detail view; there is no separate item page
-- Card data (title, description, tags, etc.) is still fetched by the server components as before
-- Display only for now: the code editor and item-specific extras come later
-- Visual reference: `context/screenshots/dashboard-ui-drawer.png`
-- Spec: `context/features/item-drawer-spec.md`
 
 ## History
 
@@ -54,3 +40,4 @@ In Progress
 - Rate Limiting for Auth — fixes the High rate limiting finding from the auth audit; `@upstash/ratelimit` + `@upstash/redis` sliding-window limits in `src/lib/rate-limit.ts` (`checkRateLimit` returns `{ success, remaining, reset }`, lazy per-limit clients under a `devmind:ratelimit:<name>` prefix, fails open when `UPSTASH_REDIS_REST_URL`/`UPSTASH_REDIS_REST_TOKEN` are missing, Upstash errors, or after a 2s timeout; IP from `x-forwarded-for` then `x-real-ip`; email part of keys is a SHA-256 hash); sign-in 5/15m by IP + email, checked in `authorize` in `src/auth.ts` so direct posts to `/api/auth/callback/credentials` are covered too (throws `RateLimitedError` with `RATE_LIMITED_CODE`, and `signInWithCredentials` only reads the reset via `getRateLimitReset`, so attempts aren't counted twice); `POST /api/auth/register` 3/1h by IP returns 429 with `Retry-After`; forgot password 3/1h and reset password 5/15m by IP, resend verification 3/15m by IP + email, as `rateLimited` results from their server actions; limits are checked after input validation and before any DB lookup; rate limit errors show as Sonner toasts instead of the inline alert (`useRateLimitToast` in `src/hooks/use-rate-limit-toast.ts`, with a ref so kept-mounted routes don't toast again; register form and `ResendVerificationButton` call `toast.error` directly); env vars documented in `.env.example`; successful sign-ins count toward the limit, `x-forwarded-for` is only trustworthy behind Vercel, and the 72-byte password limit (Low) is still open
 - Items List View — dynamic `/items/[type]` route (`src/app/items/[type]/page.tsx`) with its own `AppShell` layout and `/items/:path*` added to the proxy matcher; lists the session user's items for a system type via `getItemsByType(userId, typeName)` in `src/lib/db/items.ts` (pinned first, then most recently updated) in a responsive `ItemsList` grid (`src/components/items/ItemsList.tsx`, `grid-cols-1` then two columns from `md`, reusing `ItemCard` with its type-colored left border, empty message and skeleton); `generateStaticParams` prerenders the 7 type slugs, unknown slugs 404, params are read inside Suspense so navigation stays instant, per-type page titles; `getItemTypeSlug` and `getItemTypeNameFromSlug` helpers in `src/lib/constants/item-types.ts`; sidebar counts and dashboard still use `DEMO_USER_EMAIL`, so they only match this page for the demo user (follow-up fix)
 - Vitest Setup — Vitest 5 unit tests for server actions and utilities only (not components); `vitest.config.mts` (Node environment, `@/*` via Vite 8's native `resolve.tsconfigPaths`, `src/**/*.test.ts`, `mockReset` + `restoreMocks`); `npm test` (watch) and `npm run test:run`; `@types/node` bumped to `^22` (Vitest 5 needs Node 22+); tests next to the code for item type helpers, `escapeHtml`, auth Zod schemas, rate-limit helpers and the `password-reset` actions (39 tests), with `src/actions/password-reset.test.ts` as the mocking pattern for Prisma, `next/headers`/`next/navigation`/`next/server` and email/token helpers; workflow in `context/ai-interaction.md` now requires tests for new/changed actions and utilities and a passing `test:run` before commit; Testing sections added to coding standards and README, commands to CLAUDE.md; `/feature test` action added
+- Item Drawer — clicking an `ItemCard` on the dashboard or `/items/[type]` opens a right-side shadcn Sheet with the item's full details (no separate item page); `ItemDrawerProvider` (`src/components/items/ItemDrawerProvider.tsx`) inside `AppShell` holds drawer state and fetches `GET /api/items/[id]` on click, ignoring late responses from earlier clicks; the route checks the session and returns `{ success, data, error }` (401/404/500) from `getItemDetail(userId, itemId)` in `src/lib/db/items.ts`, scoped to the owner; JSON shape in `src/types/items.ts`; drawer shows type and language badges, an action bar (Favorite yellow when active, Pin, Copy, Edit, Delete right-aligned), description, content (monospace block for snippets/commands, link or file name + size by content type), tags, collections and created/updated dates in UTC, plus skeleton and error states; card title is now a client `ItemCardButton` whose `::after` covers the card, so `ItemCard` stays a server component; only Copy works so far (Favorite, Pin, Edit, Delete come with item CRUD); link URLs are clickable only for http(s) via `isSafeHttpUrl` in `src/lib/url.ts`, `formatFileSize` in `src/lib/format.ts`, tests for both and `getItemDetail` (61 tests); dashboard cards still come from `DEMO_USER_EMAIL`, so the drawer only works there for the demo user (follow-up fix)
