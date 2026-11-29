@@ -1,6 +1,7 @@
 import { File, Pin, Star } from "lucide-react";
 import { cn } from "cn";
 import type { ItemSummary } from "@/lib/db/items";
+import ItemCardButton from "@/components/items/ItemCardButton";
 import {
   ITEM_TYPE_BG_COLORS,
   ITEM_TYPE_BORDER_COLORS,
@@ -26,7 +27,7 @@ export default function ItemCard({ item }: ItemCardProps) {
   return (
     <article
       className={cn(
-        "flex items-start gap-4 rounded-xl border border-l-2 bg-card p-4 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg",
+        "relative flex items-start gap-4 rounded-xl border border-l-2 bg-card p-4 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg",
         typeName ? ITEM_TYPE_BORDER_COLORS[typeName] : "border-l-border",
       )}
     >
@@ -40,7 +41,9 @@ export default function ItemCard({ item }: ItemCardProps) {
       </div>
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex items-center gap-2">
-          <h3 className="truncate font-medium">{item.title}</h3>
+          <h3 className="flex min-w-0">
+            <ItemCardButton itemId={item.id} title={item.title} />
+          </h3>
           {item.isPinned && (
             <Pin className="size-3.5 shrink-0 text-muted-foreground" aria-label="Pinned" />
           )}

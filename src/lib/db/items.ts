@@ -73,6 +73,66 @@ export async function getItemsByType(userId: string, typeName: string): Promise<
   return items.map(toItemSummary);
 }
 
+const ITEM_DETAIL_SELECT = {
+  id: true,
+  title: true,
+  contentType: true,
+  content: true,
+  fileUrl: true,
+  fileName: true,
+  fileSize: true,
+  url: true,
+  description: true,
+  isFavorite: true,
+  isPinned: true,
+  language: true,
+  createdAt: true,
+  updatedAt: true,
+  itemType: { select: { name: true } },
+  tags: { select: { name: true }, orderBy: { name: "asc" } },
+  collections: {
+    select: { collection: { select: { id: true, name: true } } },
+    orderBy: { collection: { name: "asc" } },
+  },
+} satisfies Prisma.ItemSelect;
+
+export interface ItemDetail {
+  id: string;
+  title: string;
+  contentType: "TEXT" | "FILE" | "URL";
+  content: string | null;
+  fileUrl: string | null;
+  fileName: string | null;
+  fileSize: number | null;
+  url: string | null;
+  description: string | null;
+  isFavorite: boolean;
+  isPinned: boolean;
+  language: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+  typeName: string;
+  tags: string[];
+  collections: { id: string; name: string }[];
+}
+
+// Scoped to the owner, so another user's item id returns null.
+export async function getItemDetail(userId: string, itemId: string): Promise<ItemDetail | null> {
+  const item = await prisma.item.findFirst({
+    where: { id: itemId, userId },
+    select: ITEM_DETAIL_SELECT,
+  });
+  if (!item) return null;
+
+  const { itemType, tags, collections, ...rest } = item;
+  return {
+    ...rest,
+    typeName: itemType.name,
+    tags: tags.map((tag) => tag.name),
+    collections: collections.map(({ collection }) => collection),
+  };
+}
+
 export interface ItemTypeSummary {
   id: string;
   name: string;
