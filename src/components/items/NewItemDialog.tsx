@@ -69,14 +69,15 @@ function canSubmit(type: CreatableItemType, values: FormValues): boolean {
 }
 
 interface NewItemFormProps {
+  defaultType: CreatableItemType;
   onCreated: () => void;
   onCancel: () => void;
   onPendingChange: (pending: boolean) => void;
 }
 
-function NewItemForm({ onCreated, onCancel, onPendingChange }: NewItemFormProps) {
+function NewItemForm({ defaultType, onCreated, onCancel, onPendingChange }: NewItemFormProps) {
   const router = useRouter();
-  const [type, setType] = useState<CreatableItemType>("snippet");
+  const [type, setType] = useState<CreatableItemType>(defaultType);
   const [values, setValues] = useState(EMPTY_VALUES);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [isPending, startTransition] = useTransition();
@@ -211,7 +212,16 @@ function NewItemForm({ onCreated, onCancel, onPendingChange }: NewItemFormProps)
   );
 }
 
-export default function NewItemDialog() {
+interface NewItemDialogProps {
+  // Type selected when the dialog opens; the user can still switch it
+  defaultType?: CreatableItemType;
+  label?: string;
+}
+
+export default function NewItemDialog({
+  defaultType = "snippet",
+  label = "New Item",
+}: NewItemDialogProps) {
   const [open, setOpen] = useState(false);
   const [isPending, setIsPending] = useState(false);
   // Remount the form on every open so the previous values and errors are cleared
@@ -226,9 +236,9 @@ export default function NewItemDialog() {
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogTrigger render={<Button size="lg" aria-label="New Item" />}>
+      <DialogTrigger render={<Button size="lg" aria-label={label} />}>
         <Plus />
-        <span className="hidden md:inline">New Item</span>
+        <span className="hidden md:inline">{label}</span>
       </DialogTrigger>
       <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col sm:max-w-lg">
         <DialogHeader>
@@ -237,6 +247,7 @@ export default function NewItemDialog() {
         </DialogHeader>
         <NewItemForm
           key={openCount}
+          defaultType={defaultType}
           onCreated={() => setOpen(false)}
           onCancel={() => setOpen(false)}
           onPendingChange={setIsPending}

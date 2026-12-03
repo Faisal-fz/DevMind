@@ -4,6 +4,7 @@ import {
   getItemTypeLabel,
   getItemTypeNameFromSlug,
   getItemTypeOrder,
+  getItemTypeSingularLabel,
   getItemTypeSlug,
   hasContentField,
   hasLanguageField,
@@ -11,6 +12,7 @@ import {
   isItemTypeName,
   isProItemType,
   isCodeItemType,
+  isCreatableItemType,
 } from "./item-types";
 
 describe("editable field helpers", () => {
@@ -68,6 +70,16 @@ describe("item type helpers", () => {
     expect(getItemTypeSlug("prompt")).toBe("prompts");
     expect(getItemTypeHref("command")).toBe("/items/commands");
     expect(getItemTypeLabel("note")).toBe("Notes");
+    expect(getItemTypeSingularLabel("snippet")).toBe("Snippet");
+  });
+
+  it("allows creating text and link types but not files or images", () => {
+    for (const name of ["snippet", "prompt", "command", "note", "link"]) {
+      expect(isCreatableItemType(name)).toBe(true);
+    }
+    for (const name of ["file", "image", "custom"]) {
+      expect(isCreatableItemType(name)).toBe(false);
+    }
   });
 });
 

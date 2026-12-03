@@ -98,6 +98,10 @@ export const CREATABLE_ITEM_TYPES = ["snippet", "prompt", "command", "note", "li
 
 export type CreatableItemType = (typeof CREATABLE_ITEM_TYPES)[number];
 
+export function isCreatableItemType(name: string): name is CreatableItemType {
+  return (CREATABLE_ITEM_TYPES as readonly string[]).includes(name);
+}
+
 export function isItemTypeName(name: string): name is ItemTypeName {
   return name in ITEM_TYPE_ICONS;
 }
@@ -124,5 +128,10 @@ export function getItemTypeNameFromSlug(slug: string): ItemTypeName | null {
 }
 
 export function getItemTypeLabel(name: string): string {
-  return `${name.charAt(0).toUpperCase()}${name.slice(1)}s`;
+  return `${getItemTypeSingularLabel(name)}s`;
+}
+
+// "snippet" -> "Snippet", e.g. for "New Snippet"
+export function getItemTypeSingularLabel(name: string): string {
+  return `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
 }

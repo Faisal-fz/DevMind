@@ -3,12 +3,15 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cn } from "cn";
 import ItemsList, { ItemsListSkeleton } from "@/components/items/ItemsList";
+import NewItemDialog from "@/components/items/NewItemDialog";
 import {
   ITEM_TYPE_ICONS,
   ITEM_TYPE_TEXT_COLORS,
   getItemTypeLabel,
   getItemTypeNameFromSlug,
+  getItemTypeSingularLabel,
   getItemTypeSlug,
+  isCreatableItemType,
 } from "@/lib/constants/item-types";
 
 export function generateStaticParams() {
@@ -38,6 +41,15 @@ async function ItemsPageContent({ params }: ItemsPageContentProps) {
       <header className="flex items-center gap-3">
         <Icon className={cn("size-7", ITEM_TYPE_TEXT_COLORS[typeName])} />
         <h1 className="text-3xl font-bold">{getItemTypeLabel(typeName)}</h1>
+        {/* Files and images need uploads, so they can't be created yet */}
+        {isCreatableItemType(typeName) && (
+          <div className="ml-auto">
+            <NewItemDialog
+              defaultType={typeName}
+              label={`New ${getItemTypeSingularLabel(typeName)}`}
+            />
+          </div>
+        )}
       </header>
       <Suspense fallback={<ItemsListSkeleton />}>
         <ItemsList typeName={typeName} />

@@ -1,18 +1,25 @@
-# Current Feature
+# Current Feature: Type-Specific New Item Button
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-Completed
+In Progress
 
 ## Goals
 
 <!-- Goals & requirements -->
 
+- `/items/[type]` pages show a "New <Type>" button (e.g. "New Snippet") in the page header
+- The button opens the existing New Item dialog with that type preselected (still changeable in the dialog)
+- Only creatable types get the button (snippet, prompt, command, note, link); files and images don't until uploads exist
+- The top bar "New Item" button keeps working as before (defaults to snippet)
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- Reuse `NewItemDialog` with an optional default type and trigger label instead of a second dialog
 
 ## History
 
