@@ -1,4 +1,4 @@
-# Current Feature: Markdown Editor
+# Current Feature
 
 ## Status
 
@@ -10,24 +10,9 @@ Completed
 
 <!-- Goals & requirements -->
 
-- `MarkdownEditor` component with Write/Preview tabs
-- Replaces the `Textarea` for note and prompt content only; snippets and commands keep `CodeEditor` unchanged
-- GitHub Flavored Markdown via `react-markdown` + `remark-gfm`
-- Dark theme matching `CodeEditor` (`#1e1e1e` container, `#2d2d2d` header) with a copy button in the header styled like `CodeEditor`'s
-- Readonly mode shows only the Preview tab; edit mode defaults to Write with Preview available
-- Fluid height up to 400px, then scrolls (same as `CodeEditor`)
-- Preview styling via a custom `.markdown-preview` class: distinct h1–h6 sizes/weights, dark monospace code blocks, subtle inline code background, indented lists with bullets/numbers, blockquotes with a left border accent, blue links with hover state, bordered tables with a header background
-- Integrated in `NewItemDialog` (note/prompt content), `ItemDrawerEditForm` (note/prompt content) and the drawer's read-only view (note/prompt content)
-
 ## Notes
 
 <!-- Any extra notes -->
-
-- Spec source: `context/features/markdown-editor-spec.md`
-- Reuse the existing `--color-code-editor` CSS variable / `bg-code-editor` class for the container instead of a hardcoded hex where it matches `#1e1e1e`; add a theme variable for the `#2d2d2d` header if one doesn't exist (no inline styles, Tailwind v4 `@theme` in `globals.css`)
-- Copy button: reuse or extract `CodeEditor`'s copy behaviour (check mark for 2s, timer cleared on unmount) rather than duplicating it
-- Item type check for note/prompt can follow the `isCodeItemType` pattern in `src/lib/constants/item-types.ts` (with tests if a new helper is added)
-- Rendered Markdown must not allow raw HTML (react-markdown's default, no `rehype-raw`); links should stay safe (http(s) only, consider `isSafeHttpUrl` from `src/lib/url.ts`)
 
 ## History
 
@@ -61,3 +46,4 @@ Completed
 - Item Create — the top bar's "New Item" button opens `NewItemDialog` (`src/components/items/NewItemDialog.tsx`, shadcn Dialog, form remounted on every open) with an `ItemTypeSelector` (`src/components/items/ItemTypeSelector.tsx`, icon tiles over native radios) for snippet, prompt, command, note and link (`CREATABLE_ITEM_TYPES` in `src/lib/constants/item-types.ts`; file/image left out until uploads); title, description and tags for all types, content for snippet/prompt/command/note, language for snippet/command, URL for link via the existing `hasContentField`/`hasLanguageField`/`hasUrlField`, only the selected type's fields sent; `createItem(data)` server action in `src/actions/items.ts` validates with `createItemSchema` (`src/lib/validations/items.ts`, extends `updateItemSchema` with a `type` enum and "URL is required" for links), checks the session and returns `{ success, data, error, fieldErrors }` (`CreateItemResult` in `src/types/items.ts`); `createItem(userId, data)` query in `src/lib/db/items.ts` looks up the system type, saves links as `URL` and the rest as `TEXT`, stores only the fields the type uses and connect-or-creates tags (returns null if the system type is missing); Create disabled until title (and URL for links) is filled, Sonner toast, dialog closes and `router.refresh()`, dialog can't be dismissed mid-save (released in `finally`); labelled field component extracted to `ItemFormField` (`src/components/items/ItemFormField.tsx`) and reused by `ItemDrawerEditForm`; tests for the schema, query and action (118 tests); free-tier item limits not enforced yet
 - Code Editor — `@monaco-editor/react`; `CodeEditor` (`src/components/shared/CodeEditor.tsx`, client only via `next/dynamic` with `ssr: false`, Monaco loaded from the jsDelivr CDN by default) with a `devmind-dark` theme, macOS window dots, language label and a copy button (check mark for 2s, timer restarted on repeat clicks and cleared on unmount); used for snippet and command content in the drawer's read-only view, `ItemDrawerEditForm` and `NewItemDialog` via new `isCodeItemType` in `src/lib/constants/item-types.ts` (replaces the local `CODE_TYPES`), prompts and notes keep the `Textarea`; height follows content (`onDidContentSizeChange`) between 80px and 400px, then scrolls with a thin themed scrollbar (`alwaysConsumeMouseWheel: false` so the drawer still scrolls); edit mode is uncontrolled (`defaultValue` + `onChange`) because feeding typed text back as `value` jumped the cursor, read-only uses `value`; sticky scroll, minimap and the overview ruler off; editor background from one `--color-code-editor` CSS variable (hex, used by `bg-code-editor` and read by the Monaco theme via `getComputedStyle`); same skeleton for the dynamic import and Monaco's own loading screen; `getMonacoLanguage` (aliases like `ts`/`bash`/`yml`, unknown → `plaintext`) and `getCodeEditorHeight` in `src/lib/code-editor.ts` with tests (140 tests); the Content label/error isn't linked to the editor (Monaco gets `ariaLabel="Content"`), and a future CSP must allow cdn.jsdelivr.net
 - Type-Specific New Item Button — `/items/[type]` pages show a "New <Type>" button (e.g. "New Snippet") at the right of the page header that opens `NewItemDialog` with that type preselected (still changeable); `NewItemDialog` takes optional `defaultType` (default `snippet`) and `label` (default "New Item") props, so the top bar button is unchanged; only creatable types get the button via new `isCreatableItemType` (files and images left out until uploads); `getItemTypeSingularLabel` added and `getItemTypeLabel` now builds on it, both in `src/lib/constants/item-types.ts` with tests (141 tests); on mobile the button shows only the + icon like the top bar one
+- Markdown Editor — `react-markdown` + `remark-gfm`; `MarkdownEditor` (`src/components/shared/MarkdownEditor.tsx`) with Write/Preview tabs and a header copy button, used for note and prompt content in `NewItemDialog`, `ItemDrawerEditForm` and the drawer's read-only view (Preview tab only) via new `isMarkdownItemType` in `src/lib/constants/item-types.ts`; snippets and commands keep `CodeEditor`; edit mode opens on Write with a plain textarea linked to the Content label (`field-sizing-content`, 80px–400px), preview capped at 400px then scrolls; raw HTML skipped (`skipHtml`) and links limited to http(s)/mailto via `transformMarkdownUrl` in `src/lib/markdown.ts` (unsafe links render as text, safe ones open in a new tab); `.markdown-preview` styles in `globals.css` (`@layer components`: headings, code blocks, inline code, lists and task lists, blockquotes, blue links, tables); same background and header as `CodeEditor` (`bg-code-editor`, `#141414`) instead of the spec's `#1e1e1e`/`#2d2d2d` so both editors match; copy logic moved from `CodeEditor` into shared `useCopyToClipboard` (`src/hooks/use-copy-to-clipboard.ts`); tests for `isMarkdownItemType` and `transformMarkdownUrl` (145 tests); tabs have no arrow-key navigation and remote http(s) images load in the preview
