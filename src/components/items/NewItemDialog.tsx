@@ -20,6 +20,7 @@ import { Textarea } from "@/components/ui/textarea";
 import ItemFormField from "@/components/items/ItemFormField";
 import ItemTypeSelector from "@/components/items/ItemTypeSelector";
 import CodeEditor from "@/components/shared/CodeEditor";
+import MarkdownEditor from "@/components/shared/MarkdownEditor";
 import {
   hasContentField,
   hasLanguageField,
@@ -163,13 +164,13 @@ function NewItemForm({ defaultType, onCreated, onCancel, onPendingChange }: NewI
                 invalid={props["aria-invalid"]}
               />
             ) : (
-              <Textarea
-                {...props}
-                rows={8}
-                spellCheck={false}
-                className="max-h-72 font-mono text-[13px]"
+              <MarkdownEditor
+                id={props.id}
+                aria-describedby={props["aria-describedby"]}
                 value={values.content}
-                onChange={(event) => setValue("content", event.target.value)}
+                onChange={(value) => setValue("content", value)}
+                ariaLabel="Content"
+                invalid={props["aria-invalid"]}
               />
             )}
           </ItemFormField>

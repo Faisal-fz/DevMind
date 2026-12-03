@@ -1,4 +1,4 @@
-# Current Feature
+# Current Feature: Markdown Editor
 
 ## Status
 
@@ -10,9 +10,24 @@ Completed
 
 <!-- Goals & requirements -->
 
+- `MarkdownEditor` component with Write/Preview tabs
+- Replaces the `Textarea` for note and prompt content only; snippets and commands keep `CodeEditor` unchanged
+- GitHub Flavored Markdown via `react-markdown` + `remark-gfm`
+- Dark theme matching `CodeEditor` (`#1e1e1e` container, `#2d2d2d` header) with a copy button in the header styled like `CodeEditor`'s
+- Readonly mode shows only the Preview tab; edit mode defaults to Write with Preview available
+- Fluid height up to 400px, then scrolls (same as `CodeEditor`)
+- Preview styling via a custom `.markdown-preview` class: distinct h1–h6 sizes/weights, dark monospace code blocks, subtle inline code background, indented lists with bullets/numbers, blockquotes with a left border accent, blue links with hover state, bordered tables with a header background
+- Integrated in `NewItemDialog` (note/prompt content), `ItemDrawerEditForm` (note/prompt content) and the drawer's read-only view (note/prompt content)
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- Spec source: `context/features/markdown-editor-spec.md`
+- Reuse the existing `--color-code-editor` CSS variable / `bg-code-editor` class for the container instead of a hardcoded hex where it matches `#1e1e1e`; add a theme variable for the `#2d2d2d` header if one doesn't exist (no inline styles, Tailwind v4 `@theme` in `globals.css`)
+- Copy button: reuse or extract `CodeEditor`'s copy behaviour (check mark for 2s, timer cleared on unmount) rather than duplicating it
+- Item type check for note/prompt can follow the `isCodeItemType` pattern in `src/lib/constants/item-types.ts` (with tests if a new helper is added)
+- Rendered Markdown must not allow raw HTML (react-markdown's default, no `rehype-raw`); links should stay safe (http(s) only, consider `isSafeHttpUrl` from `src/lib/url.ts`)
 
 ## History
 

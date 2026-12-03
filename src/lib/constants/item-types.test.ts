@@ -13,6 +13,7 @@ import {
   isProItemType,
   isCodeItemType,
   isCreatableItemType,
+  isMarkdownItemType,
 } from "./item-types";
 
 describe("editable field helpers", () => {
@@ -44,6 +45,14 @@ describe("editable field helpers", () => {
     expect(isCodeItemType("command")).toBe(true);
     for (const name of ["prompt", "note", "link", "file", "image", "custom"]) {
       expect(isCodeItemType(name)).toBe(false);
+    }
+  });
+
+  it("uses the Markdown editor for prompts and notes only", () => {
+    expect(isMarkdownItemType("prompt")).toBe(true);
+    expect(isMarkdownItemType("note")).toBe(true);
+    for (const name of ["snippet", "command", "link", "file", "image", "custom"]) {
+      expect(isMarkdownItemType(name)).toBe(false);
     }
   });
 });

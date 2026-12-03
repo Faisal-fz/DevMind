@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import dynamic from "next/dynamic";
 import type { BeforeMount, OnMount } from "@monaco-editor/react";
 import { Check, Copy } from "lucide-react";
-import { toast } from "sonner";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
+import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import {
   CODE_EDITOR_MIN_HEIGHT,
   getCodeEditorHeight,
@@ -15,7 +15,6 @@ import {
 
 const THEME_NAME = "devmind-dark";
 const BACKGROUND_VAR = "--color-code-editor";
-const COPIED_RESET_MS = 2000;
 
 function EditorSkeleton() {
   return <div className="h-20 w-full animate-pulse bg-muted/30" />;
@@ -85,15 +84,7 @@ export default function CodeEditor({
   className,
 }: CodeEditorProps) {
   const [height, setHeight] = useState(CODE_EDITOR_MIN_HEIGHT);
-  const [copied, setCopied] = useState(false);
-  const copiedTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // Don't leave the "copied" timer running after the editor unmounts
-  useEffect(() => {
-    return () => {
-      if (copiedTimeoutRef.current) clearTimeout(copiedTimeoutRef.current);
-    };
-  }, []);
+  const { copied, copy } = useCopyToClipboard();
 
   // Fluid height: follow the content size until the max height, then scroll
   const handleMount: OnMount = (editor) => {
@@ -102,19 +93,6 @@ export default function CodeEditor({
       if (event.contentHeightChanged) setHeight(getCodeEditorHeight(event.contentHeight));
     });
   };
-
-  async function handleCopy() {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopied(true);
-      toast.success("Copied to clipboard");
-      // Restart the timer on repeat clicks so the check mark stays for the full duration
-      if (copiedTimeoutRef.current) clearTimeout(copiedTimeoutRef.current);
-      copiedTimeoutRef.current = setTimeout(() => setCopied(false), COPIED_RESET_MS);
-    } catch {
-      toast.error("Couldn't copy to clipboard");
-    }
-  }
 
   return (
     <div
@@ -134,7 +112,7 @@ export default function CodeEditor({
             type="button"
             variant="ghost"
             size="icon-sm"
-            onClick={handleCopy}
+            onClick={() => copy(value)}
             disabled={value === ""}
             aria-label="Copy code"
           >

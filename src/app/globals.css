@@ -150,3 +150,91 @@
     scrollbar-color: var(--muted) transparent;
     }
 }
+
+/* Rendered Markdown in MarkdownEditor's Preview tab (Tailwind preflight resets these elements) */
+@layer components {
+  .markdown-preview {
+    @apply text-sm leading-relaxed text-foreground break-words;
+  }
+  .markdown-preview > :first-child {
+    @apply mt-0;
+  }
+  .markdown-preview > :last-child {
+    @apply mb-0;
+  }
+  .markdown-preview :is(h1, h2, h3, h4, h5, h6) {
+    @apply mt-5 mb-2 font-semibold leading-tight text-foreground;
+  }
+  .markdown-preview h1 {
+    @apply border-b pb-1.5 text-2xl font-bold;
+  }
+  .markdown-preview h2 {
+    @apply border-b pb-1 text-xl;
+  }
+  .markdown-preview h3 {
+    @apply text-lg;
+  }
+  .markdown-preview h4 {
+    @apply text-base;
+  }
+  .markdown-preview h5 {
+    @apply text-sm;
+  }
+  .markdown-preview h6 {
+    @apply text-sm text-muted-foreground;
+  }
+  .markdown-preview :is(p, ul, ol, blockquote, pre, table) {
+    @apply my-3;
+  }
+  .markdown-preview ul {
+    @apply list-disc pl-6;
+  }
+  .markdown-preview ol {
+    @apply list-decimal pl-6;
+  }
+  .markdown-preview li + li {
+    @apply mt-1;
+  }
+  .markdown-preview li > :is(ul, ol) {
+    @apply my-1;
+  }
+  .markdown-preview ul.contains-task-list {
+    @apply list-none pl-1;
+  }
+  .markdown-preview input[type="checkbox"] {
+    @apply mr-2 align-middle;
+  }
+  .markdown-preview a {
+    @apply text-blue-400 underline-offset-4 hover:text-blue-300 hover:underline;
+  }
+  .markdown-preview strong {
+    @apply font-semibold;
+  }
+  .markdown-preview blockquote {
+    @apply border-l-4 border-blue-500/60 pl-4 text-muted-foreground;
+  }
+  .markdown-preview code {
+    @apply rounded bg-white/10 px-1.5 py-0.5 font-mono text-[0.85em];
+  }
+  .markdown-preview pre {
+    @apply overflow-x-auto rounded-md border bg-black/40 p-3 font-mono text-[13px] leading-5;
+  }
+  .markdown-preview pre code {
+    @apply bg-transparent p-0 text-inherit;
+  }
+  .markdown-preview hr {
+    @apply my-5 border-t;
+  }
+  .markdown-preview table {
+    @apply block w-max max-w-full overflow-x-auto border-collapse;
+  }
+  .markdown-preview :is(th, td) {
+    @apply border px-3 py-1.5 text-left;
+  }
+  .markdown-preview th {
+    @apply bg-white/[0.06] font-semibold;
+  }
+  .markdown-preview img {
+    @apply max-w-full rounded-md;
+  }
+}

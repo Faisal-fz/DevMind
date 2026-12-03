@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import { Calendar, FolderOpen, Tag, type LucideIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import CodeEditor from "@/components/shared/CodeEditor";
-import { isCodeItemType } from "@/lib/constants/item-types";
+import MarkdownEditor from "@/components/shared/MarkdownEditor";
+import { isCodeItemType, isMarkdownItemType } from "@/lib/constants/item-types";
 import { formatFileSize } from "@/lib/format";
 import { isSafeHttpUrl } from "@/lib/url";
 import type { ItemDetailData } from "@/types/items";
@@ -66,6 +67,10 @@ function ItemContent({ item }: ItemDrawerDetailsProps) {
 
   if (isCodeItemType(item.typeName)) {
     return <CodeEditor value={item.content} language={item.language} readOnly ariaLabel="Content" />;
+  }
+
+  if (isMarkdownItemType(item.typeName)) {
+    return <MarkdownEditor value={item.content} readOnly ariaLabel="Content" />;
   }
 
   return (

@@ -93,6 +93,13 @@ export function isCodeItemType(name: string): boolean {
   return CODE_EDITOR_ITEM_TYPES.includes(name);
 }
 
+// Markdown types show their content in the Write/Preview Markdown editor
+const MARKDOWN_EDITOR_ITEM_TYPES: readonly string[] = ["prompt", "note"];
+
+export function isMarkdownItemType(name: string): boolean {
+  return MARKDOWN_EDITOR_ITEM_TYPES.includes(name);
+}
+
 // Types that can be created from the New Item dialog (file and image need uploads)
 export const CREATABLE_ITEM_TYPES = ["snippet", "prompt", "command", "note", "link"] as const;
 
