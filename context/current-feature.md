@@ -1,31 +1,18 @@
-# Current Feature: Code Editor
+# Current Feature
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-In Progress
+Completed
 
 ## Goals
 
 <!-- Goals & requirements -->
 
-- `CodeEditor` component built on Monaco Editor with a dark theme
-- Use `CodeEditor` instead of `Textarea` for snippet and command content only
-- Notes, prompts and other non-code types keep the `Textarea`
-- macOS-style window dots (red/yellow/green) at the top of the editor
-- Editor header shows the item's language next to a quick copy button
-- Supports both display (read-only) and edit modes
-- Editor height grows with content up to a max of 400px, then scrolls with a scrollbar that matches the dark theme
-
 ## Notes
 
 <!-- Any extra notes -->
-
-- Spec: `context/features/code-editor-spec.md`
-- Content fields currently live in `ItemDrawerEditForm` (edit mode), `NewItemDialog` (create) and the drawer details view (read-only monospace block for snippets/commands); these are the places to swap in `CodeEditor`
-- Monaco is browser-only, so the component must be a client component loaded without SSR
-- Language in the header comes from the item's `language` field; Monaco syntax highlighting should use it when it maps to a known Monaco language
 
 ## History
 
@@ -57,3 +44,4 @@ In Progress
 - Item Drawer Edit Mode — Edit button switches the open drawer to inline edit mode (`ItemDrawerEditForm` in `src/components/items/ItemDrawerEditForm.tsx`, controlled inputs, no form library) with Save/Cancel replacing the action bar; title, description and comma-separated tags for all types, content for snippet/prompt/command/note, language for snippet/command, URL for link (`hasContentField`/`hasLanguageField`/`hasUrlField` in `src/lib/constants/item-types.ts`); type, collections and dates display only via the shared `ItemDrawerMeta` from `ItemDrawerDetails`; `updateItem(itemId, data)` server action in `src/actions/items.ts` validates with `updateItemSchema` (`src/lib/validations/items.ts`: trimmed required title, blank values saved as null, content whitespace kept, http(s)-only URLs, duplicate tags removed, `parseTagsInput` helper), checks the session and returns `{ success, data, error, fieldErrors }` with ISO dates so the drawer updates without refetching; `updateItem(userId, itemId, data)` query in `src/lib/db/items.ts` is scoped to the owner, saves only the fields the item's type can edit and replaces tags with `set: []` + connect-or-create; Save disabled for an empty title, Sonner toast on success/error, inline field errors, `router.refresh()` for the card list, late save results ignored once another item is open; shadcn Textarea added; tests for the schema, field helpers, query and action (89 tests); removed tags stay in the `tags` table
 - Item Delete — the drawer's trash button opens a shadcn AlertDialog (`DeleteItemDialog` in `src/components/items/DeleteItemDialog.tsx`, reusing the existing `alert-dialog`) naming the item with Cancel and a destructive Delete; confirming calls the `deleteItem(itemId)` server action in `src/actions/items.ts` (session check, shared `isValidItemId` helper also used by `updateItem`, returns `{ success, data: { id }, error }`), then closes the dialog and drawer (`onItemDeleted` from `ItemDrawerProvider`), shows a Sonner "Item deleted" toast and calls `router.refresh()`; on failure an error toast shows and the dialog stays open; while pending both buttons are disabled ("Deleting...") and the dialog can't be dismissed; `deleteItem(userId, itemId)` query in `src/lib/db/items.ts` is a single owner-scoped `deleteMany` returning whether anything was deleted (collection links cascade, tags stay); tests for the query and action (97 tests); a "not found" result (item already deleted elsewhere) keeps the dialog open instead of closing the drawer
 - Item Create — the top bar's "New Item" button opens `NewItemDialog` (`src/components/items/NewItemDialog.tsx`, shadcn Dialog, form remounted on every open) with an `ItemTypeSelector` (`src/components/items/ItemTypeSelector.tsx`, icon tiles over native radios) for snippet, prompt, command, note and link (`CREATABLE_ITEM_TYPES` in `src/lib/constants/item-types.ts`; file/image left out until uploads); title, description and tags for all types, content for snippet/prompt/command/note, language for snippet/command, URL for link via the existing `hasContentField`/`hasLanguageField`/`hasUrlField`, only the selected type's fields sent; `createItem(data)` server action in `src/actions/items.ts` validates with `createItemSchema` (`src/lib/validations/items.ts`, extends `updateItemSchema` with a `type` enum and "URL is required" for links), checks the session and returns `{ success, data, error, fieldErrors }` (`CreateItemResult` in `src/types/items.ts`); `createItem(userId, data)` query in `src/lib/db/items.ts` looks up the system type, saves links as `URL` and the rest as `TEXT`, stores only the fields the type uses and connect-or-creates tags (returns null if the system type is missing); Create disabled until title (and URL for links) is filled, Sonner toast, dialog closes and `router.refresh()`, dialog can't be dismissed mid-save (released in `finally`); labelled field component extracted to `ItemFormField` (`src/components/items/ItemFormField.tsx`) and reused by `ItemDrawerEditForm`; tests for the schema, query and action (118 tests); free-tier item limits not enforced yet
+- Code Editor — `@monaco-editor/react`; `CodeEditor` (`src/components/shared/CodeEditor.tsx`, client only via `next/dynamic` with `ssr: false`, Monaco loaded from the jsDelivr CDN by default) with a `devmind-dark` theme, macOS window dots, language label and a copy button (check mark for 2s, timer restarted on repeat clicks and cleared on unmount); used for snippet and command content in the drawer's read-only view, `ItemDrawerEditForm` and `NewItemDialog` via new `isCodeItemType` in `src/lib/constants/item-types.ts` (replaces the local `CODE_TYPES`), prompts and notes keep the `Textarea`; height follows content (`onDidContentSizeChange`) between 80px and 400px, then scrolls with a thin themed scrollbar (`alwaysConsumeMouseWheel: false` so the drawer still scrolls); edit mode is uncontrolled (`defaultValue` + `onChange`) because feeding typed text back as `value` jumped the cursor, read-only uses `value`; sticky scroll, minimap and the overview ruler off; editor background from one `--color-code-editor` CSS variable (hex, used by `bg-code-editor` and read by the Monaco theme via `getComputedStyle`); same skeleton for the dynamic import and Monaco's own loading screen; `getMonacoLanguage` (aliases like `ts`/`bash`/`yml`, unknown → `plaintext`) and `getCodeEditorHeight` in `src/lib/code-editor.ts` with tests (140 tests); the Content label/error isn't linked to the editor (Monaco gets `ariaLabel="Content"`), and a future CSP must allow cdn.jsdelivr.net
