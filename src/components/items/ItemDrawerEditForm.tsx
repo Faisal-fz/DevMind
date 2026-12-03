@@ -10,7 +10,13 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import ItemFormField from "@/components/items/ItemFormField";
 import { ItemDrawerMeta } from "@/components/items/ItemDrawerDetails";
-import { hasContentField, hasLanguageField, hasUrlField } from "@/lib/constants/item-types";
+import CodeEditor from "@/components/shared/CodeEditor";
+import {
+  hasContentField,
+  hasLanguageField,
+  hasUrlField,
+  isCodeItemType,
+} from "@/lib/constants/item-types";
 import { parseTagsInput, type UpdateItemInput } from "@/lib/validations/items";
 import type { ItemDetailData, UpdateItemResult } from "@/types/items";
 
@@ -117,7 +123,15 @@ export default function ItemDrawerEditForm({ item, onCancel, onSaved }: ItemDraw
 
         {hasContentField(item.typeName) && (
           <ItemFormField label="Content" error={fieldErrors.content}>
-            {(props) => (
+            {(props) => isCodeItemType(item.typeName) ? (
+              <CodeEditor
+                value={values.content}
+                language={values.language}
+                onChange={(value) => setValue("content", value)}
+                ariaLabel="Content"
+                invalid={props["aria-invalid"]}
+              />
+            ) : (
               <Textarea
                 {...props}
                 rows={10}

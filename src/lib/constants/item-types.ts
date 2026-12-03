@@ -86,6 +86,13 @@ export function hasUrlField(name: string): boolean {
   return URL_ITEM_TYPES.includes(name);
 }
 
+// Code types show their content in the Monaco code editor instead of a plain textarea
+const CODE_EDITOR_ITEM_TYPES: readonly string[] = ["snippet", "command"];
+
+export function isCodeItemType(name: string): boolean {
+  return CODE_EDITOR_ITEM_TYPES.includes(name);
+}
+
 // Types that can be created from the New Item dialog (file and image need uploads)
 export const CREATABLE_ITEM_TYPES = ["snippet", "prompt", "command", "note", "link"] as const;
 

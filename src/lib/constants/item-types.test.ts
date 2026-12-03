@@ -10,6 +10,7 @@ import {
   hasUrlField,
   isItemTypeName,
   isProItemType,
+  isCodeItemType,
 } from "./item-types";
 
 describe("editable field helpers", () => {
@@ -34,6 +35,14 @@ describe("editable field helpers", () => {
     expect(hasUrlField("link")).toBe(true);
     expect(hasUrlField("snippet")).toBe(false);
     expect(hasUrlField("file")).toBe(false);
+  });
+
+  it("uses the code editor for snippets and commands only", () => {
+    expect(isCodeItemType("snippet")).toBe(true);
+    expect(isCodeItemType("command")).toBe(true);
+    for (const name of ["prompt", "note", "link", "file", "image", "custom"]) {
+      expect(isCodeItemType(name)).toBe(false);
+    }
   });
 });
 

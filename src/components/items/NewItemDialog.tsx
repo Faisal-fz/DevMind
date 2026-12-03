@@ -19,10 +19,12 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import ItemFormField from "@/components/items/ItemFormField";
 import ItemTypeSelector from "@/components/items/ItemTypeSelector";
+import CodeEditor from "@/components/shared/CodeEditor";
 import {
   hasContentField,
   hasLanguageField,
   hasUrlField,
+  isCodeItemType,
   type CreatableItemType,
 } from "@/lib/constants/item-types";
 import { parseTagsInput, type CreateItemInput } from "@/lib/validations/items";
@@ -151,7 +153,15 @@ function NewItemForm({ onCreated, onCancel, onPendingChange }: NewItemFormProps)
 
         {hasContentField(type) && (
           <ItemFormField label="Content" error={fieldErrors.content}>
-            {(props) => (
+            {(props) => isCodeItemType(type) ? (
+              <CodeEditor
+                value={values.content}
+                language={values.language}
+                onChange={(value) => setValue("content", value)}
+                ariaLabel="Content"
+                invalid={props["aria-invalid"]}
+              />
+            ) : (
               <Textarea
                 {...props}
                 rows={8}

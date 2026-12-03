@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { Calendar, FolderOpen, Tag, type LucideIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import CodeEditor from "@/components/shared/CodeEditor";
+import { isCodeItemType } from "@/lib/constants/item-types";
 import { formatFileSize } from "@/lib/format";
 import { isSafeHttpUrl } from "@/lib/url";
 import type { ItemDetailData } from "@/types/items";
@@ -11,8 +13,6 @@ const DATE_FORMAT = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
   timeZone: "UTC",
 });
-
-const CODE_TYPES: readonly string[] = ["snippet", "command"];
 
 interface ItemDrawerDetailsProps {
   item: ItemDetailData;
@@ -64,12 +64,8 @@ function ItemContent({ item }: ItemDrawerDetailsProps) {
 
   if (!item.content) return <p className="text-muted-foreground">No content.</p>;
 
-  if (CODE_TYPES.includes(item.typeName)) {
-    return (
-      <pre className="overflow-x-auto rounded-lg border bg-muted/40 p-4 font-mono text-[13px] leading-relaxed">
-        <code>{item.content}</code>
-      </pre>
-    );
+  if (isCodeItemType(item.typeName)) {
+    return <CodeEditor value={item.content} language={item.language} readOnly ariaLabel="Content" />;
   }
 
   return (

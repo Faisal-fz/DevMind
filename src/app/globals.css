@@ -12,6 +12,8 @@
     --color-file: #6b7280;
     --color-image: #ec4899;
     --color-link: #10b981;
+    /* Hex only: CodeEditor reads this for the Monaco theme, which doesn't accept oklch */
+    --color-code-editor: #141414;
 }
 
 @theme inline {
