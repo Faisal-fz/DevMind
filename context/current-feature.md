@@ -1,43 +1,18 @@
-# Current Feature: File Upload with Cloudflare R2
+# Current Feature
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-In Progress
+Completed
 
 ## Goals
 
 <!-- Goals & requirements -->
 
-- Upload API route that stores files and images in Cloudflare R2
-- Prisma/db functions stay in `src/lib/db/items.ts`
-- `FileUpload` component with drag-and-drop
-- Create item modal uses `FileUpload` for the file and image types
-- Files are deleted from R2 when their items are deleted
-- Download proxy API route (avoids CORS issues)
-- Download button in the item drawer for file types
-- Upload progress indicator
-- Image preview for images, file info (name, size) for files
-
 ## Notes
 
 <!-- Any extra notes -->
-
-- Spec: `context/features/file-image-spec.md`
-- File constraints:
-
-  | Type   | Max Size | Extensions                                                                       |
-  | ------ | -------- | -------------------------------------------------------------------------------- |
-  | Images | 5 MB     | `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.svg`                                 |
-  | Files  | 10 MB    | `.pdf`, `.txt`, `.md`, `.json`, `.yaml`, `.yml`, `.xml`, `.csv`, `.toml`, `.ini` |
-
-- Allowed MIME types:
-  - Images: `image/png`, `image/jpeg`, `image/gif`, `image/webp`, `image/svg+xml`
-  - Files: `application/pdf`, `text/plain` (also `.ini`), `text/markdown`, `application/json`, `application/x-yaml`, `text/yaml`, `application/xml`, `text/xml`, `text/csv`, `application/toml`
-- Items use the existing schema fields `fileUrl`, `fileName`, `fileSize` with `contentType` `FILE` (no migration expected)
-- File and image are currently left out of `CREATABLE_ITEM_TYPES` "until uploads"; this feature adds them
-- Project overview marks files/images as Pro-only, but Pro gating stays off during development
 
 ## History
 
@@ -72,3 +47,4 @@ In Progress
 - Code Editor — `@monaco-editor/react`; `CodeEditor` (`src/components/shared/CodeEditor.tsx`, client only via `next/dynamic` with `ssr: false`, Monaco loaded from the jsDelivr CDN by default) with a `devmind-dark` theme, macOS window dots, language label and a copy button (check mark for 2s, timer restarted on repeat clicks and cleared on unmount); used for snippet and command content in the drawer's read-only view, `ItemDrawerEditForm` and `NewItemDialog` via new `isCodeItemType` in `src/lib/constants/item-types.ts` (replaces the local `CODE_TYPES`), prompts and notes keep the `Textarea`; height follows content (`onDidContentSizeChange`) between 80px and 400px, then scrolls with a thin themed scrollbar (`alwaysConsumeMouseWheel: false` so the drawer still scrolls); edit mode is uncontrolled (`defaultValue` + `onChange`) because feeding typed text back as `value` jumped the cursor, read-only uses `value`; sticky scroll, minimap and the overview ruler off; editor background from one `--color-code-editor` CSS variable (hex, used by `bg-code-editor` and read by the Monaco theme via `getComputedStyle`); same skeleton for the dynamic import and Monaco's own loading screen; `getMonacoLanguage` (aliases like `ts`/`bash`/`yml`, unknown → `plaintext`) and `getCodeEditorHeight` in `src/lib/code-editor.ts` with tests (140 tests); the Content label/error isn't linked to the editor (Monaco gets `ariaLabel="Content"`), and a future CSP must allow cdn.jsdelivr.net
 - Type-Specific New Item Button — `/items/[type]` pages show a "New <Type>" button (e.g. "New Snippet") at the right of the page header that opens `NewItemDialog` with that type preselected (still changeable); `NewItemDialog` takes optional `defaultType` (default `snippet`) and `label` (default "New Item") props, so the top bar button is unchanged; only creatable types get the button via new `isCreatableItemType` (files and images left out until uploads); `getItemTypeSingularLabel` added and `getItemTypeLabel` now builds on it, both in `src/lib/constants/item-types.ts` with tests (141 tests); on mobile the button shows only the + icon like the top bar one
 - Markdown Editor — `react-markdown` + `remark-gfm`; `MarkdownEditor` (`src/components/shared/MarkdownEditor.tsx`) with Write/Preview tabs and a header copy button, used for note and prompt content in `NewItemDialog`, `ItemDrawerEditForm` and the drawer's read-only view (Preview tab only) via new `isMarkdownItemType` in `src/lib/constants/item-types.ts`; snippets and commands keep `CodeEditor`; edit mode opens on Write with a plain textarea linked to the Content label (`field-sizing-content`, 80px–400px), preview capped at 400px then scrolls; raw HTML skipped (`skipHtml`) and links limited to http(s)/mailto via `transformMarkdownUrl` in `src/lib/markdown.ts` (unsafe links render as text, safe ones open in a new tab); `.markdown-preview` styles in `globals.css` (`@layer components`: headings, code blocks, inline code, lists and task lists, blockquotes, blue links, tables); same background and header as `CodeEditor` (`bg-code-editor`, `#141414`) instead of the spec's `#1e1e1e`/`#2d2d2d` so both editors match; copy logic moved from `CodeEditor` into shared `useCopyToClipboard` (`src/hooks/use-copy-to-clipboard.ts`); tests for `isMarkdownItemType` and `transformMarkdownUrl` (145 tests); tabs have no arrow-key navigation and remote http(s) images load in the preview
+- File Upload with Cloudflare R2 — `@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner`; file and image added to `CREATABLE_ITEM_TYPES` (selector now 4/7 columns); presigned uploads to avoid Vercel's ~4.5 MB body limit: `POST /api/upload` (session, Zod `uploadRequestSchema`, `upload` rate limit 20/10m per user, 429 with `Retry-After`) returns a 5-minute presigned PUT URL for key `users/<userId>/<uuid>.<ext>`, and the browser PUTs straight to R2 with XHR progress (`uploadFile` in `src/lib/upload-file.ts`); the upload happens when Create is clicked, so cancelling leaves nothing behind; `createItem` action checks the key is in the user's folder, has the file name's extension and isn't used by another item, HEADs the object and re-runs `validateUpload` on what R2 stored (bad files are deleted), saves `fileUrl` (the key), `fileName`, `fileSize` with `contentType` `FILE`, and deletes the file if the item can't be saved; upload rules in `src/lib/uploads.ts` (5 MB images / 10 MB files, per-extension MIME allowlist, `resolveUploadContentType` fallback for blank browser types, `sanitizeFileName`, `isUserFileKey`, `buildContentDisposition`, `getItemFileUrl`); R2 client in `src/lib/r2.ts` (lazy, `requestChecksumCalculation: "WHEN_REQUIRED"` so presigned PUTs work from the browser, `deleteFilesQuietly`); `GET /api/files/[id]` proxy streams the owner's file (images inline unless `?download=1`, others attachment, `nosniff` + sandbox CSP for SVGs, private cache), so the bucket can stay private and `R2_PUBLIC_URL` is unused; `FileUpload` component (drag-and-drop or browse, local image preview, name/size, remove, native `<progress>`); drawer shows an image preview (next/image `unoptimized`) and file info, a Download button for files, and Copy copies the download link; `deleteItem` query now returns `{ fileKey }` and the action deletes it from R2; `deleteAccount` deletes the user's R2 files after the transaction (`getUserFileKeys`); new `getItemFile`, `isFileKeyInUse`; R2 env vars and the needed bucket CORS rule (PUT + Content-Type from app origins) documented in `.env.example`; tests for upload rules, schemas, queries and actions (196 tests); not checked in the browser yet, and the bucket CORS rule must be added before uploads work; uploads abandoned between the PUT and createItem (e.g. tab closed) leave orphan objects
