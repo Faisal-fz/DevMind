@@ -82,13 +82,11 @@ describe("item type helpers", () => {
     expect(getItemTypeSingularLabel("snippet")).toBe("Snippet");
   });
 
-  it("allows creating text and link types but not files or images", () => {
-    for (const name of ["snippet", "prompt", "command", "note", "link"]) {
+  it("allows creating every system type but not custom ones", () => {
+    for (const name of ["snippet", "prompt", "command", "note", "file", "image", "link"]) {
       expect(isCreatableItemType(name)).toBe(true);
     }
-    for (const name of ["file", "image", "custom"]) {
-      expect(isCreatableItemType(name)).toBe(false);
-    }
+    expect(isCreatableItemType("custom")).toBe(false);
   });
 });
 

@@ -100,8 +100,16 @@ export function isMarkdownItemType(name: string): boolean {
   return MARKDOWN_EDITOR_ITEM_TYPES.includes(name);
 }
 
-// Types that can be created from the New Item dialog (file and image need uploads)
-export const CREATABLE_ITEM_TYPES = ["snippet", "prompt", "command", "note", "link"] as const;
+// Types that can be created from the New Item dialog, in selector order
+export const CREATABLE_ITEM_TYPES = [
+  "snippet",
+  "prompt",
+  "command",
+  "note",
+  "file",
+  "image",
+  "link",
+] as const;
 
 export type CreatableItemType = (typeof CREATABLE_ITEM_TYPES)[number];
 

@@ -1,10 +1,12 @@
 import type { ReactNode } from "react";
-import { Calendar, FolderOpen, Tag, type LucideIcon } from "lucide-react";
+import Image from "next/image";
+import { Calendar, File as FileIcon, FolderOpen, Tag, type LucideIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import CodeEditor from "@/components/shared/CodeEditor";
 import MarkdownEditor from "@/components/shared/MarkdownEditor";
 import { isCodeItemType, isMarkdownItemType } from "@/lib/constants/item-types";
 import { formatFileSize } from "@/lib/format";
+import { getItemFileUrl } from "@/lib/uploads";
 import { isSafeHttpUrl } from "@/lib/url";
 import type { ItemDetailData } from "@/types/items";
 
@@ -54,12 +56,29 @@ function ItemContent({ item }: ItemDrawerDetailsProps) {
 
   if (item.contentType === "FILE" && item.fileName) {
     return (
-      <p>
-        {item.fileName}
-        {item.fileSize !== null && (
-          <span className="text-muted-foreground"> · {formatFileSize(item.fileSize)}</span>
+      <div className="space-y-3">
+        {item.typeName === "image" && (
+          <div className="relative h-72 overflow-hidden rounded-lg border bg-muted/40">
+            {/* Served by the auth-checked proxy, so Next's optimizer can't fetch it */}
+            <Image
+              src={getItemFileUrl(item.id)}
+              alt={item.title}
+              fill
+              unoptimized
+              className="object-contain"
+            />
+          </div>
         )}
-      </p>
+        <div className="flex items-center gap-3 rounded-lg border p-3">
+          <FileIcon className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+          <div className="min-w-0">
+            <p className="truncate">{item.fileName}</p>
+            {item.fileSize !== null && (
+              <p className="text-xs text-muted-foreground">{formatFileSize(item.fileSize)}</p>
+            )}
+          </div>
+        </div>
+      </div>
     );
   }
 

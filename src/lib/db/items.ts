@@ -1,4 +1,4 @@
-import type { Prisma } from "@/generated/prisma/client";
+import type { ContentType, Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { DEMO_USER_EMAIL } from "@/lib/db/demo-user";
 import {
@@ -179,8 +179,25 @@ export async function updateItem(
   return toItemDetail(item);
 }
 
+// An uploaded file checked against R2: its object key, display name and stored size
+export interface ItemFileData {
+  key: string;
+  name: string;
+  size: number;
+}
+
+function getContentType(typeName: string, file?: ItemFileData): ContentType {
+  if (file) return "FILE";
+  return hasUrlField(typeName) ? "URL" : "TEXT";
+}
+
 // Only the fields the type uses are saved. Returns null if the system type is missing.
-export async function createItem(userId: string, data: CreateItemData): Promise<ItemDetail | null> {
+// The file's key is saved as fileUrl; files are only served through GET /api/files/[id].
+export async function createItem(
+  userId: string,
+  data: CreateItemData,
+  file?: ItemFileData,
+): Promise<ItemDetail | null> {
   const itemType = await prisma.itemType.findFirst({
     where: { name: data.type, isSystem: true },
     select: { id: true },
@@ -191,10 +208,13 @@ export async function createItem(userId: string, data: CreateItemData): Promise<
     data: {
       title: data.title,
       description: data.description ?? null,
-      contentType: hasUrlField(data.type) ? "URL" : "TEXT",
+      contentType: getContentType(data.type, file),
       content: hasContentField(data.type) ? (data.content ?? null) : null,
       language: hasLanguageField(data.type) ? (data.language ?? null) : null,
       url: hasUrlField(data.type) ? (data.url ?? null) : null,
+      fileUrl: file?.key ?? null,
+      fileName: file?.name ?? null,
+      fileSize: file?.size ?? null,
       user: { connect: { id: userId } },
       itemType: { connect: { id: itemType.id } },
       tags: {
@@ -206,11 +226,54 @@ export async function createItem(userId: string, data: CreateItemData): Promise<
   return toItemDetail(item);
 }
 
+export interface DeletedItem {
+  // R2 key of the item's file, for the caller to remove from storage
+  fileKey: string | null;
+}
+
 // Scoped to the owner in the same query, so another user's item id deletes nothing.
-// Returns whether an item was deleted. Collection links cascade; tags stay.
-export async function deleteItem(userId: string, itemId: string): Promise<boolean> {
+// Returns null when nothing was deleted. Collection links cascade; tags stay.
+export async function deleteItem(userId: string, itemId: string): Promise<DeletedItem | null> {
+  const item = await prisma.item.findFirst({
+    where: { id: itemId, userId },
+    select: { fileUrl: true },
+  });
+  if (!item) return null;
+
+  // Still owner-scoped, and a count of 0 means another request deleted it first
   const { count } = await prisma.item.deleteMany({ where: { id: itemId, userId } });
+  return count > 0 ? { fileKey: item.fileUrl } : null;
+}
+
+export interface ItemFile {
+  key: string;
+  fileName: string;
+  typeName: string;
+}
+
+// The stored file of one of the user's items, or null if the item doesn't exist or has none
+export async function getItemFile(userId: string, itemId: string): Promise<ItemFile | null> {
+  const item = await prisma.item.findFirst({
+    where: { id: itemId, userId, contentType: "FILE" },
+    select: { fileUrl: true, fileName: true, itemType: { select: { name: true } } },
+  });
+  if (!item?.fileUrl) return null;
+  return { key: item.fileUrl, fileName: item.fileName ?? "download", typeName: item.itemType.name };
+}
+
+// Each uploaded file belongs to one item, so deleting that item can safely delete the file
+export async function isFileKeyInUse(key: string): Promise<boolean> {
+  const count = await prisma.item.count({ where: { fileUrl: key } });
   return count > 0;
+}
+
+// R2 keys of all the user's files, e.g. to clean up storage when the account is deleted
+export async function getUserFileKeys(userId: string): Promise<string[]> {
+  const items = await prisma.item.findMany({
+    where: { userId, contentType: "FILE", fileUrl: { not: null } },
+    select: { fileUrl: true },
+  });
+  return items.flatMap((item) => (item.fileUrl ? [item.fileUrl] : []));
 }
 
 export interface ItemTypeSummary {

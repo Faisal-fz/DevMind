@@ -15,7 +15,7 @@ export interface UpdateItemResult {
   fieldErrors?: Partial<Record<UpdateItemField, string>>;
 }
 
-export type CreateItemField = UpdateItemField | "type";
+export type CreateItemField = UpdateItemField | "type" | "file";
 
 export interface CreateItemResult {
   success: boolean;
@@ -27,6 +27,13 @@ export interface CreateItemResult {
 export interface DeleteItemResult {
   success: boolean;
   data?: { id: string };
+  error?: string;
+}
+
+// POST /api/upload: where the browser PUTs the file, and the key to send with createItem
+export interface UploadUrlResponse {
+  success: boolean;
+  data?: { uploadUrl: string; key: string; contentType: string };
   error?: string;
 }
 

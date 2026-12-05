@@ -1,18 +1,43 @@
-# Current Feature
+# Current Feature: File Upload with Cloudflare R2
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-Completed
+In Progress
 
 ## Goals
 
 <!-- Goals & requirements -->
 
+- Upload API route that stores files and images in Cloudflare R2
+- Prisma/db functions stay in `src/lib/db/items.ts`
+- `FileUpload` component with drag-and-drop
+- Create item modal uses `FileUpload` for the file and image types
+- Files are deleted from R2 when their items are deleted
+- Download proxy API route (avoids CORS issues)
+- Download button in the item drawer for file types
+- Upload progress indicator
+- Image preview for images, file info (name, size) for files
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- Spec: `context/features/file-image-spec.md`
+- File constraints:
+
+  | Type   | Max Size | Extensions                                                                       |
+  | ------ | -------- | -------------------------------------------------------------------------------- |
+  | Images | 5 MB     | `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.svg`                                 |
+  | Files  | 10 MB    | `.pdf`, `.txt`, `.md`, `.json`, `.yaml`, `.yml`, `.xml`, `.csv`, `.toml`, `.ini` |
+
+- Allowed MIME types:
+  - Images: `image/png`, `image/jpeg`, `image/gif`, `image/webp`, `image/svg+xml`
+  - Files: `application/pdf`, `text/plain` (also `.ini`), `text/markdown`, `application/json`, `application/x-yaml`, `text/yaml`, `application/xml`, `text/xml`, `text/csv`, `application/toml`
+- Items use the existing schema fields `fileUrl`, `fileName`, `fileSize` with `contentType` `FILE` (no migration expected)
+- File and image are currently left out of `CREATABLE_ITEM_TYPES` "until uploads"; this feature adds them
+- Project overview marks files/images as Pro-only, but Pro gating stays off during development
 
 ## History
 

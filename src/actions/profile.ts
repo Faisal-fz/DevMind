@@ -3,6 +3,8 @@
 import bcrypt from "bcryptjs";
 import { auth, signOut } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { getUserFileKeys } from "@/lib/db/items";
+import { deleteFilesQuietly } from "@/lib/r2";
 import { BCRYPT_SALT_ROUNDS, changePasswordSchema } from "@/lib/validations/auth";
 import { toPasswordResetIdentifier } from "@/lib/email/token-identifiers";
 import { DELETE_ACCOUNT_CONFIRMATION } from "@/lib/constants/auth";
@@ -87,6 +89,7 @@ export async function deleteAccount(confirmation: string): Promise<DeleteAccount
     const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
     // Already gone (e.g. deleted in another tab): just sign out below
     if (user) {
+      const fileKeys = await getUserFileKeys(userId);
       // One transaction so a failure can't leave the account half-deleted while the UI shows an error.
       // Cascades remove items, collections, custom types and accounts; tokens are keyed by email.
       await prisma.$transaction([
@@ -95,6 +98,8 @@ export async function deleteAccount(confirmation: string): Promise<DeleteAccount
         }),
         prisma.user.delete({ where: { id: userId } }),
       ]);
+      // After the transaction, so a failed delete never removes files of an account that still exists
+      await deleteFilesQuietly(fileKeys);
     }
   } catch (error) {
     console.error("Delete account failed:", error);

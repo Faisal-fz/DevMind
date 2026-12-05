@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import ItemFormField from "@/components/items/ItemFormField";
 import ItemTypeSelector from "@/components/items/ItemTypeSelector";
+import FileUpload from "@/components/items/FileUpload";
 import CodeEditor from "@/components/shared/CodeEditor";
 import MarkdownEditor from "@/components/shared/MarkdownEditor";
 import {
@@ -28,6 +29,8 @@ import {
   isCodeItemType,
   type CreatableItemType,
 } from "@/lib/constants/item-types";
+import { UploadError, uploadFile } from "@/lib/upload-file";
+import { isUploadItemType, resolveUploadContentType, validateUpload } from "@/lib/uploads";
 import { parseTagsInput, type CreateItemInput } from "@/lib/validations/items";
 import type { CreateItemResult } from "@/types/items";
 
@@ -51,8 +54,17 @@ const EMPTY_VALUES: FormValues = {
   tags: "",
 };
 
+interface UploadedFile {
+  key: string;
+  name: string;
+}
+
 // Only the fields the selected type shows are sent, so switching types doesn't save hidden values
-function toPayload(type: CreatableItemType, values: FormValues): CreateItemInput {
+function toPayload(
+  type: CreatableItemType,
+  values: FormValues,
+  uploaded: UploadedFile | null,
+): CreateItemInput {
   return {
     type,
     title: values.title,
@@ -60,13 +72,28 @@ function toPayload(type: CreatableItemType, values: FormValues): CreateItemInput
     content: hasContentField(type) ? values.content : undefined,
     language: hasLanguageField(type) ? values.language : undefined,
     url: hasUrlField(type) ? values.url : undefined,
+    fileKey: uploaded?.key,
+    fileName: uploaded?.name,
     tags: parseTagsInput(values.tags),
   };
 }
 
-function canSubmit(type: CreatableItemType, values: FormValues): boolean {
+// Same checks the server runs, so a wrong file is caught before uploading it
+function getFileError(type: CreatableItemType, file: File | null): string | null {
+  if (!file || !isUploadItemType(type)) return null;
+  const contentType = resolveUploadContentType(type, file.name, file.type) ?? file.type;
+  return validateUpload(type, { fileName: file.name, contentType, size: file.size });
+}
+
+function canSubmit(type: CreatableItemType, values: FormValues, file: File | null): boolean {
   if (values.title.trim() === "") return false;
+  if (isUploadItemType(type)) return file !== null && getFileError(type, file) === null;
   return !hasUrlField(type) || values.url.trim() !== "";
+}
+
+function getSubmitLabel(isPending: boolean, progress: number | null): string {
+  if (!isPending) return "Create item";
+  return progress === null ? "Creating..." : "Uploading...";
 }
 
 interface NewItemFormProps {
@@ -80,11 +107,27 @@ function NewItemForm({ defaultType, onCreated, onCancel, onPendingChange }: NewI
   const router = useRouter();
   const [type, setType] = useState<CreatableItemType>(defaultType);
   const [values, setValues] = useState(EMPTY_VALUES);
+  const [file, setFile] = useState<File | null>(null);
+  const [progress, setProgress] = useState<number | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [isPending, startTransition] = useTransition();
+  const uploadType = isUploadItemType(type) ? type : null;
+  const fileError = fieldErrors.file ?? getFileError(type, file) ?? undefined;
 
   function setValue(field: keyof FormValues, value: string) {
     setValues((current) => ({ ...current, [field]: value }));
+  }
+
+  function handleFileChange(nextFile: File | null) {
+    setFile(nextFile);
+    setFieldErrors((current) => ({ ...current, file: undefined }));
+  }
+
+  // The file goes to R2 first; createItem then checks the stored object and saves the item
+  async function uploadSelectedFile(): Promise<UploadedFile | null> {
+    if (!uploadType || !file) return null;
+    const key = await uploadFile(uploadType, file, setProgress);
+    return { key, name: file.name };
   }
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
@@ -92,7 +135,8 @@ function NewItemForm({ defaultType, onCreated, onCancel, onPendingChange }: NewI
     onPendingChange(true);
     startTransition(async () => {
       try {
-        const result = await createItem(toPayload(type, values));
+        const uploaded = await uploadSelectedFile();
+        const result = await createItem(toPayload(type, values, uploaded));
         if (!result.success) {
           setFieldErrors(result.fieldErrors ?? {});
           toast.error(result.error ?? "Couldn't create this item.");
@@ -101,9 +145,12 @@ function NewItemForm({ defaultType, onCreated, onCancel, onPendingChange }: NewI
         toast.success("Item created");
         onCreated();
         router.refresh();
-      } catch {
-        toast.error("Couldn't create this item. Please try again.");
+      } catch (error) {
+        const message = error instanceof UploadError ? error.message : null;
+        if (message) setFieldErrors((current) => ({ ...current, file: message }));
+        toast.error(message ?? "Couldn't create this item. Please try again.");
       } finally {
+        setProgress(null);
         // Always release the close lock, even if the request itself failed
         onPendingChange(false);
       }
@@ -137,6 +184,21 @@ function NewItemForm({ defaultType, onCreated, onCancel, onPendingChange }: NewI
                 placeholder="https://"
                 value={values.url}
                 onChange={(event) => setValue("url", event.target.value)}
+              />
+            )}
+          </ItemFormField>
+        )}
+
+        {uploadType && (
+          <ItemFormField label={uploadType === "image" ? "Image" : "File"} error={fileError}>
+            {(props) => (
+              <FileUpload
+                {...props}
+                type={uploadType}
+                file={file}
+                onFileChange={handleFileChange}
+                progress={progress}
+                disabled={isPending}
               />
             )}
           </ItemFormField>
@@ -205,8 +267,8 @@ function NewItemForm({ defaultType, onCreated, onCancel, onPendingChange }: NewI
         <Button type="button" variant="outline" onClick={onCancel} disabled={isPending}>
           Cancel
         </Button>
-        <Button type="submit" disabled={isPending || !canSubmit(type, values)}>
-          {isPending ? "Creating..." : "Create item"}
+        <Button type="submit" disabled={isPending || !canSubmit(type, values, file)}>
+          {getSubmitLabel(isPending, progress)}
         </Button>
       </DialogFooter>
     </form>

@@ -5,6 +5,9 @@ const mocks = vi.hoisted(() => ({
   createItemQuery: vi.fn(),
   updateItemQuery: vi.fn(),
   deleteItemQuery: vi.fn(),
+  isFileKeyInUse: vi.fn(),
+  getFileInfo: vi.fn(),
+  deleteFilesQuietly: vi.fn(),
 }));
 
 vi.mock("@/auth", () => ({ auth: mocks.auth }));
@@ -12,6 +15,11 @@ vi.mock("@/lib/db/items", () => ({
   createItem: mocks.createItemQuery,
   updateItem: mocks.updateItemQuery,
   deleteItem: mocks.deleteItemQuery,
+  isFileKeyInUse: mocks.isFileKeyInUse,
+}));
+vi.mock("@/lib/r2", () => ({
+  getFileInfo: mocks.getFileInfo,
+  deleteFilesQuietly: mocks.deleteFilesQuietly,
 }));
 
 import { createItem, deleteItem, updateItem } from "./items";
@@ -64,7 +72,7 @@ describe("createItem", () => {
   });
 
   it("returns a type field error for a type that can't be created", async () => {
-    const result = await createItem({ ...createInput, type: "image" });
+    const result = await createItem({ ...createInput, type: "video" });
 
     expect(result.fieldErrors).toEqual({ type: "Choose an item type" });
     expect(mocks.createItemQuery).not.toHaveBeenCalled();
@@ -92,15 +100,30 @@ describe("createItem", () => {
 
     await createItem(createInput);
 
-    expect(mocks.createItemQuery).toHaveBeenCalledWith("user-1", {
-      type: "snippet",
-      title: "useAuth Hook",
-      description: null,
-      content: "export function useAuth() {}",
-      url: undefined,
-      language: "typescript",
-      tags: ["auth", "react"],
-    });
+    expect(mocks.createItemQuery).toHaveBeenCalledWith(
+      "user-1",
+      {
+        type: "snippet",
+        title: "useAuth Hook",
+        description: null,
+        content: "export function useAuth() {}",
+        url: undefined,
+        language: "typescript",
+        fileKey: undefined,
+        fileName: undefined,
+        tags: ["auth", "react"],
+      },
+      undefined,
+    );
+  });
+
+  it("ignores a file key sent with a text item", async () => {
+    mocks.createItemQuery.mockResolvedValue(updated);
+
+    await createItem({ ...createInput, fileKey: "users/user-1/a.pdf", fileName: "a.pdf" });
+
+    expect(mocks.getFileInfo).not.toHaveBeenCalled();
+    expect(mocks.createItemQuery.mock.calls[0][2]).toBeUndefined();
   });
 
   it("returns the created item with ISO date strings", async () => {
@@ -133,6 +156,122 @@ describe("createItem", () => {
       success: false,
       error: "Something went wrong. Please try again.",
     });
+  });
+});
+
+describe("createItem with an uploaded file", () => {
+  const fileInput = {
+    type: "file",
+    title: "Report",
+    tags: [],
+    fileKey: "users/user-1/0b6e1c2a-1d2e-4f5a-9b8c-7d6e5f4a3b2c.pdf",
+    fileName: "Q3 report.pdf",
+  };
+  const stored = { size: 2048, contentType: "application/pdf" };
+  const uploadAgain = "The upload couldn't be found. Please upload the file again.";
+
+  beforeEach(() => {
+    mocks.isFileKeyInUse.mockResolvedValue(false);
+    mocks.getFileInfo.mockResolvedValue(stored);
+    mocks.createItemQuery.mockResolvedValue(updated);
+  });
+
+  it("saves the item with the size R2 actually stored", async () => {
+    const result = await createItem(fileInput);
+
+    expect(result.success).toBe(true);
+    expect(mocks.getFileInfo).toHaveBeenCalledWith(fileInput.fileKey);
+    expect(mocks.createItemQuery).toHaveBeenCalledWith(
+      "user-1",
+      expect.objectContaining({ type: "file", title: "Report" }),
+      { key: fileInput.fileKey, name: "Q3 report.pdf", size: 2048 },
+    );
+    expect(mocks.deleteFilesQuietly).not.toHaveBeenCalled();
+  });
+
+  it("rejects a key outside the user's folder without deleting it", async () => {
+    const result = await createItem({ ...fileInput, fileKey: "users/user-2/abc.pdf" });
+
+    expect(result).toEqual({ success: false, error: uploadAgain, fieldErrors: { file: uploadAgain } });
+    expect(mocks.getFileInfo).not.toHaveBeenCalled();
+    expect(mocks.deleteFilesQuietly).not.toHaveBeenCalled();
+    expect(mocks.createItemQuery).not.toHaveBeenCalled();
+  });
+
+  it("rejects a key whose extension doesn't match the file name", async () => {
+    const result = await createItem({ ...fileInput, fileName: "report.txt" });
+
+    expect(result.error).toBe(uploadAgain);
+    expect(mocks.createItemQuery).not.toHaveBeenCalled();
+  });
+
+  it("rejects a key another item already uses without deleting it", async () => {
+    mocks.isFileKeyInUse.mockResolvedValue(true);
+
+    const result = await createItem(fileInput);
+
+    expect(result.error).toBe(uploadAgain);
+    expect(mocks.deleteFilesQuietly).not.toHaveBeenCalled();
+    expect(mocks.createItemQuery).not.toHaveBeenCalled();
+  });
+
+  it("rejects a key with nothing uploaded to it", async () => {
+    mocks.getFileInfo.mockResolvedValue(null);
+
+    await expect(createItem(fileInput)).resolves.toMatchObject({ success: false, error: uploadAgain });
+    expect(mocks.createItemQuery).not.toHaveBeenCalled();
+  });
+
+  it("deletes a stored file that breaks the upload rules", async () => {
+    mocks.getFileInfo.mockResolvedValue({ size: 11 * 1024 * 1024, contentType: "application/pdf" });
+
+    const result = await createItem(fileInput);
+
+    expect(result).toMatchObject({
+      success: false,
+      fieldErrors: { file: "The file is too large. The limit is 10 MB." },
+    });
+    expect(mocks.deleteFilesQuietly).toHaveBeenCalledWith([fileInput.fileKey]);
+    expect(mocks.createItemQuery).not.toHaveBeenCalled();
+  });
+
+  it("deletes a stored file whose type doesn't match", async () => {
+    mocks.getFileInfo.mockResolvedValue({ size: 2048, contentType: "text/html" });
+
+    const result = await createItem(fileInput);
+
+    expect(result.fieldErrors?.file).toBe("The file's type doesn't match its extension.");
+    expect(mocks.deleteFilesQuietly).toHaveBeenCalledWith([fileInput.fileKey]);
+  });
+
+  it("deletes the file when the item can't be saved", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.createItemQuery.mockRejectedValue(new Error("db down"));
+
+    await expect(createItem(fileInput)).resolves.toEqual({
+      success: false,
+      error: "Something went wrong. Please try again.",
+    });
+    expect(mocks.deleteFilesQuietly).toHaveBeenCalledWith([fileInput.fileKey]);
+  });
+
+  it("deletes the file when the item type is missing", async () => {
+    mocks.createItemQuery.mockResolvedValue(null);
+
+    await createItem(fileInput);
+
+    expect(mocks.deleteFilesQuietly).toHaveBeenCalledWith([fileInput.fileKey]);
+  });
+
+  it("returns a generic error when R2 can't be reached", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.getFileInfo.mockRejectedValue(new Error("network"));
+
+    await expect(createItem(fileInput)).resolves.toEqual({
+      success: false,
+      error: "Something went wrong. Please try again.",
+    });
+    expect(mocks.deleteFilesQuietly).not.toHaveBeenCalled();
   });
 });
 
@@ -244,16 +383,24 @@ describe("deleteItem", () => {
   });
 
   it("deletes the item for the session user", async () => {
-    mocks.deleteItemQuery.mockResolvedValue(true);
+    mocks.deleteItemQuery.mockResolvedValue({ fileKey: null });
 
     const result = await deleteItem("item-1");
 
     expect(mocks.deleteItemQuery).toHaveBeenCalledWith("user-1", "item-1");
     expect(result).toEqual({ success: true, data: { id: "item-1" } });
+    expect(mocks.deleteFilesQuietly).not.toHaveBeenCalled();
+  });
+
+  it("deletes the item's file from R2", async () => {
+    mocks.deleteItemQuery.mockResolvedValue({ fileKey: "users/user-1/abc.pdf" });
+
+    await expect(deleteItem("item-1")).resolves.toEqual({ success: true, data: { id: "item-1" } });
+    expect(mocks.deleteFilesQuietly).toHaveBeenCalledWith(["users/user-1/abc.pdf"]);
   });
 
   it("returns not found when the item doesn't exist or isn't the user's", async () => {
-    mocks.deleteItemQuery.mockResolvedValue(false);
+    mocks.deleteItemQuery.mockResolvedValue(null);
 
     await expect(deleteItem("item-1")).resolves.toEqual({
       success: false,

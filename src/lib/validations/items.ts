@@ -1,5 +1,11 @@
 import { z } from "zod";
 import { CREATABLE_ITEM_TYPES, hasUrlField } from "@/lib/constants/item-types";
+import {
+  UPLOAD_ITEM_TYPES,
+  isUploadItemType,
+  sanitizeFileName,
+  validateUpload,
+} from "@/lib/uploads";
 
 // An empty field clears the value, so "" is saved as null
 function emptyToNull(value: string | null | undefined): string | null | undefined {
@@ -48,15 +54,36 @@ export type UpdateItemData = z.output<typeof updateItemSchema>;
 export const createItemSchema = updateItemSchema
   .extend({
     type: z.enum(CREATABLE_ITEM_TYPES, { error: "Choose an item type" }),
+    // R2 key returned by POST /api/upload; the server checks it belongs to the user
+    fileKey: z.string().trim().optional(),
+    fileName: z.string().transform(sanitizeFileName).optional(),
   })
   .superRefine((data, ctx) => {
     if (hasUrlField(data.type) && !data.url) {
       ctx.addIssue({ code: "custom", path: ["url"], message: "URL is required" });
     }
+    if (isUploadItemType(data.type) && (!data.fileKey || !data.fileName)) {
+      ctx.addIssue({ code: "custom", path: ["file"], message: "Choose a file to upload" });
+    }
   });
 
 export type CreateItemInput = z.input<typeof createItemSchema>;
 export type CreateItemData = z.output<typeof createItemSchema>;
+
+// POST /api/upload: the file the browser is about to upload
+export const uploadRequestSchema = z
+  .object({
+    type: z.enum(UPLOAD_ITEM_TYPES, { error: "Choose the file or image type" }),
+    fileName: z.string().transform(sanitizeFileName).pipe(z.string().min(1, "File name is required")),
+    contentType: z.string(),
+    size: z.number(),
+  })
+  .superRefine((data, ctx) => {
+    const error = validateUpload(data.type, data);
+    if (error) ctx.addIssue({ code: "custom", path: ["file"], message: error });
+  });
+
+export type UploadRequestData = z.output<typeof uploadRequestSchema>;
 
 // Splits the comma-separated tags field into trimmed, non-empty tag names
 export function parseTagsInput(value: string): string[] {

@@ -5,6 +5,8 @@ const mocks = vi.hoisted(() => ({
   update: vi.fn(),
   create: vi.fn(),
   deleteMany: vi.fn(),
+  count: vi.fn(),
+  findMany: vi.fn(),
   findFirstType: vi.fn(),
 }));
 
@@ -15,12 +17,22 @@ vi.mock("@/lib/prisma", () => ({
       update: mocks.update,
       create: mocks.create,
       deleteMany: mocks.deleteMany,
+      count: mocks.count,
+      findMany: mocks.findMany,
     },
     itemType: { findFirst: mocks.findFirstType },
   },
 }));
 
-import { createItem, deleteItem, getItemDetail, updateItem } from "./items";
+import {
+  createItem,
+  deleteItem,
+  getItemDetail,
+  getItemFile,
+  getUserFileKeys,
+  isFileKeyInUse,
+  updateItem,
+} from "./items";
 
 const createdAt = new Date("2026-01-15T10:00:00Z");
 const updatedAt = new Date("2026-02-01T10:00:00Z");
@@ -305,24 +317,156 @@ describe("createItem", () => {
   });
 });
 
+describe("createItem with a file", () => {
+  const data = {
+    type: "image" as const,
+    title: "Logo",
+    description: undefined,
+    content: "ignored",
+    url: "https://ignored.example",
+    language: "tsx",
+    tags: [],
+  };
+  const file = { key: "users/user-1/abc.png", name: "logo.png", size: 2048 };
+
+  it("saves the key, name and size as a FILE item with no text fields", async () => {
+    mocks.findFirstType.mockResolvedValue({ id: "type-image" });
+    mocks.create.mockResolvedValue(row);
+
+    await createItem("user-1", data, file);
+
+    expect(mocks.create.mock.calls[0][0].data).toMatchObject({
+      contentType: "FILE",
+      fileUrl: "users/user-1/abc.png",
+      fileName: "logo.png",
+      fileSize: 2048,
+      content: null,
+      language: null,
+      url: null,
+    });
+  });
+
+  it("leaves the file fields null for items without a file", async () => {
+    mocks.findFirstType.mockResolvedValue({ id: "type-note" });
+    mocks.create.mockResolvedValue(row);
+
+    await createItem("user-1", { ...data, type: "note" });
+
+    expect(mocks.create.mock.calls[0][0].data).toMatchObject({
+      contentType: "TEXT",
+      fileUrl: null,
+      fileName: null,
+      fileSize: null,
+    });
+  });
+});
+
 describe("deleteItem", () => {
-  it("deletes only when the item id and owner match", async () => {
+  it("looks up and deletes only when the item id and owner match", async () => {
+    mocks.findFirst.mockResolvedValue({ fileUrl: null });
     mocks.deleteMany.mockResolvedValue({ count: 1 });
 
     await deleteItem("user-1", "item-1");
 
+    expect(mocks.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: "item-1", userId: "user-1" } }),
+    );
     expect(mocks.deleteMany).toHaveBeenCalledWith({ where: { id: "item-1", userId: "user-1" } });
   });
 
-  it("returns true when the item was deleted", async () => {
+  it("returns the deleted item's file key", async () => {
+    mocks.findFirst.mockResolvedValue({ fileUrl: "users/user-1/abc.pdf" });
     mocks.deleteMany.mockResolvedValue({ count: 1 });
 
-    await expect(deleteItem("user-1", "item-1")).resolves.toBe(true);
+    await expect(deleteItem("user-1", "item-1")).resolves.toEqual({
+      fileKey: "users/user-1/abc.pdf",
+    });
   });
 
-  it("returns false when the item doesn't exist or belongs to someone else", async () => {
+  it("returns a null file key for items without a file", async () => {
+    mocks.findFirst.mockResolvedValue({ fileUrl: null });
+    mocks.deleteMany.mockResolvedValue({ count: 1 });
+
+    await expect(deleteItem("user-1", "item-1")).resolves.toEqual({ fileKey: null });
+  });
+
+  it("returns null and deletes nothing when the item doesn't exist or belongs to someone else", async () => {
+    mocks.findFirst.mockResolvedValue(null);
+
+    await expect(deleteItem("user-2", "item-1")).resolves.toBeNull();
+    expect(mocks.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("returns null when another request deleted it first", async () => {
+    mocks.findFirst.mockResolvedValue({ fileUrl: "users/user-1/abc.pdf" });
     mocks.deleteMany.mockResolvedValue({ count: 0 });
 
-    await expect(deleteItem("user-2", "item-1")).resolves.toBe(false);
+    await expect(deleteItem("user-1", "item-1")).resolves.toBeNull();
+  });
+});
+
+describe("getItemFile", () => {
+  it("only looks at the user's FILE items", async () => {
+    mocks.findFirst.mockResolvedValue(null);
+
+    await expect(getItemFile("user-2", "item-1")).resolves.toBeNull();
+    expect(mocks.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: "item-1", userId: "user-2", contentType: "FILE" } }),
+    );
+  });
+
+  it("returns the key, file name and type", async () => {
+    mocks.findFirst.mockResolvedValue({
+      fileUrl: "users/user-1/abc.png",
+      fileName: "logo.png",
+      itemType: { name: "image" },
+    });
+
+    await expect(getItemFile("user-1", "item-1")).resolves.toEqual({
+      key: "users/user-1/abc.png",
+      fileName: "logo.png",
+      typeName: "image",
+    });
+  });
+
+  it("returns null when the item has no stored file", async () => {
+    mocks.findFirst.mockResolvedValue({ fileUrl: null, fileName: null, itemType: { name: "file" } });
+
+    await expect(getItemFile("user-1", "item-1")).resolves.toBeNull();
+  });
+
+  it("falls back to a generic download name", async () => {
+    mocks.findFirst.mockResolvedValue({
+      fileUrl: "users/user-1/abc.pdf",
+      fileName: null,
+      itemType: { name: "file" },
+    });
+
+    await expect(getItemFile("user-1", "item-1")).resolves.toMatchObject({ fileName: "download" });
+  });
+});
+
+describe("isFileKeyInUse", () => {
+  it("checks whether any item already uses the key", async () => {
+    mocks.count.mockResolvedValue(1);
+
+    await expect(isFileKeyInUse("users/user-1/abc.pdf")).resolves.toBe(true);
+    expect(mocks.count).toHaveBeenCalledWith({ where: { fileUrl: "users/user-1/abc.pdf" } });
+
+    mocks.count.mockResolvedValue(0);
+    await expect(isFileKeyInUse("users/user-1/abc.pdf")).resolves.toBe(false);
+  });
+});
+
+describe("getUserFileKeys", () => {
+  it("returns the keys of the user's stored files", async () => {
+    mocks.findMany.mockResolvedValue([{ fileUrl: "users/user-1/a.pdf" }, { fileUrl: null }]);
+
+    await expect(getUserFileKeys("user-1")).resolves.toEqual(["users/user-1/a.pdf"]);
+    expect(mocks.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId: "user-1", contentType: "FILE", fileUrl: { not: null } },
+      }),
+    );
   });
 });

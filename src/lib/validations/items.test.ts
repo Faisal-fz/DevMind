@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createItemSchema, parseTagsInput, updateItemSchema } from "./items";
+import { createItemSchema, parseTagsInput, updateItemSchema, uploadRequestSchema } from "./items";
 
 const valid = { title: "useAuth Hook", tags: [] };
 
@@ -90,12 +90,36 @@ describe("createItemSchema", () => {
     ).toBe(true);
   });
 
-  it("rejects file, image, unknown and missing types", () => {
-    for (const type of ["file", "image", "video", undefined]) {
+  it("rejects unknown and missing types", () => {
+    for (const type of ["video", undefined]) {
       const result = createItemSchema.safeParse({ ...valid, type });
       expect(result.success).toBe(false);
       expect(result.error?.issues[0]).toMatchObject({ path: ["type"], message: "Choose an item type" });
     }
+  });
+
+  it("requires an uploaded file key and name for files and images", () => {
+    for (const type of ["file", "image"]) {
+      for (const file of [{}, { fileKey: "users/u/a.pdf" }, { fileName: "a.pdf" }]) {
+        const result = createItemSchema.safeParse({ ...valid, type, ...file });
+        expect(result.success).toBe(false);
+        expect(result.error?.issues[0]).toMatchObject({
+          path: ["file"],
+          message: "Choose a file to upload",
+        });
+      }
+    }
+  });
+
+  it("accepts a file item and cleans up its file name", () => {
+    const data = createItemSchema.parse({
+      ...valid,
+      type: "file",
+      fileKey: " users/u/a.pdf ",
+      fileName: "C:\\fakepath\\report.pdf",
+    });
+
+    expect(data).toMatchObject({ fileKey: "users/u/a.pdf", fileName: "report.pdf" });
   });
 
   it("requires a URL for a link", () => {
@@ -121,6 +145,42 @@ describe("createItemSchema", () => {
     expect(data).toMatchObject({ title: "Hook", tags: ["a"] });
 
     expect(createItemSchema.safeParse({ type: "snippet", title: " ", tags: [] }).success).toBe(false);
+  });
+});
+
+describe("uploadRequestSchema", () => {
+  const request = { type: "image", fileName: "logo.png", contentType: "image/png", size: 1024 };
+
+  it("accepts an allowed file and cleans up its name", () => {
+    expect(uploadRequestSchema.parse({ ...request, fileName: "dir/logo.png" })).toEqual({
+      ...request,
+      fileName: "logo.png",
+    });
+  });
+
+  it("rejects text item types", () => {
+    const result = uploadRequestSchema.safeParse({ ...request, type: "snippet" });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0].path).toEqual(["type"]);
+  });
+
+  it("rejects a blank file name", () => {
+    const result = uploadRequestSchema.safeParse({ ...request, fileName: " / " });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]).toMatchObject({ message: "File name is required" });
+  });
+
+  it("applies the upload rules", () => {
+    const result = uploadRequestSchema.safeParse({ ...request, size: 6 * 1024 * 1024 });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]).toMatchObject({
+      path: ["file"],
+      message: "The file is too large. The limit is 5 MB.",
+    });
+  });
+
+  it("requires a numeric size", () => {
+    expect(uploadRequestSchema.safeParse({ ...request, size: "1024" }).success).toBe(false);
   });
 });
 

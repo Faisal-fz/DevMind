@@ -4,9 +4,19 @@ import { auth } from "@/auth";
 import {
   createItem as createItemQuery,
   deleteItem as deleteItemQuery,
+  isFileKeyInUse,
   updateItem as updateItemQuery,
   type ItemDetail,
+  type ItemFileData,
 } from "@/lib/db/items";
+import { deleteFilesQuietly, getFileInfo } from "@/lib/r2";
+import {
+  getFileExtension,
+  isUploadItemType,
+  isUserFileKey,
+  validateUpload,
+  type UploadItemType,
+} from "@/lib/uploads";
 import { createItemSchema, updateItemSchema } from "@/lib/validations/items";
 import type {
   CreateItemField,
@@ -21,6 +31,7 @@ const GENERIC_ERROR = "Something went wrong. Please try again.";
 const SIGNED_OUT_ERROR = "Your session has expired. Please sign in again.";
 const NOT_FOUND_ERROR = "Item not found.";
 const INVALID_ERROR = "Please fix the highlighted fields.";
+const UPLOAD_AGAIN_ERROR = "The upload couldn't be found. Please upload the file again.";
 
 const UPDATE_ITEM_FIELDS: readonly PropertyKey[] = [
   "title",
@@ -55,6 +66,32 @@ function toItemDetailData(item: ItemDetail): ItemDetailData {
   };
 }
 
+type FileCheck = { file: ItemFileData; error?: never } | { file?: never; error: string };
+
+// The browser uploads straight to R2, so check what was actually stored before saving it.
+// Anything that fails the upload rules is deleted; keys that aren't the user's are left alone.
+async function checkUploadedFile(
+  userId: string,
+  type: UploadItemType,
+  key: string,
+  fileName: string,
+): Promise<FileCheck> {
+  const sameExtension = getFileExtension(key) === getFileExtension(fileName);
+  if (!isUserFileKey(userId, key) || !sameExtension || (await isFileKeyInUse(key))) {
+    return { error: UPLOAD_AGAIN_ERROR };
+  }
+
+  const stored = await getFileInfo(key);
+  if (!stored) return { error: UPLOAD_AGAIN_ERROR };
+
+  const error = validateUpload(type, { fileName, ...stored });
+  if (error) {
+    await deleteFilesQuietly([key]);
+    return { error };
+  }
+  return { file: { key, name: fileName, size: stored.size } };
+}
+
 export async function createItem(data: unknown): Promise<CreateItemResult> {
   const parsed = createItemSchema.safeParse(data);
   if (!parsed.success) {
@@ -70,14 +107,25 @@ export async function createItem(data: unknown): Promise<CreateItemResult> {
   const userId = session?.user?.id;
   if (!userId) return { success: false, error: SIGNED_OUT_ERROR };
 
+  const { type, fileKey, fileName } = parsed.data;
+  let file: ItemFileData | undefined;
+
   try {
-    const item = await createItemQuery(userId, parsed.data);
-    if (!item) return { success: false, error: GENERIC_ERROR };
-    return { success: true, data: toItemDetailData(item) };
+    if (isUploadItemType(type) && fileKey && fileName) {
+      const check = await checkUploadedFile(userId, type, fileKey, fileName);
+      if (check.error) return { success: false, error: check.error, fieldErrors: { file: check.error } };
+      file = check.file;
+    }
+
+    const item = await createItemQuery(userId, parsed.data, file);
+    if (item) return { success: true, data: toItemDetailData(item) };
   } catch (error) {
     console.error("Create item failed:", error);
-    return { success: false, error: GENERIC_ERROR };
   }
+
+  // The item wasn't saved, so don't leave its file behind in storage
+  if (file) await deleteFilesQuietly([file.key]);
+  return { success: false, error: GENERIC_ERROR };
 }
 
 export async function updateItem(itemId: string, data: unknown): Promise<UpdateItemResult> {
@@ -117,6 +165,7 @@ export async function deleteItem(itemId: string): Promise<DeleteItemResult> {
   try {
     const deleted = await deleteItemQuery(userId, itemId);
     if (!deleted) return { success: false, error: NOT_FOUND_ERROR };
+    if (deleted.fileKey) await deleteFilesQuietly([deleted.fileKey]);
     return { success: true, data: { id: itemId } };
   } catch (error) {
     console.error("Delete item failed:", error);
