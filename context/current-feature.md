@@ -1,18 +1,29 @@
-# Current Feature
+# Current Feature: Image Gallery View
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-Completed
+In Progress
 
 ## Goals
 
 <!-- Goals & requirements -->
 
+- Image thumbnail card that replaces the regular `ItemCard` for image items
+- `/items/images` shows an image grid/gallery with 3 columns
+- Thumbnail uses a 16:9 aspect ratio (`aspect-video`)
+- Image uses `object-cover` to fill the card (edges may be cropped)
+- Subtle hover zoom on the image (5% scale, 300ms transition)
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- Spec: `context/features/image-display-spec.md`
+- Images are served from the private R2 bucket through `GET /api/files/[id]` (`getItemFileUrl(item.id)` in `src/lib/uploads.ts`), as the drawer preview already does with next/image `unoptimized`
+- `ItemsList` (`src/components/items/ItemsList.tsx`) currently uses `grid-cols-1 md:grid-cols-2` for all types; the gallery needs its own 3-column grid (responsive fallback on small screens)
+- Clicking a thumbnail card should still open the item drawer (`ItemCardButton` pattern)
 
 ## History
 

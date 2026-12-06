@@ -51,7 +51,7 @@ async function ItemsPageContent({ params }: ItemsPageContentProps) {
           </div>
         )}
       </header>
-      <Suspense fallback={<ItemsListSkeleton />}>
+      <Suspense fallback={<ItemsListSkeleton typeName={typeName} />}>
         <ItemsList typeName={typeName} />
       </Suspense>
     </>
