@@ -129,6 +129,8 @@ erDiagram
     ITEM }o--|| ITEMTYPE : has_type
     ITEM }o--o{ TAG : tagged_with
     COLLECTION }o--o| ITEMTYPE : has_default_type
+    USER ||--o{ FOLDER : creates
+    FOLDER |o--o{ ITEM : contains
 
     USER {
         string id PK
@@ -158,6 +160,17 @@ erDiagram
         datetime updatedAt
         string userId FK
         string itemTypeId FK
+        string folderId FK
+    }
+
+    FOLDER {
+        string id PK
+        string name
+        string color
+        boolean isFavorite
+        datetime createdAt
+        datetime updatedAt
+        string userId FK
     }
 
     ITEMTYPE {
@@ -225,6 +238,7 @@ model User {
   // Relations
   items       Item[]
   collections Collection[]
+  folders     Folder[]
   itemTypes   ItemType[]
   accounts    Account[]
   sessions    Session[]
@@ -306,14 +320,38 @@ model Item {
   itemTypeId String
   itemType   ItemType @relation(fields: [itemTypeId], references: [id])
   tags       Tag[]    @relation("ItemTags")
+  // Only file and image items can be in a folder; deleting the folder leaves them unfiled
+  folderId   String?
+  folder     Folder?  @relation(fields: [folderId], references: [id], onDelete: SetNull)
 
   // Many-to-many with collections
   collections ItemCollection[]
 
   @@index([userId])
   @@index([itemTypeId])
+  @@index([folderId])
   @@index([createdAt])
   @@map("items")
+}
+
+// ============================================
+// FOLDER (flat groups for file and image items, separate from collections)
+// ============================================
+model Folder {
+  id         String   @id @default(cuid())
+  name       String   // Unique per user, case-insensitive (checked by the app)
+  color      String   @default("gray") // Key from the preset palette in src/lib/constants/folders.ts
+  isFavorite Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  // Relations
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items  Item[]
+
+  @@index([userId])
+  @@map("folders")
 }
 
 // ============================================
@@ -729,7 +767,6 @@ devmind/
 ├── public/
 ├── .env.example
 ├── next.config.ts
-├── tailwind.config.ts
 ├── tsconfig.json
 └── package.json
 ```
@@ -740,14 +777,14 @@ devmind/
 
 1. [x] Initialize Next.js 16 project with TypeScript
 2. [x] Set up Prisma with Neon PostgreSQL
-3. [ ] Configure NextAuth v5 (email + GitHub)
+3. [x] Configure NextAuth v5 (email + GitHub)
 4. [x] Create database migrations for initial schema
 5. [x] Seed system item types
 6. [x] Build core UI components with shadcn/ui
 7. [ ] Implement items CRUD
 8. [ ] Implement collections CRUD
 9. [ ] Add search functionality
-10. [ ] Set up Cloudflare R2 for file uploads
+10. [x] Set up Cloudflare R2 for file uploads
 11. [ ] Integrate Stripe for subscriptions
 12. [ ] Add AI features (OpenAI integration)
 13. [ ] Implement usage limits for free tier
