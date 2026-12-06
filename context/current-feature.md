@@ -4,15 +4,63 @@
 
 <!-- Not Started|In Progress|Completed -->
 
-Completed
+In Progress
 
 ## Goals
 
 <!-- Goals & requirements -->
 
+**File & Image Folders — Phase 1 (Foundation)**
+
+Let users group their file and image items into titled folders.
+
+### Data model
+
+- New `Folder` model (`folders` table) via `npx prisma migrate dev --name add_folders`:
+  - `id` (cuid), `name`, `color`, `isFavorite` (default `false`), `createdAt`, `updatedAt`
+  - `userId` → `User` (cascade delete), `@@index([userId])`
+- `Item` gets a nullable `folderId` → `Folder` (`onDelete: SetNull`), `@@index([folderId])`
+- One folder per item (or unfiled); flat folders (no nesting); a folder can mix images and files
+- Only file and image items can be in a folder (enforced server-side)
+- Folder names unique per user, case-insensitive (checked in the query/action, error "A folder with this name already exists")
+
+### Validation
+
+- `src/lib/validations/folders.ts` with Zod: name trimmed, 1–50 chars; color from a fixed palette
+- Fixed palette of ~8 preset colors in `src/lib/constants/folders.ts` (default gray), no custom color picker
+
+### Server actions (`src/actions/folders.ts`)
+
+- `createFolder`, `updateFolder` (rename / recolor), `toggleFolderFavorite`, `deleteFolder`
+- Session check, owner-scoped, `{ success, data, error, fieldErrors }` pattern
+- `deleteFolder` in Phase 1 always keeps the items (they become unfiled via `SetNull`)
+
+### Queries (`src/lib/db/folders.ts`)
+
+- List the user's folders (favorites first, then name) with item counts per type and latest image(s) for the cover
+- Get one folder with its images and files (owner-scoped, 404 otherwise)
+
+### UI
+
+- **`/items/images` and `/items/files`**: row of folder tiles above the list (color, name, count of that page's type, auto cover from the folder's latest images); the item list shows **unfiled items only**
+- **"New Folder" button** on those pages opening a dialog (name + color)
+- **`/folders/[id]`** (added to the proxy matcher, shares `AppShell`): header with title, color, favorite star, rename/recolor and delete actions; an Images section (`ImageCard` gallery) and a Files section (`FileRow` list); empty state; unknown/foreign ids 404
+- **Sidebar**: new "Folders" section (favorites first) linking to `/folders/[id]`, Suspense skeleton, hidden on the collapsed icon rail like other sections
+- **Delete folder** confirm dialog (shadcn AlertDialog) — items are moved to unfiled
+- Toasts for CRUD results, `router.refresh()` after mutations
+
+### Tests
+
+- Schema, queries and actions (validation failures, duplicate names, ownership, `{ success, data, error }` results)
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- Phase 2: folder picker in `NewItemDialog` for file/image (preselected inside a folder), move via drawer edit mode, folder shown in the drawer, delete option "delete folder and its N items" (removes R2 files)
+- Phase 3: bulk select & "Move to folder", then drag-and-drop onto folder tiles
+- No free-tier folder limit (files/images are already Pro-only); dashboard unchanged
+- Folders are separate from Collections (Collections stay a cross-type grouping)
 
 ## History
 

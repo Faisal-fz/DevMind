@@ -4,13 +4,35 @@ import { auth } from "@/auth";
 import ItemCard from "@/components/dashboard/ItemCard";
 import FileRow from "@/components/items/FileRow";
 import ImageCard from "@/components/items/ImageCard";
-import { getFileItems, getItemsByType } from "@/lib/db/items";
+import { hasFolders } from "@/lib/db/folders";
+import { getFileItems, getItemsByType, type FileListItem, type ItemSummary } from "@/lib/db/items";
+import { isFolderItemType } from "@/lib/constants/folders";
 import { getItemTypeHref, getItemTypeLabel, type ItemTypeName } from "@/lib/constants/item-types";
 
 const SKELETON_COUNT = 6;
 const GRID_CLASS = "grid grid-cols-1 gap-3 md:grid-cols-2";
 const GALLERY_GRID_CLASS = "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3";
 const FILE_LIST_CLASS = "divide-y rounded-xl border bg-card p-1";
+
+export function ImageGallery({ items }: { items: ItemSummary[] }) {
+  return (
+    <div className={GALLERY_GRID_CLASS}>
+      {items.map((item) => (
+        <ImageCard key={item.id} item={item} />
+      ))}
+    </div>
+  );
+}
+
+export function FileList({ files }: { files: FileListItem[] }) {
+  return (
+    <ul className={FILE_LIST_CLASS}>
+      {files.map((item) => (
+        <FileRow key={item.id} item={item} />
+      ))}
+    </ul>
+  );
+}
 
 interface ItemsListProps {
   typeName: ItemTypeName;
@@ -23,31 +45,19 @@ export default async function ItemsList({ typeName }: ItemsListProps) {
   const userId = session?.user?.id;
   if (!userId) redirect(`/sign-in?callbackUrl=${getItemTypeHref(typeName)}`);
 
+  // Files and images in a folder only show inside that folder
+  const filter = isFolderItemType(typeName) ? { folderId: null } : {};
+
   if (typeName === "file") {
-    const files = await getFileItems(userId);
-    if (files.length === 0) return <EmptyItems typeName={typeName} />;
-
-    return (
-      <ul className={FILE_LIST_CLASS}>
-        {files.map((item) => (
-          <FileRow key={item.id} item={item} />
-        ))}
-      </ul>
-    );
+    const files = await getFileItems(userId, filter);
+    if (files.length === 0) return <EmptyItems typeName={typeName} userId={userId} />;
+    return <FileList files={files} />;
   }
 
-  const items = await getItemsByType(userId, typeName);
-  if (items.length === 0) return <EmptyItems typeName={typeName} />;
+  const items = await getItemsByType(userId, typeName, filter);
+  if (items.length === 0) return <EmptyItems typeName={typeName} userId={userId} />;
 
-  if (typeName === "image") {
-    return (
-      <div className={GALLERY_GRID_CLASS}>
-        {items.map((item) => (
-          <ImageCard key={item.id} item={item} />
-        ))}
-      </div>
-    );
-  }
+  if (typeName === "image") return <ImageGallery items={items} />;
 
   return (
     <div className={GRID_CLASS}>
@@ -58,10 +68,18 @@ export default async function ItemsList({ typeName }: ItemsListProps) {
   );
 }
 
-function EmptyItems({ typeName }: ItemsListProps) {
+interface EmptyItemsProps extends ItemsListProps {
+  userId: string;
+}
+
+async function EmptyItems({ typeName, userId }: EmptyItemsProps) {
+  const label = getItemTypeLabel(typeName).toLowerCase();
+  // With folders, an empty list may just mean everything is filed away
+  const filed = isFolderItemType(typeName) && (await hasFolders(userId));
+
   return (
     <p className="text-sm text-muted-foreground">
-      No {getItemTypeLabel(typeName).toLowerCase()} yet.
+      {filed ? `No ${label} outside folders.` : `No ${label} yet.`}
     </p>
   );
 }

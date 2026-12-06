@@ -6,7 +6,10 @@ import SidebarTypeList, { SidebarTypeListSkeleton } from "@/components/layout/Si
 import SidebarCollectionList, {
   SidebarCollectionListSkeleton,
 } from "@/components/layout/SidebarCollectionList";
-import SidebarUser, { SidebarUserSkeleton } from "@/components/layout/SidebarUser";
+import SidebarFolderList, {
+  SidebarFolderListSkeleton,
+} from "@/components/layout/SidebarFolderList";
+import SidebarUser,{ SidebarUserSkeleton } from "@/components/layout/SidebarUser";
 
 export default function SidebarContent() {
   return (
@@ -31,6 +34,12 @@ export default function SidebarContent() {
           <SidebarSection title="Collections">
             <Suspense fallback={<SidebarCollectionListSkeleton />}>
               <SidebarCollectionList />
+            </Suspense>
+          </SidebarSection>
+          <div className="mx-2 border-t border-sidebar-border" />
+          <SidebarSection title="Folders">
+            <Suspense fallback={<SidebarFolderListSkeleton />}>
+              <SidebarFolderList />
             </Suspense>
           </SidebarSection>
         </div>

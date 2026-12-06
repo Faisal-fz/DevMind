@@ -69,9 +69,22 @@ export async function getRecentItems(email: string = DEMO_USER_EMAIL): Promise<I
   return items.map(toItemSummary);
 }
 
-export async function getItemsByType(userId: string, typeName: string): Promise<ItemSummary[]> {
+export interface FolderFilter {
+  // Leave out for all items, null for items in no folder, or a folder id for that folder's items
+  folderId?: string | null;
+}
+
+function toFolderWhere({ folderId }: FolderFilter): Prisma.ItemWhereInput {
+  return folderId === undefined ? {} : { folderId };
+}
+
+export async function getItemsByType(
+  userId: string,
+  typeName: string,
+  filter: FolderFilter = {},
+): Promise<ItemSummary[]> {
   const items = await prisma.item.findMany({
-    where: { userId, itemType: { name: typeName, isSystem: true } },
+    where: { userId, itemType: { name: typeName, isSystem: true }, ...toFolderWhere(filter) },
     orderBy: [{ isPinned: "desc" }, { updatedAt: "desc" }],
     select: ITEM_SUMMARY_SELECT,
   });
@@ -92,9 +105,12 @@ export interface FileListItem {
 }
 
 // Rows for the /items/files list: same order as getItemsByType, plus the file details
-export async function getFileItems(userId: string): Promise<FileListItem[]> {
+export async function getFileItems(
+  userId: string,
+  filter: FolderFilter = {},
+): Promise<FileListItem[]> {
   const items = await prisma.item.findMany({
-    where: { userId, itemType: { name: "file", isSystem: true } },
+    where: { userId, itemType: { name: "file", isSystem: true }, ...toFolderWhere(filter) },
     orderBy: [{ isPinned: "desc" }, { updatedAt: "desc" }],
     select: {
       id: true,

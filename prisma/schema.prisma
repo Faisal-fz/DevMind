@@ -25,6 +25,7 @@ model User {
 
   items       Item[]
   collections Collection[]
+  folders     Folder[]
   itemTypes   ItemType[]
   accounts    Account[]
   sessions    Session[]
@@ -107,13 +108,38 @@ model Item {
   itemTypeId String
   itemType   ItemType @relation(fields: [itemTypeId], references: [id])
   tags       Tag[]    @relation("ItemTags")
+  // Only file and image items can be in a folder; deleting the folder leaves them unfiled
+  folderId   String?
+  folder     Folder?  @relation(fields: [folderId], references: [id], onDelete: SetNull)
 
   collections ItemCollection[]
 
   @@index([userId])
   @@index([itemTypeId])
+  @@index([folderId])
   @@index([createdAt])
   @@map("items")
+}
+
+// ============================================
+// FOLDER (files and images only, one level)
+// ============================================
+model Folder {
+  id         String   @id @default(cuid())
+  // Unique per user, case-insensitive (checked by the app)
+  name       String
+  // Key from the preset palette in src/lib/constants/folders.ts
+  color      String   @default("gray")
+  isFavorite Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items  Item[]
+
+  @@index([userId])
+  @@map("folders")
 }
 
 // ============================================

@@ -30,6 +30,7 @@ import {
   getFileItems,
   getItemDetail,
   getItemFile,
+  getItemsByType,
   getUserFileKeys,
   isFileKeyInUse,
   updateItem,
@@ -483,6 +484,54 @@ describe("getFileItems", () => {
       expect.objectContaining({
         where: { userId: "user-1", itemType: { name: "file", isSystem: true } },
         orderBy: [{ isPinned: "desc" }, { updatedAt: "desc" }],
+      }),
+    );
+  });
+
+  it("limits the list to unfiled files when folderId is null", async () => {
+    mocks.findMany.mockResolvedValue([]);
+
+    await getFileItems("user-1", { folderId: null });
+
+    expect(mocks.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId: "user-1", itemType: { name: "file", isSystem: true }, folderId: null },
+      }),
+    );
+  });
+
+  it("limits the list to one folder's files", async () => {
+    mocks.findMany.mockResolvedValue([]);
+
+    await getFileItems("user-1", { folderId: "folder-1" });
+
+    expect(mocks.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ folderId: "folder-1" }),
+      }),
+    );
+  });
+});
+
+describe("getItemsByType", () => {
+  it("doesn't filter by folder by default", async () => {
+    mocks.findMany.mockResolvedValue([]);
+
+    await getItemsByType("user-1", "snippet");
+
+    const { where } = mocks.findMany.mock.calls[0][0];
+    expect(where).toEqual({ userId: "user-1", itemType: { name: "snippet", isSystem: true } });
+    expect(where).not.toHaveProperty("folderId");
+  });
+
+  it("filters by folder when asked", async () => {
+    mocks.findMany.mockResolvedValue([]);
+
+    await getItemsByType("user-1", "image", { folderId: null });
+
+    expect(mocks.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId: "user-1", itemType: { name: "image", isSystem: true }, folderId: null },
       }),
     );
   });
