@@ -4,9 +4,16 @@
 
 <!-- Not Started|In Progress|Completed -->
 
-Completed
+In Progress
 
 ## Goals
+
+Card Quick Copy — copy icon on `ItemCard` (dashboard pinned/recent and `/items/[type]` lists) that copies without opening the drawer:
+
+- Text items copy their content, links copy the URL, files copy their download link (same values as the drawer's Copy)
+- Hidden when there is nothing to copy and in select mode
+- Check mark for 2s and a Sonner toast via `useCopyToClipboard`
+- Item summaries carry `copyText` and `hasFile` (R2 key stays on the server)
 
 <!-- Goals & requirements -->
 

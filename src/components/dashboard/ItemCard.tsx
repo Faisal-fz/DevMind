@@ -2,6 +2,7 @@ import { File, Pin, Star } from "lucide-react";
 import { cn } from "cn";
 import type { ItemSummary } from "@/lib/db/items";
 import ItemCardButton from "@/components/items/ItemCardButton";
+import ItemCardCopyButton from "@/components/items/ItemCardCopyButton";
 import {
   ITEM_TYPE_BG_COLORS,
   ITEM_TYPE_BORDER_COLORS,
@@ -62,9 +63,17 @@ export default function ItemCard({ item }: ItemCardProps) {
           </ul>
         )}
       </div>
-      <time dateTime={item.updatedAt.toISOString()} className="shrink-0 text-xs text-muted-foreground">
-        {DATE_FORMAT.format(item.updatedAt)}
-      </time>
+      <div className="flex shrink-0 flex-col items-end justify-between gap-2 self-stretch">
+        <time dateTime={item.updatedAt.toISOString()} className="text-xs text-muted-foreground">
+          {DATE_FORMAT.format(item.updatedAt)}
+        </time>
+        <ItemCardCopyButton
+          itemId={item.id}
+          title={item.title}
+          copyText={item.copyText}
+          hasFile={item.hasFile}
+        />
+      </div>
     </article>
   );
 }

@@ -19,6 +19,10 @@ const ITEM_SUMMARY_SELECT = {
   isFavorite: true,
   isPinned: true,
   updatedAt: true,
+  contentType: true,
+  content: true,
+  url: true,
+  fileUrl: true,
   itemType: { select: { name: true } },
   tags: { select: { name: true }, orderBy: { name: "asc" } },
 } satisfies Prisma.ItemSelect;
@@ -34,6 +38,10 @@ export interface ItemSummary {
   updatedAt: Date;
   typeName: string;
   tags: string[];
+  // What the card's quick copy puts on the clipboard: the text content or the link (null for files)
+  copyText: string | null;
+  // Whether a file is stored, so the card can copy its download link (the R2 key stays on the server)
+  hasFile: boolean;
 }
 
 export interface ItemStats {
@@ -41,11 +49,21 @@ export interface ItemStats {
   favoriteItems: number;
 }
 
-function toItemSummary({ itemType, tags, ...item }: ItemSummaryRow): ItemSummary {
+export function toItemSummary({
+  itemType,
+  tags,
+  contentType,
+  content,
+  url,
+  fileUrl,
+  ...item
+}: ItemSummaryRow): ItemSummary {
   return {
     ...item,
     typeName: itemType.name,
     tags: tags.map((tag) => tag.name),
+    copyText: contentType === "URL" ? url : contentType === "TEXT" ? content : null,
+    hasFile: contentType === "FILE" && fileUrl !== null,
   };
 }
 

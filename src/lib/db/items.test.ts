@@ -36,6 +36,7 @@ import {
   getUserFileKeys,
   isFileKeyInUse,
   moveItemsToFolder,
+  toItemSummary,
   updateItem,
 } from "./items";
 
@@ -638,6 +639,73 @@ describe("getItemsByType", () => {
         where: { userId: "user-1", itemType: { name: "image", isSystem: true }, folderId: null },
       }),
     );
+  });
+});
+
+describe("toItemSummary", () => {
+  const summaryRow = {
+    id: "item-1",
+    title: "useAuth Hook",
+    description: null,
+    isFavorite: false,
+    isPinned: false,
+    updatedAt,
+    contentType: "TEXT" as const,
+    content: "export function useAuth() {}",
+    url: null,
+    fileUrl: null,
+    itemType: { name: "snippet" },
+    tags: [{ name: "auth" }],
+  };
+
+  it("copies the text content of text items", () => {
+    expect(toItemSummary(summaryRow)).toEqual({
+      id: "item-1",
+      title: "useAuth Hook",
+      description: null,
+      isFavorite: false,
+      isPinned: false,
+      updatedAt,
+      typeName: "snippet",
+      tags: ["auth"],
+      copyText: "export function useAuth() {}",
+      hasFile: false,
+    });
+  });
+
+  it("copies the link of URL items", () => {
+    const summary = toItemSummary({
+      ...summaryRow,
+      contentType: "URL",
+      content: null,
+      url: "https://example.com",
+      itemType: { name: "link" },
+    });
+
+    expect(summary).toMatchObject({ copyText: "https://example.com", hasFile: false });
+  });
+
+  it("flags stored files without exposing the key", () => {
+    const summary = toItemSummary({
+      ...summaryRow,
+      contentType: "FILE",
+      content: null,
+      fileUrl: "users/user-1/abc.pdf",
+      itemType: { name: "file" },
+    });
+
+    expect(summary).toMatchObject({ copyText: null, hasFile: true });
+    expect(summary).not.toHaveProperty("fileUrl");
+  });
+
+  it("has nothing to copy for empty text items or files that were never stored", () => {
+    expect(toItemSummary({ ...summaryRow, content: null })).toMatchObject({
+      copyText: null,
+      hasFile: false,
+    });
+    expect(
+      toItemSummary({ ...summaryRow, contentType: "FILE", content: null, itemType: { name: "file" } }),
+    ).toMatchObject({ copyText: null, hasFile: false });
   });
 });
 
