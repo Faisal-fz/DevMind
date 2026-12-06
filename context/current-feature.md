@@ -1,29 +1,18 @@
-# Current Feature: Image Gallery View
+# Current Feature
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-In Progress
+Completed
 
 ## Goals
 
 <!-- Goals & requirements -->
 
-- Image thumbnail card that replaces the regular `ItemCard` for image items
-- `/items/images` shows an image grid/gallery with 3 columns
-- Thumbnail uses a 16:9 aspect ratio (`aspect-video`)
-- Image uses `object-cover` to fill the card (edges may be cropped)
-- Subtle hover zoom on the image (5% scale, 300ms transition)
-
 ## Notes
 
 <!-- Any extra notes -->
-
-- Spec: `context/features/image-display-spec.md`
-- Images are served from the private R2 bucket through `GET /api/files/[id]` (`getItemFileUrl(item.id)` in `src/lib/uploads.ts`), as the drawer preview already does with next/image `unoptimized`
-- `ItemsList` (`src/components/items/ItemsList.tsx`) currently uses `grid-cols-1 md:grid-cols-2` for all types; the gallery needs its own 3-column grid (responsive fallback on small screens)
-- Clicking a thumbnail card should still open the item drawer (`ItemCardButton` pattern)
 
 ## History
 
@@ -59,3 +48,4 @@ In Progress
 - Type-Specific New Item Button — `/items/[type]` pages show a "New <Type>" button (e.g. "New Snippet") at the right of the page header that opens `NewItemDialog` with that type preselected (still changeable); `NewItemDialog` takes optional `defaultType` (default `snippet`) and `label` (default "New Item") props, so the top bar button is unchanged; only creatable types get the button via new `isCreatableItemType` (files and images left out until uploads); `getItemTypeSingularLabel` added and `getItemTypeLabel` now builds on it, both in `src/lib/constants/item-types.ts` with tests (141 tests); on mobile the button shows only the + icon like the top bar one
 - Markdown Editor — `react-markdown` + `remark-gfm`; `MarkdownEditor` (`src/components/shared/MarkdownEditor.tsx`) with Write/Preview tabs and a header copy button, used for note and prompt content in `NewItemDialog`, `ItemDrawerEditForm` and the drawer's read-only view (Preview tab only) via new `isMarkdownItemType` in `src/lib/constants/item-types.ts`; snippets and commands keep `CodeEditor`; edit mode opens on Write with a plain textarea linked to the Content label (`field-sizing-content`, 80px–400px), preview capped at 400px then scrolls; raw HTML skipped (`skipHtml`) and links limited to http(s)/mailto via `transformMarkdownUrl` in `src/lib/markdown.ts` (unsafe links render as text, safe ones open in a new tab); `.markdown-preview` styles in `globals.css` (`@layer components`: headings, code blocks, inline code, lists and task lists, blockquotes, blue links, tables); same background and header as `CodeEditor` (`bg-code-editor`, `#141414`) instead of the spec's `#1e1e1e`/`#2d2d2d` so both editors match; copy logic moved from `CodeEditor` into shared `useCopyToClipboard` (`src/hooks/use-copy-to-clipboard.ts`); tests for `isMarkdownItemType` and `transformMarkdownUrl` (145 tests); tabs have no arrow-key navigation and remote http(s) images load in the preview
 - File Upload with Cloudflare R2 — `@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner`; file and image added to `CREATABLE_ITEM_TYPES` (selector now 4/7 columns); presigned uploads to avoid Vercel's ~4.5 MB body limit: `POST /api/upload` (session, Zod `uploadRequestSchema`, `upload` rate limit 20/10m per user, 429 with `Retry-After`) returns a 5-minute presigned PUT URL for key `users/<userId>/<uuid>.<ext>`, and the browser PUTs straight to R2 with XHR progress (`uploadFile` in `src/lib/upload-file.ts`); the upload happens when Create is clicked, so cancelling leaves nothing behind; `createItem` action checks the key is in the user's folder, has the file name's extension and isn't used by another item, HEADs the object and re-runs `validateUpload` on what R2 stored (bad files are deleted), saves `fileUrl` (the key), `fileName`, `fileSize` with `contentType` `FILE`, and deletes the file if the item can't be saved; upload rules in `src/lib/uploads.ts` (5 MB images / 10 MB files, per-extension MIME allowlist, `resolveUploadContentType` fallback for blank browser types, `sanitizeFileName`, `isUserFileKey`, `buildContentDisposition`, `getItemFileUrl`); R2 client in `src/lib/r2.ts` (lazy, `requestChecksumCalculation: "WHEN_REQUIRED"` so presigned PUTs work from the browser, `deleteFilesQuietly`); `GET /api/files/[id]` proxy streams the owner's file (images inline unless `?download=1`, others attachment, `nosniff` + sandbox CSP for SVGs, private cache), so the bucket can stay private and `R2_PUBLIC_URL` is unused; `FileUpload` component (drag-and-drop or browse, local image preview, name/size, remove, native `<progress>`); drawer shows an image preview (next/image `unoptimized`) and file info, a Download button for files, and Copy copies the download link; `deleteItem` query now returns `{ fileKey }` and the action deletes it from R2; `deleteAccount` deletes the user's R2 files after the transaction (`getUserFileKeys`); new `getItemFile`, `isFileKeyInUse`; R2 env vars and the needed bucket CORS rule (PUT + Content-Type from app origins) documented in `.env.example`; tests for upload rules, schemas, queries and actions (196 tests); not checked in the browser yet, and the bucket CORS rule must be added before uploads work; uploads abandoned between the PUT and createItem (e.g. tab closed) leave orphan objects
+- Image Gallery View — `/items/images` renders `ImageCard` (`src/components/items/ImageCard.tsx`) instead of `ItemCard` in a gallery grid (1 column, 2 from `sm`, 3 from `lg`); 16:9 `aspect-video` thumbnail with `object-cover`, 5% hover zoom over 300ms (`group-hover:scale-105`), title, pin and favorite below; image loaded from the `GET /api/files/[id]` proxy via next/image `unoptimized` (full-size file, no thumbnails); whole card opens the drawer through `ItemCardButton`, clipping kept on the image container so the focus ring isn't cut off; `ItemsListSkeleton` takes an optional `typeName` and shows thumbnail-shaped skeletons for images; dashboard lists keep `ItemCard` for images; no new tests (no new actions or utilities); not checked in the browser yet (needs image items, so the R2 CORS rule first)
