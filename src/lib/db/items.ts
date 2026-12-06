@@ -79,6 +79,39 @@ export async function getItemsByType(userId: string, typeName: string): Promise<
   return items.map(toItemSummary);
 }
 
+export interface FileListItem {
+  id: string;
+  title: string;
+  fileName: string | null;
+  fileSize: number | null;
+  isFavorite: boolean;
+  isPinned: boolean;
+  createdAt: Date;
+  // Whether a file is stored, so the row only offers Download when there's something to fetch
+  hasFile: boolean;
+}
+
+// Rows for the /items/files list: same order as getItemsByType, plus the file details
+export async function getFileItems(userId: string): Promise<FileListItem[]> {
+  const items = await prisma.item.findMany({
+    where: { userId, itemType: { name: "file", isSystem: true } },
+    orderBy: [{ isPinned: "desc" }, { updatedAt: "desc" }],
+    select: {
+      id: true,
+      title: true,
+      fileName: true,
+      fileSize: true,
+      fileUrl: true,
+      isFavorite: true,
+      isPinned: true,
+      createdAt: true,
+    },
+  });
+
+  // The R2 key stays on the server; rows only need to know one exists
+  return items.map(({ fileUrl, ...item }) => ({ ...item, hasFile: fileUrl !== null }));
+}
+
 const ITEM_DETAIL_SELECT = {
   id: true,
   title: true,

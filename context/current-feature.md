@@ -1,18 +1,31 @@
-# Current Feature
+# Current Feature: File List View
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-Completed
+In Progress
 
 ## Goals
 
 <!-- Goals & requirements -->
 
+- `/items/files` shows a single-column list of rows (like Google Drive/Dropbox) instead of grid cards
+- Each row shows a file icon based on the extension, file name, file size, upload date and a download button
+- Rows highlight on hover
+- Clicking a row opens the item drawer
+- The download button downloads the file directly without opening the drawer (stop propagation)
+- On mobile the row's info stacks vertically
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- Spec: `context/features/file-display-spec.md`
+- `ItemSummary` / `getItemsByType` in `src/lib/db/items.ts` don't include `fileName`, `fileSize` or `createdAt` yet, so the list needs those fields
+- Download link: `getItemFileUrl(item.id, { download: true })` in `src/lib/uploads.ts` (same as the drawer's Download button); file size via `formatFileSize` in `src/lib/format.ts`
+- Same pattern as the image gallery: `ItemsList` (`src/components/items/ItemsList.tsx`) picks the layout by type, row opens the drawer via the `ItemCardButton` `::after` pattern; the download link needs to sit above that overlay
+- Extension → icon mapping is a utility, so it needs Vitest tests
 
 ## History
 

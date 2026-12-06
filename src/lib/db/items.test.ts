@@ -27,6 +27,7 @@ vi.mock("@/lib/prisma", () => ({
 import {
   createItem,
   deleteItem,
+  getFileItems,
   getItemDetail,
   getItemFile,
   getUserFileKeys,
@@ -455,6 +456,35 @@ describe("isFileKeyInUse", () => {
 
     mocks.count.mockResolvedValue(0);
     await expect(isFileKeyInUse("users/user-1/abc.pdf")).resolves.toBe(false);
+  });
+});
+
+describe("getFileItems", () => {
+  it("returns the user's file items, pinned first then most recently updated", async () => {
+    const fileRow = {
+      id: "item-2",
+      title: "Config",
+      fileName: "config.yaml",
+      fileSize: 2048,
+      isFavorite: false,
+      isPinned: true,
+      createdAt,
+    };
+    mocks.findMany.mockResolvedValue([
+      { ...fileRow, fileUrl: "users/user-1/abc.yaml" },
+      { ...fileRow, id: "item-3", fileUrl: null },
+    ]);
+
+    await expect(getFileItems("user-1")).resolves.toEqual([
+      { ...fileRow, hasFile: true },
+      { ...fileRow, id: "item-3", hasFile: false },
+    ]);
+    expect(mocks.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId: "user-1", itemType: { name: "file", isSystem: true } },
+        orderBy: [{ isPinned: "desc" }, { updatedAt: "desc" }],
+      }),
+    );
   });
 });
 

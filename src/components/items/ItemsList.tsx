@@ -2,13 +2,15 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { auth } from "@/auth";
 import ItemCard from "@/components/dashboard/ItemCard";
+import FileRow from "@/components/items/FileRow";
 import ImageCard from "@/components/items/ImageCard";
-import { getItemsByType } from "@/lib/db/items";
+import { getFileItems, getItemsByType } from "@/lib/db/items";
 import { getItemTypeHref, getItemTypeLabel, type ItemTypeName } from "@/lib/constants/item-types";
 
 const SKELETON_COUNT = 6;
 const GRID_CLASS = "grid grid-cols-1 gap-3 md:grid-cols-2";
 const GALLERY_GRID_CLASS = "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3";
+const FILE_LIST_CLASS = "divide-y rounded-xl border bg-card p-1";
 
 interface ItemsListProps {
   typeName: ItemTypeName;
@@ -21,15 +23,21 @@ export default async function ItemsList({ typeName }: ItemsListProps) {
   const userId = session?.user?.id;
   if (!userId) redirect(`/sign-in?callbackUrl=${getItemTypeHref(typeName)}`);
 
-  const items = await getItemsByType(userId, typeName);
+  if (typeName === "file") {
+    const files = await getFileItems(userId);
+    if (files.length === 0) return <EmptyItems typeName={typeName} />;
 
-  if (items.length === 0) {
     return (
-      <p className="text-sm text-muted-foreground">
-        No {getItemTypeLabel(typeName).toLowerCase()} yet.
-      </p>
+      <ul className={FILE_LIST_CLASS}>
+        {files.map((item) => (
+          <FileRow key={item.id} item={item} />
+        ))}
+      </ul>
     );
   }
+
+  const items = await getItemsByType(userId, typeName);
+  if (items.length === 0) return <EmptyItems typeName={typeName} />;
 
   if (typeName === "image") {
     return (
@@ -50,11 +58,32 @@ export default async function ItemsList({ typeName }: ItemsListProps) {
   );
 }
 
+function EmptyItems({ typeName }: ItemsListProps) {
+  return (
+    <p className="text-sm text-muted-foreground">
+      No {getItemTypeLabel(typeName).toLowerCase()} yet.
+    </p>
+  );
+}
+
 interface ItemsListSkeletonProps {
   typeName?: ItemTypeName;
 }
 
 export function ItemsListSkeleton({ typeName }: ItemsListSkeletonProps) {
+  if (typeName === "file") {
+    return (
+      <ul className={FILE_LIST_CLASS}>
+        {Array.from({ length: SKELETON_COUNT }, (_, index) => (
+          <li key={index} className="flex items-center gap-3 px-3 py-3">
+            <div className="size-10 shrink-0 animate-pulse rounded-lg bg-muted" />
+            <div className="h-5 flex-1 animate-pulse rounded bg-muted/60" />
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
   if (typeName === "image") {
     return (
       <div className={GALLERY_GRID_CLASS}>
