@@ -1,31 +1,18 @@
-# Current Feature: File List View
+# Current Feature
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-In Progress
+Completed
 
 ## Goals
 
 <!-- Goals & requirements -->
 
-- `/items/files` shows a single-column list of rows (like Google Drive/Dropbox) instead of grid cards
-- Each row shows a file icon based on the extension, file name, file size, upload date and a download button
-- Rows highlight on hover
-- Clicking a row opens the item drawer
-- The download button downloads the file directly without opening the drawer (stop propagation)
-- On mobile the row's info stacks vertically
-
 ## Notes
 
 <!-- Any extra notes -->
-
-- Spec: `context/features/file-display-spec.md`
-- `ItemSummary` / `getItemsByType` in `src/lib/db/items.ts` don't include `fileName`, `fileSize` or `createdAt` yet, so the list needs those fields
-- Download link: `getItemFileUrl(item.id, { download: true })` in `src/lib/uploads.ts` (same as the drawer's Download button); file size via `formatFileSize` in `src/lib/format.ts`
-- Same pattern as the image gallery: `ItemsList` (`src/components/items/ItemsList.tsx`) picks the layout by type, row opens the drawer via the `ItemCardButton` `::after` pattern; the download link needs to sit above that overlay
-- Extension → icon mapping is a utility, so it needs Vitest tests
 
 ## History
 
@@ -62,3 +49,4 @@ In Progress
 - Markdown Editor — `react-markdown` + `remark-gfm`; `MarkdownEditor` (`src/components/shared/MarkdownEditor.tsx`) with Write/Preview tabs and a header copy button, used for note and prompt content in `NewItemDialog`, `ItemDrawerEditForm` and the drawer's read-only view (Preview tab only) via new `isMarkdownItemType` in `src/lib/constants/item-types.ts`; snippets and commands keep `CodeEditor`; edit mode opens on Write with a plain textarea linked to the Content label (`field-sizing-content`, 80px–400px), preview capped at 400px then scrolls; raw HTML skipped (`skipHtml`) and links limited to http(s)/mailto via `transformMarkdownUrl` in `src/lib/markdown.ts` (unsafe links render as text, safe ones open in a new tab); `.markdown-preview` styles in `globals.css` (`@layer components`: headings, code blocks, inline code, lists and task lists, blockquotes, blue links, tables); same background and header as `CodeEditor` (`bg-code-editor`, `#141414`) instead of the spec's `#1e1e1e`/`#2d2d2d` so both editors match; copy logic moved from `CodeEditor` into shared `useCopyToClipboard` (`src/hooks/use-copy-to-clipboard.ts`); tests for `isMarkdownItemType` and `transformMarkdownUrl` (145 tests); tabs have no arrow-key navigation and remote http(s) images load in the preview
 - File Upload with Cloudflare R2 — `@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner`; file and image added to `CREATABLE_ITEM_TYPES` (selector now 4/7 columns); presigned uploads to avoid Vercel's ~4.5 MB body limit: `POST /api/upload` (session, Zod `uploadRequestSchema`, `upload` rate limit 20/10m per user, 429 with `Retry-After`) returns a 5-minute presigned PUT URL for key `users/<userId>/<uuid>.<ext>`, and the browser PUTs straight to R2 with XHR progress (`uploadFile` in `src/lib/upload-file.ts`); the upload happens when Create is clicked, so cancelling leaves nothing behind; `createItem` action checks the key is in the user's folder, has the file name's extension and isn't used by another item, HEADs the object and re-runs `validateUpload` on what R2 stored (bad files are deleted), saves `fileUrl` (the key), `fileName`, `fileSize` with `contentType` `FILE`, and deletes the file if the item can't be saved; upload rules in `src/lib/uploads.ts` (5 MB images / 10 MB files, per-extension MIME allowlist, `resolveUploadContentType` fallback for blank browser types, `sanitizeFileName`, `isUserFileKey`, `buildContentDisposition`, `getItemFileUrl`); R2 client in `src/lib/r2.ts` (lazy, `requestChecksumCalculation: "WHEN_REQUIRED"` so presigned PUTs work from the browser, `deleteFilesQuietly`); `GET /api/files/[id]` proxy streams the owner's file (images inline unless `?download=1`, others attachment, `nosniff` + sandbox CSP for SVGs, private cache), so the bucket can stay private and `R2_PUBLIC_URL` is unused; `FileUpload` component (drag-and-drop or browse, local image preview, name/size, remove, native `<progress>`); drawer shows an image preview (next/image `unoptimized`) and file info, a Download button for files, and Copy copies the download link; `deleteItem` query now returns `{ fileKey }` and the action deletes it from R2; `deleteAccount` deletes the user's R2 files after the transaction (`getUserFileKeys`); new `getItemFile`, `isFileKeyInUse`; R2 env vars and the needed bucket CORS rule (PUT + Content-Type from app origins) documented in `.env.example`; tests for upload rules, schemas, queries and actions (196 tests); not checked in the browser yet, and the bucket CORS rule must be added before uploads work; uploads abandoned between the PUT and createItem (e.g. tab closed) leave orphan objects
 - Image Gallery View — `/items/images` renders `ImageCard` (`src/components/items/ImageCard.tsx`) instead of `ItemCard` in a gallery grid (1 column, 2 from `sm`, 3 from `lg`); 16:9 `aspect-video` thumbnail with `object-cover`, 5% hover zoom over 300ms (`group-hover:scale-105`), title, pin and favorite below; image loaded from the `GET /api/files/[id]` proxy via next/image `unoptimized` (full-size file, no thumbnails); whole card opens the drawer through `ItemCardButton`, clipping kept on the image container so the focus ring isn't cut off; `ItemsListSkeleton` takes an optional `typeName` and shows thumbnail-shaped skeletons for images; dashboard lists keep `ItemCard` for images; no new tests (no new actions or utilities); not checked in the browser yet (needs image items, so the R2 CORS rule first)
+- File List View — `/items/files` renders a single-column list (`divide-y` bordered `ul`) of `FileRow` rows (`src/components/items/FileRow.tsx`) instead of cards: extension-based icon, title (plus file name when different), pin/favorite, size via `formatFileSize`, upload date (`createdAt`, UTC) and an icon-only Download link (`getItemFileUrl(id, { download: true })`); rows highlight on hover and open the drawer via `ItemCardButton`'s `::after`, the Download link sits above it with `relative z-10` (no JS stop-propagation needed) and is hidden when no file is stored; on mobile size and date stack under the title, from `sm` they're right-aligned columns; new `getFileItems(userId)` query in `src/lib/db/items.ts` (same order as `getItemsByType`, returns `hasFile` so the R2 key stays on the server); `getFileIconKind` + static `FILE_ICONS` map in `src/lib/file-icons.ts` (returns a kind, not a component, to satisfy `react-hooks/static-components`; JSON uses `FileBraces` since this Lucide version has no `FileJson`); row-shaped skeletons; tests for the icon mapping and query (209 tests); dashboard lists keep `ItemCard` for files; not checked in the browser yet (needs file items, so the R2 CORS rule first)
