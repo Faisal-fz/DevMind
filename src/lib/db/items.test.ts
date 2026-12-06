@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   update: vi.fn(),
   create: vi.fn(),
   deleteMany: vi.fn(),
+  updateMany: vi.fn(),
   count: vi.fn(),
   findMany: vi.fn(),
   findFirstType: vi.fn(),
@@ -17,6 +18,7 @@ vi.mock("@/lib/prisma", () => ({
       update: mocks.update,
       create: mocks.create,
       deleteMany: mocks.deleteMany,
+      updateMany: mocks.updateMany,
       count: mocks.count,
       findMany: mocks.findMany,
     },
@@ -33,6 +35,7 @@ import {
   getItemsByType,
   getUserFileKeys,
   isFileKeyInUse,
+  moveItemsToFolder,
   updateItem,
 } from "./items";
 
@@ -437,6 +440,30 @@ describe("createItem with a file", () => {
       fileName: null,
       fileSize: null,
     });
+  });
+});
+
+describe("moveItemsToFolder", () => {
+  it("moves only the user's file and image items and returns the count", async () => {
+    mocks.updateMany.mockResolvedValue({ count: 2 });
+
+    await expect(moveItemsToFolder("user-1", ["a", "b"], "folder-1")).resolves.toBe(2);
+    expect(mocks.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: { in: ["a", "b"] },
+        userId: "user-1",
+        itemType: { name: { in: ["image", "file"] }, isSystem: true },
+      },
+      data: { folderId: "folder-1" },
+    });
+  });
+
+  it("takes items out of their folders with null", async () => {
+    mocks.updateMany.mockResolvedValue({ count: 1 });
+
+    await moveItemsToFolder("user-1", ["a"], null);
+
+    expect(mocks.updateMany.mock.calls[0][0].data).toEqual({ folderId: null });
   });
 });
 

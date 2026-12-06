@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   auth: vi.fn(),
   createItemQuery: vi.fn(),
   updateItemQuery: vi.fn(),
+  moveItemsToFolderQuery: vi.fn(),
   deleteItemQuery: vi.fn(),
   isFileKeyInUse: vi.fn(),
   getFileInfo: vi.fn(),
@@ -15,6 +16,7 @@ vi.mock("@/auth", () => ({ auth: mocks.auth }));
 vi.mock("@/lib/db/items", () => ({
   createItem: mocks.createItemQuery,
   updateItem: mocks.updateItemQuery,
+  moveItemsToFolder: mocks.moveItemsToFolderQuery,
   deleteItem: mocks.deleteItemQuery,
   isFileKeyInUse: mocks.isFileKeyInUse,
 }));
@@ -24,7 +26,7 @@ vi.mock("@/lib/r2", () => ({
   deleteFilesQuietly: mocks.deleteFilesQuietly,
 }));
 
-import { createItem, deleteItem, updateItem } from "./items";
+import { createItem, deleteItem, moveItemsToFolder, updateItem } from "./items";
 
 const input = {
   title: "  useAuth Hook ",
@@ -453,6 +455,81 @@ describe("updateItem", () => {
     mocks.updateItemQuery.mockRejectedValue(new Error("db down"));
 
     await expect(updateItem("item-1", input)).resolves.toEqual({
+      success: false,
+      error: "Something went wrong. Please try again.",
+    });
+  });
+});
+
+describe("moveItemsToFolder", () => {
+  it("rejects invalid input without touching the database", async () => {
+    await expect(moveItemsToFolder([], "folder-1")).resolves.toEqual({
+      success: false,
+      error: "Select at least one item",
+    });
+    await expect(moveItemsToFolder("item-1", "folder-1")).resolves.toMatchObject({
+      success: false,
+    });
+    expect(mocks.auth).not.toHaveBeenCalled();
+    expect(mocks.moveItemsToFolderQuery).not.toHaveBeenCalled();
+  });
+
+  it("returns an error when signed out", async () => {
+    mocks.auth.mockResolvedValue(null);
+
+    await expect(moveItemsToFolder(["item-1"], "folder-1")).resolves.toEqual({
+      success: false,
+      error: "Your session has expired. Please sign in again.",
+    });
+    expect(mocks.moveItemsToFolderQuery).not.toHaveBeenCalled();
+  });
+
+  it("rejects a folder that isn't the user's without moving anything", async () => {
+    mocks.isUserFolder.mockResolvedValue(false);
+
+    await expect(moveItemsToFolder(["item-1"], "folder-2")).resolves.toEqual({
+      success: false,
+      error: folderNotFound,
+    });
+    expect(mocks.isUserFolder).toHaveBeenCalledWith("user-1", "folder-2");
+    expect(mocks.moveItemsToFolderQuery).not.toHaveBeenCalled();
+  });
+
+  it("moves the items into one of the user's folders", async () => {
+    mocks.isUserFolder.mockResolvedValue(true);
+    mocks.moveItemsToFolderQuery.mockResolvedValue(2);
+
+    await expect(moveItemsToFolder(["a", "b", "a"], "folder-1")).resolves.toEqual({
+      success: true,
+      data: { moved: 2 },
+    });
+    expect(mocks.moveItemsToFolderQuery).toHaveBeenCalledWith("user-1", ["a", "b"], "folder-1");
+  });
+
+  it("takes items out of their folders without a folder lookup", async () => {
+    mocks.moveItemsToFolderQuery.mockResolvedValue(1);
+
+    const result = await moveItemsToFolder(["a"], null);
+
+    expect(result).toEqual({ success: true, data: { moved: 1 } });
+    expect(mocks.isUserFolder).not.toHaveBeenCalled();
+    expect(mocks.moveItemsToFolderQuery).toHaveBeenCalledWith("user-1", ["a"], null);
+  });
+
+  it("returns an error when none of the items could be moved", async () => {
+    mocks.moveItemsToFolderQuery.mockResolvedValue(0);
+
+    await expect(moveItemsToFolder(["a"], null)).resolves.toEqual({
+      success: false,
+      error: "These items no longer exist.",
+    });
+  });
+
+  it("returns a generic error when the database fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.moveItemsToFolderQuery.mockRejectedValue(new Error("db down"));
+
+    await expect(moveItemsToFolder(["a"], null)).resolves.toEqual({
       success: false,
       error: "Something went wrong. Please try again.",
     });

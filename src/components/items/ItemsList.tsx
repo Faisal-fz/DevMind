@@ -14,21 +14,33 @@ const GRID_CLASS = "grid grid-cols-1 gap-3 md:grid-cols-2";
 const GALLERY_GRID_CLASS = "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3";
 const FILE_LIST_CLASS = "divide-y rounded-xl border bg-card p-1";
 
-export function ImageGallery({ items }: { items: ItemSummary[] }) {
+interface ImageGalleryProps {
+  items: ItemSummary[];
+  // On a folder page, cards get a "remove from folder" button
+  inFolder?: boolean;
+}
+
+export function ImageGallery({ items, inFolder }: ImageGalleryProps) {
   return (
     <div className={GALLERY_GRID_CLASS}>
       {items.map((item) => (
-        <ImageCard key={item.id} item={item} />
+        <ImageCard key={item.id} item={item} inFolder={inFolder} />
       ))}
     </div>
   );
 }
 
-export function FileList({ files }: { files: FileListItem[] }) {
+interface FileListProps {
+  files: FileListItem[];
+  // On a folder page, rows get a "remove from folder" button
+  inFolder?: boolean;
+}
+
+export function FileList({ files, inFolder }: FileListProps) {
   return (
     <ul className={FILE_LIST_CLASS}>
       {files.map((item) => (
-        <FileRow key={item.id} item={item} />
+        <FileRow key={item.id} item={item} inFolder={inFolder} />
       ))}
     </ul>
   );

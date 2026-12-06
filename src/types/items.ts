@@ -31,6 +31,12 @@ export interface CreateItemResult {
   fieldErrors?: Partial<Record<CreateItemField, string>>;
 }
 
+export interface MoveItemsResult {
+  success: boolean;
+  data?: { moved: number };
+  error?: string;
+}
+
 export interface DeleteItemResult {
   success: boolean;
   data?: { id: string };

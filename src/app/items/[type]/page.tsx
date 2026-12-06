@@ -4,6 +4,9 @@ import { notFound } from "next/navigation";
 import { cn } from "cn";
 import ItemsList, { ItemsListSkeleton } from "@/components/items/ItemsList";
 import NewItemDialog from "@/components/items/NewItemDialog";
+import { ItemSelectionProvider } from "@/components/items/ItemSelectionProvider";
+import SelectModeButton from "@/components/items/SelectModeButton";
+import SelectionBar from "@/components/items/SelectionBar";
 import FolderDialog from "@/components/folders/FolderDialog";
 import FolderTiles, { FolderTilesSkeleton } from "@/components/folders/FolderTiles";
 import {
@@ -39,12 +42,13 @@ async function ItemsPageContent({ params }: ItemsPageContentProps) {
   const Icon = ITEM_TYPE_ICONS[typeName];
   const isFolderType = typeName === "image" || typeName === "file";
 
-  return (
+  const content = (
     <>
       <header className="flex items-center gap-3">
         <Icon className={cn("size-7", ITEM_TYPE_TEXT_COLORS[typeName])} />
         <h1 className="text-3xl font-bold">{getItemTypeLabel(typeName)}</h1>
         <div className="ml-auto flex items-center gap-2">
+          {isFolderType && <SelectModeButton />}
           {isFolderType && <FolderDialog />}
           {isCreatableItemType(typeName) && (
             <NewItemDialog
@@ -63,6 +67,15 @@ async function ItemsPageContent({ params }: ItemsPageContentProps) {
         <ItemsList typeName={typeName} />
       </Suspense>
     </>
+  );
+
+  // Files and images can be selected and dragged onto folder tiles
+  if (!isFolderType) return content;
+  return (
+    <ItemSelectionProvider>
+      {content}
+      <SelectionBar />
+    </ItemSelectionProvider>
   );
 }
 

@@ -72,6 +72,21 @@ export const createItemSchema = updateItemSchema
 export type CreateItemInput = z.input<typeof createItemSchema>;
 export type CreateItemData = z.output<typeof createItemSchema>;
 
+// Most items one move can touch, so a single request can't update an unbounded list
+export const MOVE_ITEMS_LIMIT = 100;
+
+// Bulk move and drag-and-drop: the items to move and the target folder, or null for no folder
+export const moveItemsSchema = z.object({
+  itemIds: z
+    .array(z.string().min(1))
+    .min(1, "Select at least one item")
+    .max(MOVE_ITEMS_LIMIT, `You can move up to ${MOVE_ITEMS_LIMIT} items at once`)
+    .transform((ids) => [...new Set(ids)]),
+  folderId: z.string().trim().min(1).nullable(),
+});
+
+export type MoveItemsData = z.output<typeof moveItemsSchema>;
+
 // POST /api/upload: the file the browser is about to upload
 export const uploadRequestSchema = z
   .object({

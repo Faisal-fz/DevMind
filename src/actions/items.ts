@@ -5,6 +5,7 @@ import {
   createItem as createItemQuery,
   deleteItem as deleteItemQuery,
   isFileKeyInUse,
+  moveItemsToFolder as moveItemsToFolderQuery,
   updateItem as updateItemQuery,
   type ItemDetail,
   type ItemFileData,
@@ -18,12 +19,13 @@ import {
   validateUpload,
   type UploadItemType,
 } from "@/lib/uploads";
-import { createItemSchema, updateItemSchema } from "@/lib/validations/items";
+import { createItemSchema, moveItemsSchema, updateItemSchema } from "@/lib/validations/items";
 import type {
   CreateItemField,
   CreateItemResult,
   DeleteItemResult,
   ItemDetailData,
+  MoveItemsResult,
   UpdateItemField,
   UpdateItemResult,
 } from "@/types/items";
@@ -34,6 +36,7 @@ const NOT_FOUND_ERROR = "Item not found.";
 const INVALID_ERROR = "Please fix the highlighted fields.";
 const UPLOAD_AGAIN_ERROR = "The upload couldn't be found. Please upload the file again.";
 const FOLDER_NOT_FOUND_ERROR = "This folder no longer exists. Choose another one.";
+const MOVE_NOT_FOUND_ERROR = "These items no longer exist.";
 
 const FOLDER_NOT_FOUND_RESULT = {
   success: false,
@@ -175,6 +178,34 @@ export async function updateItem(itemId: string, data: unknown): Promise<UpdateI
     return { success: true, data: toItemDetailData(item) };
   } catch (error) {
     console.error("Update item failed:", error);
+    return { success: false, error: GENERIC_ERROR };
+  }
+}
+
+// Bulk move and drag-and-drop. folderId null takes the items out of their folders.
+export async function moveItemsToFolder(
+  itemIds: unknown,
+  folderId: unknown,
+): Promise<MoveItemsResult> {
+  const parsed = moveItemsSchema.safeParse({ itemIds, folderId });
+  if (!parsed.success) {
+    return { success: false, error: parsed.error.issues[0]?.message ?? INVALID_ERROR };
+  }
+
+  const session = await auth();
+  const userId = session?.user?.id;
+  if (!userId) return { success: false, error: SIGNED_OUT_ERROR };
+
+  try {
+    const target = parsed.data.folderId;
+    if (!(await isAllowedFolder(userId, target))) {
+      return { success: false, error: FOLDER_NOT_FOUND_ERROR };
+    }
+    const moved = await moveItemsToFolderQuery(userId, parsed.data.itemIds, target);
+    if (moved === 0) return { success: false, error: MOVE_NOT_FOUND_ERROR };
+    return { success: true, data: { moved } };
+  } catch (error) {
+    console.error("Move items failed:", error);
     return { success: false, error: GENERIC_ERROR };
   }
 }

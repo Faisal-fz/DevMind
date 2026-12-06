@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { createItemSchema, parseTagsInput, updateItemSchema, uploadRequestSchema } from "./items";
+import {
+  MOVE_ITEMS_LIMIT,
+  createItemSchema,
+  moveItemsSchema,
+  parseTagsInput,
+  updateItemSchema,
+  uploadRequestSchema,
+} from "./items";
 
 const valid = { title: "useAuth Hook", tags: [] };
 
@@ -188,6 +195,39 @@ describe("uploadRequestSchema", () => {
 
   it("requires a numeric size", () => {
     expect(uploadRequestSchema.safeParse({ ...request, size: "1024" }).success).toBe(false);
+  });
+});
+
+describe("moveItemsSchema", () => {
+  it("accepts item ids with a folder id or null, trimming the folder id", () => {
+    expect(moveItemsSchema.parse({ itemIds: ["a"], folderId: " folder-1 " })).toEqual({
+      itemIds: ["a"],
+      folderId: "folder-1",
+    });
+    expect(moveItemsSchema.parse({ itemIds: ["a"], folderId: null }).folderId).toBeNull();
+  });
+
+  it("removes duplicate ids", () => {
+    expect(moveItemsSchema.parse({ itemIds: ["a", "b", "a"], folderId: null }).itemIds).toEqual([
+      "a",
+      "b",
+    ]);
+  });
+
+  it("rejects an empty list and too many ids", () => {
+    const empty = moveItemsSchema.safeParse({ itemIds: [], folderId: null });
+    expect(empty.error?.issues[0].message).toBe("Select at least one item");
+
+    const ids = Array.from({ length: MOVE_ITEMS_LIMIT + 1 }, (_, index) => `item-${index}`);
+    const tooMany = moveItemsSchema.safeParse({ itemIds: ids, folderId: null });
+    expect(tooMany.error?.issues[0].message).toBe("You can move up to 100 items at once");
+  });
+
+  it("rejects non-string ids, a blank folder id and a missing folder id", () => {
+    expect(moveItemsSchema.safeParse({ itemIds: [1], folderId: null }).success).toBe(false);
+    expect(moveItemsSchema.safeParse({ itemIds: [""], folderId: null }).success).toBe(false);
+    expect(moveItemsSchema.safeParse({ itemIds: ["a"], folderId: " " }).success).toBe(false);
+    expect(moveItemsSchema.safeParse({ itemIds: ["a"] }).success).toBe(false);
   });
 });
 

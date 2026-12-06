@@ -10,12 +10,16 @@ import FolderDialog from "@/components/folders/FolderDialog";
 import FolderFavoriteButton from "@/components/folders/FolderFavoriteButton";
 import { FileList, ImageGallery, ItemsListSkeleton } from "@/components/items/ItemsList";
 import NewItemDialog from "@/components/items/NewItemDialog";
+import { ItemSelectionProvider } from "@/components/items/ItemSelectionProvider";
+import SelectModeButton from "@/components/items/SelectModeButton";
+import SelectionBar from "@/components/items/SelectionBar";
 import { getFolderDetail } from "@/lib/db/folders";
-import { getFolderColorClasses, getFolderHref } from "@/lib/constants/folders";
-import { getItemTypeHref, type CreatableItemType } from "@/lib/constants/item-types";
-
-// Only files and images can go in a folder
-const FOLDER_ITEM_TYPES: readonly CreatableItemType[] = ["image", "file"];
+import {
+  FOLDER_ITEM_TYPES,
+  getFolderColorClasses,
+  getFolderHref,
+} from "@/lib/constants/folders";
+import { getItemTypeHref } from "@/lib/constants/item-types";
 
 export const metadata: Metadata = { title: "Folder | DevMind" };
 
@@ -58,11 +62,12 @@ async function FolderPageContent({ params }: FolderPageContentProps) {
   );
 
   return (
-    <>
+    <ItemSelectionProvider>
       <header className="flex items-center gap-3">
         <Folder className={cn("size-7 shrink-0", colors.text)} aria-hidden />
         <h1 className="min-w-0 truncate text-3xl font-bold">{folder.name}</h1>
         <div className="ml-auto flex shrink-0 items-center gap-1">
+          {!isEmpty && <SelectModeButton />}
           <FolderFavoriteButton folderId={folder.id} isFavorite={folder.isFavorite} />
           <FolderDialog folder={folder} />
           <DeleteFolderDialog
@@ -84,16 +89,18 @@ async function FolderPageContent({ params }: FolderPageContentProps) {
 
       {folder.images.length > 0 && (
         <FolderSection title="Images">
-          <ImageGallery items={folder.images} />
+          <ImageGallery items={folder.images} inFolder />
         </FolderSection>
       )}
 
       {folder.files.length > 0 && (
         <FolderSection title="Files">
-          <FileList files={folder.files} />
+          <FileList files={folder.files} inFolder />
         </FolderSection>
       )}
-    </>
+
+      <SelectionBar currentFolderId={folder.id} />
+    </ItemSelectionProvider>
   );
 }
 

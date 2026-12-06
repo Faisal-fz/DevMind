@@ -1,6 +1,8 @@
 import { Download, Pin, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import ItemCardButton from "@/components/items/ItemCardButton";
+import SelectableItem from "@/components/items/SelectableItem";
+import RemoveFromFolderButton from "@/components/folders/RemoveFromFolderButton";
 import type { FileListItem } from "@/lib/db/items";
 import { FILE_ICONS, getFileIconKind } from "@/lib/file-icons";
 import { formatFileSize } from "@/lib/format";
@@ -15,17 +17,23 @@ const DATE_FORMAT = new Intl.DateTimeFormat("en-US", {
 
 interface FileRowProps {
   item: FileListItem;
+  // On a folder page: show the button that takes the file out of the folder
+  inFolder?: boolean;
 }
 
 // One row of the /items/files list. The title button's ::after covers the row to open the drawer;
 // the download link sits above that overlay (relative z-10), so clicking it only downloads.
-export default function FileRow({ item }: FileRowProps) {
+export default function FileRow({ item, inFolder = false }: FileRowProps) {
   const Icon = FILE_ICONS[getFileIconKind(item.fileName)];
   const size = item.fileSize === null ? "—" : formatFileSize(item.fileSize);
   const date = DATE_FORMAT.format(item.createdAt);
 
   return (
-    <li className="relative flex items-center gap-3 rounded-xl px-3 py-3 transition-colors duration-150 hover:bg-muted/50">
+    <SelectableItem
+      itemId={item.id}
+      as="li"
+      className="relative flex items-center gap-3 rounded-xl px-3 py-3 transition-colors duration-150 hover:bg-muted/50"
+    >
       <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted">
         <Icon className="size-5 text-muted-foreground" aria-hidden />
       </div>
@@ -58,6 +66,8 @@ export default function FileRow({ item }: FileRowProps) {
         </time>
       </div>
 
+      {inFolder && <RemoveFromFolderButton itemId={item.id} title={item.title} />}
+
       {item.hasFile && (
         <Button
           variant="ghost"
@@ -70,6 +80,6 @@ export default function FileRow({ item }: FileRowProps) {
           <Download />
         </Button>
       )}
-    </li>
+    </SelectableItem>
   );
 }

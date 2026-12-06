@@ -47,10 +47,12 @@ export function getFolderColorClasses(color: string): FolderColorClasses {
 }
 
 // Item types that can be put in a folder
-const FOLDER_ITEM_TYPES: readonly string[] = ["file", "image"];
+export const FOLDER_ITEM_TYPES = ["image", "file"] as const;
 
-export function isFolderItemType(name: string): boolean {
-  return FOLDER_ITEM_TYPES.includes(name);
+export type FolderItemType = (typeof FOLDER_ITEM_TYPES)[number];
+
+export function isFolderItemType(name: string): name is FolderItemType {
+  return (FOLDER_ITEM_TYPES as readonly string[]).includes(name);
 }
 
 export function getFolderHref(folderId: string): string {

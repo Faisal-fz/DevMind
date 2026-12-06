@@ -7,7 +7,7 @@ import {
   hasLanguageField,
   hasUrlField,
 } from "@/lib/constants/item-types";
-import { isFolderItemType } from "@/lib/constants/folders";
+import { FOLDER_ITEM_TYPES, isFolderItemType } from "@/lib/constants/folders";
 import type { CreateItemData, UpdateItemData } from "@/lib/validations/items";
 
 const RECENT_ITEMS_LIMIT = 10;
@@ -292,6 +292,25 @@ export async function createItem(
     select: ITEM_DETAIL_SELECT,
   });
   return toItemDetail(item);
+}
+
+// Moves the user's file and image items into a folder (or out of folders with null).
+// Owner-scoped in the same query; other types and other users' ids are skipped.
+// The caller checks that the folder is the user's. Returns how many items were moved.
+export async function moveItemsToFolder(
+  userId: string,
+  itemIds: string[],
+  folderId: string | null,
+): Promise<number> {
+  const { count } = await prisma.item.updateMany({
+    where: {
+      id: { in: itemIds },
+      userId,
+      itemType: { name: { in: [...FOLDER_ITEM_TYPES] }, isSystem: true },
+    },
+    data: { folderId },
+  });
+  return count;
 }
 
 export interface DeletedItem {

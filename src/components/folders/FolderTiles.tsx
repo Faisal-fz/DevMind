@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { auth } from "@/auth";
+import FolderDropTarget from "@/components/folders/FolderDropTarget";
 import FolderTile from "@/components/folders/FolderTile";
 import { getFolders } from "@/lib/db/folders";
 import { getItemTypeHref } from "@/lib/constants/item-types";
@@ -28,7 +29,9 @@ export default async function FolderTiles({ typeName }: FolderTilesProps) {
       <h2 className="text-lg font-semibold">Folders</h2>
       <div className={TILE_GRID_CLASS}>
         {folders.map((folder) => (
-          <FolderTile key={folder.id} folder={folder} typeName={typeName} />
+          <FolderDropTarget key={folder.id} folderId={folder.id} folderName={folder.name}>
+            <FolderTile folder={folder} typeName={typeName} />
+          </FolderDropTarget>
         ))}
       </div>
     </section>
