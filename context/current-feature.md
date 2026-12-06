@@ -4,63 +4,18 @@
 
 <!-- Not Started|In Progress|Completed -->
 
-In Progress
+Completed
 
 ## Goals
 
 <!-- Goals & requirements -->
 
-**File & Image Folders — Phase 1 (Foundation)**
-
-Let users group their file and image items into titled folders.
-
-### Data model
-
-- New `Folder` model (`folders` table) via `npx prisma migrate dev --name add_folders`:
-  - `id` (cuid), `name`, `color`, `isFavorite` (default `false`), `createdAt`, `updatedAt`
-  - `userId` → `User` (cascade delete), `@@index([userId])`
-- `Item` gets a nullable `folderId` → `Folder` (`onDelete: SetNull`), `@@index([folderId])`
-- One folder per item (or unfiled); flat folders (no nesting); a folder can mix images and files
-- Only file and image items can be in a folder (enforced server-side)
-- Folder names unique per user, case-insensitive (checked in the query/action, error "A folder with this name already exists")
-
-### Validation
-
-- `src/lib/validations/folders.ts` with Zod: name trimmed, 1–50 chars; color from a fixed palette
-- Fixed palette of ~8 preset colors in `src/lib/constants/folders.ts` (default gray), no custom color picker
-
-### Server actions (`src/actions/folders.ts`)
-
-- `createFolder`, `updateFolder` (rename / recolor), `toggleFolderFavorite`, `deleteFolder`
-- Session check, owner-scoped, `{ success, data, error, fieldErrors }` pattern
-- `deleteFolder` in Phase 1 always keeps the items (they become unfiled via `SetNull`)
-
-### Queries (`src/lib/db/folders.ts`)
-
-- List the user's folders (favorites first, then name) with item counts per type and latest image(s) for the cover
-- Get one folder with its images and files (owner-scoped, 404 otherwise)
-
-### UI
-
-- **`/items/images` and `/items/files`**: row of folder tiles above the list (color, name, count of that page's type, auto cover from the folder's latest images); the item list shows **unfiled items only**
-- **"New Folder" button** on those pages opening a dialog (name + color)
-- **`/folders/[id]`** (added to the proxy matcher, shares `AppShell`): header with title, color, favorite star, rename/recolor and delete actions; an Images section (`ImageCard` gallery) and a Files section (`FileRow` list); empty state; unknown/foreign ids 404
-- **Sidebar**: new "Folders" section (favorites first) linking to `/folders/[id]`, Suspense skeleton, hidden on the collapsed icon rail like other sections
-- **Delete folder** confirm dialog (shadcn AlertDialog) — items are moved to unfiled
-- Toasts for CRUD results, `router.refresh()` after mutations
-
-### Tests
-
-- Schema, queries and actions (validation failures, duplicate names, ownership, `{ success, data, error }` results)
-
 ## Notes
 
 <!-- Any extra notes -->
 
-- Phase 2: folder picker in `NewItemDialog` for file/image (preselected inside a folder), move via drawer edit mode, folder shown in the drawer, delete option "delete folder and its N items" (removes R2 files)
-- Phase 3: bulk select & "Move to folder", then drag-and-drop onto folder tiles
-- No free-tier folder limit (files/images are already Pro-only); dashboard unchanged
-- Folders are separate from Collections (Collections stay a cross-type grouping)
+- Next up — Folders Phase 2: folder picker in `NewItemDialog` for file/image (preselected inside a folder), move via drawer edit mode, folder shown in the drawer, delete option "delete folder and its N items" (removes R2 files)
+- Folders Phase 3: bulk select & "Move to folder", then drag-and-drop onto folder tiles
 
 ## History
 
@@ -98,3 +53,4 @@ Let users group their file and image items into titled folders.
 - File Upload with Cloudflare R2 — `@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner`; file and image added to `CREATABLE_ITEM_TYPES` (selector now 4/7 columns); presigned uploads to avoid Vercel's ~4.5 MB body limit: `POST /api/upload` (session, Zod `uploadRequestSchema`, `upload` rate limit 20/10m per user, 429 with `Retry-After`) returns a 5-minute presigned PUT URL for key `users/<userId>/<uuid>.<ext>`, and the browser PUTs straight to R2 with XHR progress (`uploadFile` in `src/lib/upload-file.ts`); the upload happens when Create is clicked, so cancelling leaves nothing behind; `createItem` action checks the key is in the user's folder, has the file name's extension and isn't used by another item, HEADs the object and re-runs `validateUpload` on what R2 stored (bad files are deleted), saves `fileUrl` (the key), `fileName`, `fileSize` with `contentType` `FILE`, and deletes the file if the item can't be saved; upload rules in `src/lib/uploads.ts` (5 MB images / 10 MB files, per-extension MIME allowlist, `resolveUploadContentType` fallback for blank browser types, `sanitizeFileName`, `isUserFileKey`, `buildContentDisposition`, `getItemFileUrl`); R2 client in `src/lib/r2.ts` (lazy, `requestChecksumCalculation: "WHEN_REQUIRED"` so presigned PUTs work from the browser, `deleteFilesQuietly`); `GET /api/files/[id]` proxy streams the owner's file (images inline unless `?download=1`, others attachment, `nosniff` + sandbox CSP for SVGs, private cache), so the bucket can stay private and `R2_PUBLIC_URL` is unused; `FileUpload` component (drag-and-drop or browse, local image preview, name/size, remove, native `<progress>`); drawer shows an image preview (next/image `unoptimized`) and file info, a Download button for files, and Copy copies the download link; `deleteItem` query now returns `{ fileKey }` and the action deletes it from R2; `deleteAccount` deletes the user's R2 files after the transaction (`getUserFileKeys`); new `getItemFile`, `isFileKeyInUse`; R2 env vars and the needed bucket CORS rule (PUT + Content-Type from app origins) documented in `.env.example`; tests for upload rules, schemas, queries and actions (196 tests); not checked in the browser yet, and the bucket CORS rule must be added before uploads work; uploads abandoned between the PUT and createItem (e.g. tab closed) leave orphan objects
 - Image Gallery View — `/items/images` renders `ImageCard` (`src/components/items/ImageCard.tsx`) instead of `ItemCard` in a gallery grid (1 column, 2 from `sm`, 3 from `lg`); 16:9 `aspect-video` thumbnail with `object-cover`, 5% hover zoom over 300ms (`group-hover:scale-105`), title, pin and favorite below; image loaded from the `GET /api/files/[id]` proxy via next/image `unoptimized` (full-size file, no thumbnails); whole card opens the drawer through `ItemCardButton`, clipping kept on the image container so the focus ring isn't cut off; `ItemsListSkeleton` takes an optional `typeName` and shows thumbnail-shaped skeletons for images; dashboard lists keep `ItemCard` for images; no new tests (no new actions or utilities); not checked in the browser yet (needs image items, so the R2 CORS rule first)
 - File List View — `/items/files` renders a single-column list (`divide-y` bordered `ul`) of `FileRow` rows (`src/components/items/FileRow.tsx`) instead of cards: extension-based icon, title (plus file name when different), pin/favorite, size via `formatFileSize`, upload date (`createdAt`, UTC) and an icon-only Download link (`getItemFileUrl(id, { download: true })`); rows highlight on hover and open the drawer via `ItemCardButton`'s `::after`, the Download link sits above it with `relative z-10` (no JS stop-propagation needed) and is hidden when no file is stored; on mobile size and date stack under the title, from `sm` they're right-aligned columns; new `getFileItems(userId)` query in `src/lib/db/items.ts` (same order as `getItemsByType`, returns `hasFile` so the R2 key stays on the server); `getFileIconKind` + static `FILE_ICONS` map in `src/lib/file-icons.ts` (returns a kind, not a component, to satisfy `react-hooks/static-components`; JSON uses `FileBraces` since this Lucide version has no `FileJson`); row-shaped skeletons; tests for the icon mapping and query (209 tests); dashboard lists keep `ItemCard` for files; not checked in the browser yet (needs file items, so the R2 CORS rule first)
+- Folders Phase 1 — users can group file and image items into flat, titled folders (separate from Collections); new `Folder` model (`name`, preset `color` default `gray`, `isFavorite`) and nullable `Item.folderId` with `onDelete: SetNull` (`add_folders` migration, applied to the dev branch only); names 1–50 chars and unique per user ignoring case (checked in the action via `isFolderNameTaken`, not a DB constraint, so simultaneous requests could race); 8-color palette and helpers in `src/lib/constants/folders.ts`, `folderSchema` in `src/lib/validations/folders.ts`; `createFolder`, `updateFolder` (rename/recolor), `toggleFolderFavorite`, `deleteFolder` server actions in `src/actions/folders.ts` with `{ success, data, error, fieldErrors }` (`src/types/folders.ts`); owner-scoped queries in `src/lib/db/folders.ts` (`getFolders` with per-type counts via `groupBy` and the latest image as cover, `getFolderDetail`, `hasFolders`); `getItemsByType`/`getFileItems` take an optional `{ folderId }` filter (null = unfiled); `/items/images` and `/items/files` show a "New Folder" button (`FolderDialog`, also used to edit) and folder tiles (`FolderTiles`/`FolderTile`), and list unfiled items only ("No images outside folders." when everything is filed); `/folders/[id]` (proxy matcher, `AppShell`) with favorite/edit/delete in the header, then an images gallery and a files list via `ImageGallery`/`FileList` exported from `ItemsList`, unknown ids 404; "Folders" sidebar section (`SidebarFolderList`, session user, favorites first); deleting a folder keeps its items (`DeleteFolderDialog`, redirects to the images or files page); tests for constants, schema, queries and actions (262 tests); items can't be put into folders yet (Phase 2)
