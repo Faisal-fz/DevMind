@@ -14,7 +14,6 @@ Completed
 
 <!-- Any extra notes -->
 
-- Folders feature (Phases 1–3) is done on `main` but not pushed: run `npx prisma migrate deploy` against production (`DATABASE_URL` from `.env.production`) before pushing/deploying `main`
 
 ## History
 
