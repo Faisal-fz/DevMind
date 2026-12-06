@@ -14,9 +14,17 @@ interface ItemTypeSelectorProps {
   value: CreatableItemType;
   onChange: (type: CreatableItemType) => void;
   error?: string;
+  // Types to offer, in order; defaults to every creatable type
+  types?: readonly CreatableItemType[];
 }
 
-export default function ItemTypeSelector({ value, onChange, error }: ItemTypeSelectorProps) {
+export default function ItemTypeSelector({
+  value,
+  onChange,
+  error,
+  types = CREATABLE_ITEM_TYPES,
+}: ItemTypeSelectorProps) {
+  const isAllTypes = types.length === CREATABLE_ITEM_TYPES.length;
   // Unique name and ids: Next keeps previously visited routes mounted (hidden)
   const id = useId();
   const errorId = `${id}-error`;
@@ -24,8 +32,8 @@ export default function ItemTypeSelector({ value, onChange, error }: ItemTypeSel
   return (
     <fieldset aria-describedby={error ? errorId : undefined} className="space-y-1.5">
       <legend className="mb-1.5 text-sm leading-none font-medium">Type</legend>
-      <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
-        {CREATABLE_ITEM_TYPES.map((type) => {
+      <div className={cn("grid gap-2", isAllTypes ? "grid-cols-4 sm:grid-cols-7" : "grid-cols-2")}>
+        {types.map((type) => {
           const Icon = ITEM_TYPE_ICONS[type];
           const checked = type === value;
           return (

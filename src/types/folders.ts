@@ -6,6 +6,15 @@ export interface FolderInfo {
   isFavorite: boolean;
 }
 
+// A folder as the folder picker and the item drawer show it
+export type FolderOption = Pick<FolderInfo, "id" | "name" | "color">;
+
+export interface FolderOptionsResult {
+  success: boolean;
+  data?: FolderOption[];
+  error?: string;
+}
+
 export type FolderField = "name" | "color";
 
 export interface FolderResult {
@@ -17,6 +26,7 @@ export interface FolderResult {
 
 export interface DeleteFolderResult {
   success: boolean;
-  data?: { id: string };
+  // deletedItems is 0 unless the folder was deleted together with its items
+  data?: { id: string; deletedItems: number };
   error?: string;
 }

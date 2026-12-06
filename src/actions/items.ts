@@ -9,6 +9,7 @@ import {
   type ItemDetail,
   type ItemFileData,
 } from "@/lib/db/items";
+import { isUserFolder } from "@/lib/db/folders";
 import { deleteFilesQuietly, getFileInfo } from "@/lib/r2";
 import {
   getFileExtension,
@@ -32,6 +33,13 @@ const SIGNED_OUT_ERROR = "Your session has expired. Please sign in again.";
 const NOT_FOUND_ERROR = "Item not found.";
 const INVALID_ERROR = "Please fix the highlighted fields.";
 const UPLOAD_AGAIN_ERROR = "The upload couldn't be found. Please upload the file again.";
+const FOLDER_NOT_FOUND_ERROR = "This folder no longer exists. Choose another one.";
+
+const FOLDER_NOT_FOUND_RESULT = {
+  success: false,
+  error: FOLDER_NOT_FOUND_ERROR,
+  fieldErrors: { folderId: FOLDER_NOT_FOUND_ERROR },
+} satisfies UpdateItemResult & CreateItemResult;
 
 const UPDATE_ITEM_FIELDS: readonly PropertyKey[] = [
   "title",
@@ -40,6 +48,7 @@ const UPDATE_ITEM_FIELDS: readonly PropertyKey[] = [
   "url",
   "language",
   "tags",
+  "folderId",
 ];
 
 const CREATE_ITEM_FIELDS: readonly PropertyKey[] = [...UPDATE_ITEM_FIELDS, "type"];
@@ -92,6 +101,14 @@ async function checkUploadedFile(
   return { file: { key, name: fileName, size: stored.size } };
 }
 
+// A folder id from the client must be one of the user's folders; no folder is always fine
+async function isAllowedFolder(
+  userId: string,
+  folderId: string | null | undefined,
+): Promise<boolean> {
+  return !folderId || isUserFolder(userId, folderId);
+}
+
 export async function createItem(data: unknown): Promise<CreateItemResult> {
   const parsed = createItemSchema.safeParse(data);
   if (!parsed.success) {
@@ -115,6 +132,12 @@ export async function createItem(data: unknown): Promise<CreateItemResult> {
       const check = await checkUploadedFile(userId, type, fileKey, fileName);
       if (check.error) return { success: false, error: check.error, fieldErrors: { file: check.error } };
       file = check.file;
+    }
+
+    // Checked after the upload so a bad folder still removes the uploaded file
+    if (!(await isAllowedFolder(userId, parsed.data.folderId))) {
+      if (file) await deleteFilesQuietly([file.key]);
+      return FOLDER_NOT_FOUND_RESULT;
     }
 
     const item = await createItemQuery(userId, parsed.data, file);
@@ -146,6 +169,7 @@ export async function updateItem(itemId: string, data: unknown): Promise<UpdateI
   if (!isValidItemId(itemId)) return { success: false, error: NOT_FOUND_ERROR };
 
   try {
+    if (!(await isAllowedFolder(userId, parsed.data.folderId))) return FOLDER_NOT_FOUND_RESULT;
     const item = await updateItemQuery(userId, itemId, parsed.data);
     if (!item) return { success: false, error: NOT_FOUND_ERROR };
     return { success: true, data: toItemDetailData(item) };

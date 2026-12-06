@@ -7,6 +7,7 @@ import {
   hasLanguageField,
   hasUrlField,
 } from "@/lib/constants/item-types";
+import { isFolderItemType } from "@/lib/constants/folders";
 import type { CreateItemData, UpdateItemData } from "@/lib/validations/items";
 
 const RECENT_ITEMS_LIMIT = 10;
@@ -144,6 +145,7 @@ const ITEM_DETAIL_SELECT = {
   createdAt: true,
   updatedAt: true,
   itemType: { select: { name: true } },
+  folder: { select: { id: true, name: true, color: true } },
   tags: { select: { name: true }, orderBy: { name: "asc" } },
   collections: {
     select: { collection: { select: { id: true, name: true } } },
@@ -169,6 +171,7 @@ export interface ItemDetail {
   typeName: string;
   tags: string[];
   collections: { id: string; name: string }[];
+  folder: { id: string; name: string; color: string } | null;
 }
 
 type ItemDetailRow = Prisma.ItemGetPayload<{ select: typeof ITEM_DETAIL_SELECT }>;
@@ -191,9 +194,20 @@ export async function getItemDetail(userId: string, itemId: string): Promise<Ite
   return item ? toItemDetail(item) : null;
 }
 
+// undefined leaves the folder as it is, null takes the item out of its folder
+function toFolderUpdate(
+  typeName: string,
+  folderId: string | null | undefined,
+): Prisma.ItemUpdateInput["folder"] {
+  if (!isFolderItemType(typeName) || folderId === undefined) return undefined;
+  return folderId === null ? { disconnect: true } : { connect: { id: folderId } };
+}
+
 // Only the fields the item's type can edit are saved; the rest are ignored.
+// The caller checks that a folderId belongs to the user.
 function toUpdateFields(typeName: string, data: UpdateItemData): Prisma.ItemUpdateInput {
   return {
+    folder: toFolderUpdate(typeName, data.folderId),
     title: data.title,
     description: data.description,
     content: hasContentField(typeName) ? data.content : undefined,
@@ -242,6 +256,7 @@ function getContentType(typeName: string, file?: ItemFileData): ContentType {
 
 // Only the fields the type uses are saved. Returns null if the system type is missing.
 // The file's key is saved as fileUrl; files are only served through GET /api/files/[id].
+// Only files and images go in a folder; the caller checks that the folder is the user's.
 export async function createItem(
   userId: string,
   data: CreateItemData,
@@ -266,6 +281,10 @@ export async function createItem(
       fileSize: file?.size ?? null,
       user: { connect: { id: userId } },
       itemType: { connect: { id: itemType.id } },
+      folder:
+        isFolderItemType(data.type) && data.folderId
+          ? { connect: { id: data.folderId } }
+          : undefined,
       tags: {
         connectOrCreate: data.tags.map((name) => ({ where: { name }, create: { name } })),
       },

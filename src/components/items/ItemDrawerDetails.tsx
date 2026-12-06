@@ -1,10 +1,20 @@
 import type { ReactNode } from "react";
 import Image from "next/image";
-import { Calendar, File as FileIcon, FolderOpen, Tag, type LucideIcon } from "lucide-react";
+import Link from "next/link";
+import {
+  Calendar,
+  File as FileIcon,
+  Folder,
+  FolderOpen,
+  Tag,
+  type LucideIcon,
+} from "lucide-react";
+import { cn } from "cn";
 import { Badge } from "@/components/ui/badge";
 import CodeEditor from "@/components/shared/CodeEditor";
 import MarkdownEditor from "@/components/shared/MarkdownEditor";
 import { isCodeItemType, isMarkdownItemType } from "@/lib/constants/item-types";
+import { getFolderColorClasses, getFolderHref } from "@/lib/constants/folders";
 import { formatFileSize } from "@/lib/format";
 import { getItemFileUrl } from "@/lib/uploads";
 import { isSafeHttpUrl } from "@/lib/url";
@@ -19,6 +29,12 @@ const DATE_FORMAT = new Intl.DateTimeFormat("en-US", {
 
 interface ItemDrawerDetailsProps {
   item: ItemDetailData;
+}
+
+interface ItemFolderLinkProps {
+  folder: NonNullable<ItemDetailData["folder"]>;
+  // Called when the link is followed, so the drawer can close
+  onNavigate?: () => void;
 }
 
 interface DetailSectionProps {
@@ -99,7 +115,24 @@ function ItemContent({ item }: ItemDrawerDetailsProps) {
   );
 }
 
-export default function ItemDrawerDetails({ item }: ItemDrawerDetailsProps) {
+function ItemFolderLink({ folder, onNavigate }: ItemFolderLinkProps) {
+  return (
+    <Link
+      href={getFolderHref(folder.id)}
+      onClick={onNavigate}
+      className="inline-flex max-w-full items-center gap-2 rounded-lg border px-3 py-1.5 transition-colors duration-150 hover:bg-muted/50"
+    >
+      <Folder className={cn("size-4 shrink-0", getFolderColorClasses(folder.color).text)} aria-hidden />
+      <span className="truncate">{folder.name}</span>
+    </Link>
+  );
+}
+
+interface ItemDrawerDetailsViewProps extends ItemDrawerDetailsProps {
+  onNavigate?: () => void;
+}
+
+export default function ItemDrawerDetails({ item, onNavigate }: ItemDrawerDetailsViewProps) {
   return (
     <div className="flex-1 space-y-6 overflow-y-auto p-6">
       {item.description && (
@@ -113,6 +146,12 @@ export default function ItemDrawerDetails({ item }: ItemDrawerDetailsProps) {
       </DetailSection>
 
       <div className="space-y-6 border-t pt-6">
+        {item.folder && (
+          <DetailSection title="Folder" icon={Folder}>
+            <ItemFolderLink folder={item.folder} onNavigate={onNavigate} />
+          </DetailSection>
+        )}
+
         {item.tags.length > 0 && (
           <DetailSection title="Tags" icon={Tag}>
             <div className="flex flex-wrap gap-1.5">

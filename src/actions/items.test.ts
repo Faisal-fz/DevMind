@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   isFileKeyInUse: vi.fn(),
   getFileInfo: vi.fn(),
   deleteFilesQuietly: vi.fn(),
+  isUserFolder: vi.fn(),
 }));
 
 vi.mock("@/auth", () => ({ auth: mocks.auth }));
@@ -17,6 +18,7 @@ vi.mock("@/lib/db/items", () => ({
   deleteItem: mocks.deleteItemQuery,
   isFileKeyInUse: mocks.isFileKeyInUse,
 }));
+vi.mock("@/lib/db/folders", () => ({ isUserFolder: mocks.isUserFolder }));
 vi.mock("@/lib/r2", () => ({
   getFileInfo: mocks.getFileInfo,
   deleteFilesQuietly: mocks.deleteFilesQuietly,
@@ -50,6 +52,14 @@ const updated = {
   typeName: "snippet",
   tags: ["auth", "react"],
   collections: [],
+  folder: null,
+};
+
+const folderNotFound = "This folder no longer exists. Choose another one.";
+const FOLDER_NOT_FOUND = {
+  success: false,
+  error: folderNotFound,
+  fieldErrors: { folderId: folderNotFound },
 };
 
 beforeEach(() => {
@@ -115,6 +125,15 @@ describe("createItem", () => {
       },
       undefined,
     );
+  });
+
+  it("doesn't look up a folder when none is chosen", async () => {
+    mocks.createItemQuery.mockResolvedValue(updated);
+
+    await createItem({ ...createInput, folderId: "" });
+
+    expect(mocks.isUserFolder).not.toHaveBeenCalled();
+    expect(mocks.createItemQuery.mock.calls[0][1].folderId).toBeNull();
   });
 
   it("ignores a file key sent with a text item", async () => {
@@ -187,6 +206,41 @@ describe("createItem with an uploaded file", () => {
       { key: fileInput.fileKey, name: "Q3 report.pdf", size: 2048 },
     );
     expect(mocks.deleteFilesQuietly).not.toHaveBeenCalled();
+  });
+
+  it("saves the item into one of the user's folders", async () => {
+    mocks.isUserFolder.mockResolvedValue(true);
+
+    const result = await createItem({ ...fileInput, folderId: " folder-1 " });
+
+    expect(result.success).toBe(true);
+    expect(mocks.isUserFolder).toHaveBeenCalledWith("user-1", "folder-1");
+    expect(mocks.createItemQuery).toHaveBeenCalledWith(
+      "user-1",
+      expect.objectContaining({ folderId: "folder-1" }),
+      expect.objectContaining({ key: fileInput.fileKey }),
+    );
+  });
+
+  it("rejects a folder that isn't the user's and deletes the uploaded file", async () => {
+    mocks.isUserFolder.mockResolvedValue(false);
+
+    await expect(createItem({ ...fileInput, folderId: "folder-2" })).resolves.toEqual(
+      FOLDER_NOT_FOUND,
+    );
+    expect(mocks.deleteFilesQuietly).toHaveBeenCalledWith([fileInput.fileKey]);
+    expect(mocks.createItemQuery).not.toHaveBeenCalled();
+  });
+
+  it("deletes the uploaded file when the folder check fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.isUserFolder.mockRejectedValue(new Error("db down"));
+
+    const result = await createItem({ ...fileInput, folderId: "folder-1" });
+
+    expect(result).toEqual({ success: false, error: "Something went wrong. Please try again." });
+    expect(mocks.deleteFilesQuietly).toHaveBeenCalledWith([fileInput.fileKey]);
+    expect(mocks.createItemQuery).not.toHaveBeenCalled();
   });
 
   it("rejects a key outside the user's folder without deleting it", async () => {
@@ -326,6 +380,48 @@ describe("updateItem", () => {
       language: "typescript",
       tags: ["auth", "react"],
     });
+  });
+
+  it("moves the item into one of the user's folders", async () => {
+    mocks.isUserFolder.mockResolvedValue(true);
+    mocks.updateItemQuery.mockResolvedValue(updated);
+
+    const result = await updateItem("item-1", { ...input, folderId: "folder-1" });
+
+    expect(result.success).toBe(true);
+    expect(mocks.isUserFolder).toHaveBeenCalledWith("user-1", "folder-1");
+    expect(mocks.updateItemQuery).toHaveBeenCalledWith(
+      "user-1",
+      "item-1",
+      expect.objectContaining({ folderId: "folder-1" }),
+    );
+  });
+
+  it("rejects a folder that isn't the user's without updating", async () => {
+    mocks.isUserFolder.mockResolvedValue(false);
+
+    await expect(updateItem("item-1", { ...input, folderId: "folder-2" })).resolves.toEqual(
+      FOLDER_NOT_FOUND,
+    );
+    expect(mocks.updateItemQuery).not.toHaveBeenCalled();
+  });
+
+  it("takes the item out of its folder for an empty folder id", async () => {
+    mocks.updateItemQuery.mockResolvedValue(updated);
+
+    await updateItem("item-1", { ...input, folderId: "" });
+
+    expect(mocks.isUserFolder).not.toHaveBeenCalled();
+    expect(mocks.updateItemQuery.mock.calls[0][2].folderId).toBeNull();
+  });
+
+  it("leaves the folder alone when no folder id is sent", async () => {
+    mocks.updateItemQuery.mockResolvedValue(updated);
+
+    await updateItem("item-1", input);
+
+    expect(mocks.isUserFolder).not.toHaveBeenCalled();
+    expect(mocks.updateItemQuery.mock.calls[0][2].folderId).toBeUndefined();
   });
 
   it("returns not found when the item doesn't exist or isn't the user's", async () => {

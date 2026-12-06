@@ -6,7 +6,14 @@ export type ItemDetailData = Omit<ItemDetail, "createdAt" | "updatedAt"> & {
   updatedAt: string;
 };
 
-export type UpdateItemField = "title" | "description" | "content" | "url" | "language" | "tags";
+export type UpdateItemField =
+  | "title"
+  | "description"
+  | "content"
+  | "url"
+  | "language"
+  | "tags"
+  | "folderId";
 
 export interface UpdateItemResult {
   success: boolean;

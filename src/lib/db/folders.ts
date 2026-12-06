@@ -7,7 +7,7 @@ import {
   type ItemSummary,
 } from "@/lib/db/items";
 import type { FolderData } from "@/lib/validations/folders";
-import type { FolderInfo } from "@/types/folders";
+import type { FolderInfo, FolderOption } from "@/types/folders";
 
 const FOLDER_SELECT = {
   id: true,
@@ -92,6 +92,21 @@ export async function getFolderDetail(
   return { ...folder, images, files };
 }
 
+// Folders for the folder picker, in the same order as the sidebar and tiles
+export async function getFolderOptions(userId: string): Promise<FolderOption[]> {
+  return prisma.folder.findMany({
+    where: { userId },
+    orderBy: [{ isFavorite: "desc" }, { name: "asc" }],
+    select: { id: true, name: true, color: true },
+  });
+}
+
+// Whether the folder exists and is the user's, before putting an item in it
+export async function isUserFolder(userId: string, folderId: string): Promise<boolean> {
+  const count = await prisma.folder.count({ where: { id: folderId, userId } });
+  return count > 0;
+}
+
 export async function hasFolders(userId: string): Promise<boolean> {
   const count = await prisma.folder.count({ where: { userId } });
   return count > 0;
@@ -156,4 +171,34 @@ export async function toggleFolderFavorite(
 export async function deleteFolder(userId: string, folderId: string): Promise<boolean> {
   const { count } = await prisma.folder.deleteMany({ where: { id: folderId, userId } });
   return count > 0;
+}
+
+export interface DeletedFolderItems {
+  deletedItems: number;
+  // R2 keys of the deleted items' files, for the caller to remove from storage
+  fileKeys: string[];
+}
+
+// Deletes the folder and the items in it, owner-scoped, in one transaction.
+// Only the items found here are deleted (by id), so one added meanwhile is unfiled
+// by SetNull instead of being deleted with its file left behind in storage.
+export async function deleteFolderWithItems(
+  userId: string,
+  folderId: string,
+): Promise<DeletedFolderItems | null> {
+  const folder = await prisma.folder.findFirst({
+    where: { id: folderId, userId },
+    select: { items: { select: { id: true, fileUrl: true } } },
+  });
+  if (!folder) return null;
+
+  const [{ count: deletedItems }] = await prisma.$transaction([
+    prisma.item.deleteMany({
+      where: { id: { in: folder.items.map((item) => item.id) }, userId },
+    }),
+    prisma.folder.deleteMany({ where: { id: folderId, userId } }),
+  ]);
+
+  const fileKeys = folder.items.flatMap((item) => (item.fileUrl ? [item.fileUrl] : []));
+  return { deletedItems, fileKeys };
 }

@@ -7,6 +7,9 @@ const mocks = vi.hoisted(() => ({
   toggleFolderFavoriteQuery: vi.fn(),
   deleteFolderQuery: vi.fn(),
   isFolderNameTaken: vi.fn(),
+  deleteFolderWithItems: vi.fn(),
+  getFolderOptionsQuery: vi.fn(),
+  deleteFilesQuietly: vi.fn(),
 }));
 
 vi.mock("@/auth", () => ({ auth: mocks.auth }));
@@ -16,9 +19,18 @@ vi.mock("@/lib/db/folders", () => ({
   toggleFolderFavorite: mocks.toggleFolderFavoriteQuery,
   deleteFolder: mocks.deleteFolderQuery,
   isFolderNameTaken: mocks.isFolderNameTaken,
+  deleteFolderWithItems: mocks.deleteFolderWithItems,
+  getFolderOptions: mocks.getFolderOptionsQuery,
 }));
+vi.mock("@/lib/r2", () => ({ deleteFilesQuietly: mocks.deleteFilesQuietly }));
 
-import { createFolder, deleteFolder, toggleFolderFavorite, updateFolder } from "./folders";
+import {
+  createFolder,
+  deleteFolder,
+  getFolderOptions,
+  toggleFolderFavorite,
+  updateFolder,
+} from "./folders";
 
 const folder = { id: "folder-1", name: "Screenshots", color: "blue", isFavorite: false };
 const input = { name: "  Screenshots ", color: "blue" };
@@ -32,6 +44,36 @@ const DUPLICATE = {
 beforeEach(() => {
   mocks.auth.mockResolvedValue({ user: { id: "user-1" } });
   mocks.isFolderNameTaken.mockResolvedValue(false);
+});
+
+describe("getFolderOptions", () => {
+  it("returns an error when signed out", async () => {
+    mocks.auth.mockResolvedValue(null);
+
+    await expect(getFolderOptions()).resolves.toEqual({
+      success: false,
+      error: "Your session has expired. Please sign in again.",
+    });
+    expect(mocks.getFolderOptionsQuery).not.toHaveBeenCalled();
+  });
+
+  it("returns the session user's folders", async () => {
+    const options = [{ id: "folder-1", name: "Screenshots", color: "blue" }];
+    mocks.getFolderOptionsQuery.mockResolvedValue(options);
+
+    await expect(getFolderOptions()).resolves.toEqual({ success: true, data: options });
+    expect(mocks.getFolderOptionsQuery).toHaveBeenCalledWith("user-1");
+  });
+
+  it("returns a generic error when the database fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.getFolderOptionsQuery.mockRejectedValue(new Error("db down"));
+
+    await expect(getFolderOptions()).resolves.toEqual({
+      success: false,
+      error: "Something went wrong. Please try again.",
+    });
+  });
 });
 
 describe("createFolder", () => {
@@ -219,9 +261,52 @@ describe("deleteFolder", () => {
 
     await expect(deleteFolder("folder-1")).resolves.toEqual({
       success: true,
-      data: { id: "folder-1" },
+      data: { id: "folder-1", deletedItems: 0 },
     });
     expect(mocks.deleteFolderQuery).toHaveBeenCalledWith("user-1", "folder-1");
+    expect(mocks.deleteFolderWithItems).not.toHaveBeenCalled();
+    expect(mocks.deleteFilesQuietly).not.toHaveBeenCalled();
+  });
+
+  it("deletes the folder with its items and their files when asked", async () => {
+    mocks.deleteFolderWithItems.mockResolvedValue({ deletedItems: 2, fileKeys: ["a.png", "b.pdf"] });
+
+    await expect(deleteFolder("folder-1", { deleteItems: true })).resolves.toEqual({
+      success: true,
+      data: { id: "folder-1", deletedItems: 2 },
+    });
+    expect(mocks.deleteFolderWithItems).toHaveBeenCalledWith("user-1", "folder-1");
+    expect(mocks.deleteFilesQuietly).toHaveBeenCalledWith(["a.png", "b.pdf"]);
+    expect(mocks.deleteFolderQuery).not.toHaveBeenCalled();
+  });
+
+  it("keeps the items unless deleteItems is exactly true", async () => {
+    mocks.deleteFolderQuery.mockResolvedValue(true);
+
+    await deleteFolder("folder-1", { deleteItems: "yes" } as unknown as { deleteItems: boolean });
+
+    expect(mocks.deleteFolderWithItems).not.toHaveBeenCalled();
+    expect(mocks.deleteFolderQuery).toHaveBeenCalledWith("user-1", "folder-1");
+  });
+
+  it("returns not found without deleting files when the folder isn't the user's", async () => {
+    mocks.deleteFolderWithItems.mockResolvedValue(null);
+
+    await expect(deleteFolder("folder-1", { deleteItems: true })).resolves.toEqual({
+      success: false,
+      error: "Folder not found.",
+    });
+    expect(mocks.deleteFilesQuietly).not.toHaveBeenCalled();
+  });
+
+  it("doesn't delete files when the transaction fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.deleteFolderWithItems.mockRejectedValue(new Error("db down"));
+
+    const result = await deleteFolder("folder-1", { deleteItems: true });
+
+    expect(result).toEqual({ success: false, error: "Something went wrong. Please try again." });
+    expect(mocks.deleteFilesQuietly).not.toHaveBeenCalled();
   });
 
   it("returns a generic error when the database fails", async () => {

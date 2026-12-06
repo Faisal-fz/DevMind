@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import ItemFormField from "@/components/items/ItemFormField";
 import { ItemDrawerMeta } from "@/components/items/ItemDrawerDetails";
+import FolderSelect from "@/components/folders/FolderSelect";
 import CodeEditor from "@/components/shared/CodeEditor";
 import MarkdownEditor from "@/components/shared/MarkdownEditor";
 import {
@@ -18,6 +19,8 @@ import {
   hasUrlField,
   isCodeItemType,
 } from "@/lib/constants/item-types";
+import { isFolderItemType } from "@/lib/constants/folders";
+import { useFolderOptions } from "@/hooks/use-folder-options";
 import { parseTagsInput, type UpdateItemInput } from "@/lib/validations/items";
 import type { ItemDetailData, UpdateItemResult } from "@/types/items";
 
@@ -36,6 +39,8 @@ interface FormValues {
   url: string;
   language: string;
   tags: string;
+  // "" for no folder
+  folderId: string;
 }
 
 function toFormValues(item: ItemDetailData): FormValues {
@@ -46,6 +51,7 @@ function toFormValues(item: ItemDetailData): FormValues {
     url: item.url ?? "",
     language: item.language ?? "",
     tags: item.tags.join(", "),
+    folderId: item.folder?.id ?? "",
   };
 }
 
@@ -57,6 +63,7 @@ function toPayload(typeName: string, values: FormValues): UpdateItemInput {
     content: hasContentField(typeName) ? values.content : undefined,
     language: hasLanguageField(typeName) ? values.language : undefined,
     url: hasUrlField(typeName) ? values.url : undefined,
+    folderId: isFolderItemType(typeName) ? values.folderId : undefined,
     tags: parseTagsInput(values.tags),
   };
 }
@@ -66,6 +73,8 @@ export default function ItemDrawerEditForm({ item, onCancel, onSaved }: ItemDraw
   const [values, setValues] = useState(() => toFormValues(item));
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [isPending, startTransition] = useTransition();
+  const canHaveFolder = isFolderItemType(item.typeName);
+  const folderOptions = useFolderOptions(canHaveFolder);
 
   function setValue(field: keyof FormValues, value: string) {
     setValues((current) => ({ ...current, [field]: value }));
@@ -167,6 +176,25 @@ export default function ItemDrawerEditForm({ item, onCancel, onSaved }: ItemDraw
                 placeholder="https://"
                 value={values.url}
                 onChange={(event) => setValue("url", event.target.value)}
+              />
+            )}
+          </ItemFormField>
+        )}
+
+        {canHaveFolder && (
+          <ItemFormField
+            label="Folder"
+            error={fieldErrors.folderId}
+            hint={folderOptions.error ?? undefined}
+          >
+            {(props) => (
+              <FolderSelect
+                {...props}
+                value={values.folderId}
+                onChange={(folderId) => setValue("folderId", folderId)}
+                folders={folderOptions.folders}
+                current={item.folder}
+                disabled={isPending}
               />
             )}
           </ItemFormField>

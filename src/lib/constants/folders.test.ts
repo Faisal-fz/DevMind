@@ -55,4 +55,9 @@ describe("formatFolderCount", () => {
     expect(formatFolderCount(0, "file")).toBe("0 files");
     expect(formatFolderCount(3, "image")).toBe("3 images");
   });
+
+  it("counts items of any type", () => {
+    expect(formatFolderCount(1, "item")).toBe("1 item");
+    expect(formatFolderCount(4, "item")).toBe("4 items");
+  });
 });

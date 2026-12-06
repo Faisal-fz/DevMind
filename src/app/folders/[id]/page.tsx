@@ -9,9 +9,13 @@ import DeleteFolderDialog from "@/components/folders/DeleteFolderDialog";
 import FolderDialog from "@/components/folders/FolderDialog";
 import FolderFavoriteButton from "@/components/folders/FolderFavoriteButton";
 import { FileList, ImageGallery, ItemsListSkeleton } from "@/components/items/ItemsList";
+import NewItemDialog from "@/components/items/NewItemDialog";
 import { getFolderDetail } from "@/lib/db/folders";
 import { getFolderColorClasses, getFolderHref } from "@/lib/constants/folders";
-import { getItemTypeHref } from "@/lib/constants/item-types";
+import { getItemTypeHref, type CreatableItemType } from "@/lib/constants/item-types";
+
+// Only files and images can go in a folder
+const FOLDER_ITEM_TYPES: readonly CreatableItemType[] = ["image", "file"];
 
 export const metadata: Metadata = { title: "Folder | DevMind" };
 
@@ -46,7 +50,8 @@ async function FolderPageContent({ params }: FolderPageContentProps) {
   if (!folder) notFound();
 
   const colors = getFolderColorClasses(folder.color);
-  const isEmpty = folder.images.length === 0 && folder.files.length === 0;
+  const itemCount = folder.images.length + folder.files.length;
+  const isEmpty = itemCount === 0;
   // After deleting, go back to the page its items will show up on
   const redirectTo = getItemTypeHref(
     folder.files.length > 0 && folder.images.length === 0 ? "file" : "image",
@@ -63,7 +68,14 @@ async function FolderPageContent({ params }: FolderPageContentProps) {
           <DeleteFolderDialog
             folderId={folder.id}
             folderName={folder.name}
+            itemCount={itemCount}
             redirectTo={redirectTo}
+          />
+          <NewItemDialog
+            defaultType="image"
+            types={FOLDER_ITEM_TYPES}
+            defaultFolder={{ id: folder.id, name: folder.name, color: folder.color }}
+            label="Add Item"
           />
         </div>
       </header>

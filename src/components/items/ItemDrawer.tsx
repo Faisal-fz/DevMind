@@ -36,6 +36,7 @@ interface ItemDrawerProps {
 
 interface ItemDrawerBodyProps {
   item: ItemDetailData;
+  onClose: () => void;
   onItemUpdated: (item: ItemDetailData) => void;
   onItemDeleted: () => void;
 }
@@ -56,6 +57,7 @@ export default function ItemDrawer({
           <ItemDrawerBody
             key={item.id}
             item={item}
+            onClose={() => onOpenChange(false)}
             onItemUpdated={onItemUpdated}
             onItemDeleted={onItemDeleted}
           />
@@ -69,7 +71,7 @@ export default function ItemDrawer({
   );
 }
 
-function ItemDrawerBody({ item, onItemUpdated, onItemDeleted }: ItemDrawerBodyProps) {
+function ItemDrawerBody({ item, onClose, onItemUpdated, onItemDeleted }: ItemDrawerBodyProps) {
   const [isEditing, setIsEditing] = useState(false);
   const typeName = isItemTypeName(item.typeName) ? item.typeName : null;
   const Icon = typeName ? ITEM_TYPE_ICONS[typeName] : File;
@@ -109,7 +111,7 @@ function ItemDrawerBody({ item, onItemUpdated, onItemDeleted }: ItemDrawerBodyPr
             onEdit={() => setIsEditing(true)}
             onDeleted={onItemDeleted}
           />
-          <ItemDrawerDetails item={item} />
+          <ItemDrawerDetails item={item} onNavigate={onClose} />
         </>
       )}
     </>

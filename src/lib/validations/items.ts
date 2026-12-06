@@ -46,6 +46,8 @@ export const updateItemSchema = z.object({
   url: urlSchema,
   language: trimmedTextSchema,
   tags: tagsSchema,
+  // Files and images only: leave out to keep the folder, "" or null for no folder
+  folderId: trimmedTextSchema.optional(),
 });
 
 export type UpdateItemInput = z.input<typeof updateItemSchema>;

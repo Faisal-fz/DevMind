@@ -20,6 +20,7 @@ import { Textarea } from "@/components/ui/textarea";
 import ItemFormField from "@/components/items/ItemFormField";
 import ItemTypeSelector from "@/components/items/ItemTypeSelector";
 import FileUpload from "@/components/items/FileUpload";
+import FolderSelect from "@/components/folders/FolderSelect";
 import CodeEditor from "@/components/shared/CodeEditor";
 import MarkdownEditor from "@/components/shared/MarkdownEditor";
 import {
@@ -29,9 +30,11 @@ import {
   isCodeItemType,
   type CreatableItemType,
 } from "@/lib/constants/item-types";
+import { useFolderOptions } from "@/hooks/use-folder-options";
 import { UploadError, uploadFile } from "@/lib/upload-file";
 import { isUploadItemType, resolveUploadContentType, validateUpload } from "@/lib/uploads";
 import { parseTagsInput, type CreateItemInput } from "@/lib/validations/items";
+import type { FolderOption } from "@/types/folders";
 import type { CreateItemResult } from "@/types/items";
 
 type FieldErrors = NonNullable<CreateItemResult["fieldErrors"]>;
@@ -43,6 +46,8 @@ interface FormValues {
   url: string;
   language: string;
   tags: string;
+  // "" for no folder
+  folderId: string;
 }
 
 const EMPTY_VALUES: FormValues = {
@@ -52,6 +57,7 @@ const EMPTY_VALUES: FormValues = {
   url: "",
   language: "",
   tags: "",
+  folderId: "",
 };
 
 interface UploadedFile {
@@ -74,6 +80,7 @@ function toPayload(
     url: hasUrlField(type) ? values.url : undefined,
     fileKey: uploaded?.key,
     fileName: uploaded?.name,
+    folderId: isUploadItemType(type) ? values.folderId : undefined,
     tags: parseTagsInput(values.tags),
   };
 }
@@ -98,20 +105,31 @@ function getSubmitLabel(isPending: boolean, progress: number | null): string {
 
 interface NewItemFormProps {
   defaultType: CreatableItemType;
+  types?: readonly CreatableItemType[];
+  defaultFolder?: FolderOption;
   onCreated: () => void;
   onCancel: () => void;
   onPendingChange: (pending: boolean) => void;
 }
 
-function NewItemForm({ defaultType, onCreated, onCancel, onPendingChange }: NewItemFormProps) {
+function NewItemForm({
+  defaultType,
+  types,
+  defaultFolder,
+  onCreated,
+  onCancel,
+  onPendingChange,
+}: NewItemFormProps) {
   const router = useRouter();
   const [type, setType] = useState<CreatableItemType>(defaultType);
-  const [values, setValues] = useState(EMPTY_VALUES);
+  const [values, setValues] = useState({ ...EMPTY_VALUES, folderId: defaultFolder?.id ?? "" });
   const [file, setFile] = useState<File | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [isPending, startTransition] = useTransition();
   const uploadType = isUploadItemType(type) ? type : null;
+  // Only files and images go in folders, so load them once one of those is chosen
+  const folderOptions = useFolderOptions(uploadType !== null);
   const fileError = fieldErrors.file ?? getFileError(type, file) ?? undefined;
 
   function setValue(field: keyof FormValues, value: string) {
@@ -160,7 +178,12 @@ function NewItemForm({ defaultType, onCreated, onCancel, onPendingChange }: NewI
   return (
     <form onSubmit={handleSubmit} className="flex min-h-0 flex-col gap-4" noValidate>
       <div className="-mx-4 min-h-0 space-y-5 overflow-y-auto px-4 py-1">
-        <ItemTypeSelector value={type} onChange={setType} error={fieldErrors.type} />
+        <ItemTypeSelector
+          value={type}
+          onChange={setType}
+          error={fieldErrors.type}
+          types={types}
+        />
 
         <ItemFormField label="Title" error={fieldErrors.title}>
           {(props) => (
@@ -198,6 +221,25 @@ function NewItemForm({ defaultType, onCreated, onCancel, onPendingChange }: NewI
                 file={file}
                 onFileChange={handleFileChange}
                 progress={progress}
+                disabled={isPending}
+              />
+            )}
+          </ItemFormField>
+        )}
+
+        {uploadType && (
+          <ItemFormField
+            label="Folder"
+            error={fieldErrors.folderId}
+            hint={folderOptions.error ?? undefined}
+          >
+            {(props) => (
+              <FolderSelect
+                {...props}
+                value={values.folderId}
+                onChange={(folderId) => setValue("folderId", folderId)}
+                folders={folderOptions.folders}
+                current={defaultFolder}
                 disabled={isPending}
               />
             )}
@@ -278,11 +320,17 @@ function NewItemForm({ defaultType, onCreated, onCancel, onPendingChange }: NewI
 interface NewItemDialogProps {
   // Type selected when the dialog opens; the user can still switch it
   defaultType?: CreatableItemType;
+  // Types to offer; defaults to every creatable type
+  types?: readonly CreatableItemType[];
+  // Folder selected when the dialog opens (files and images only)
+  defaultFolder?: FolderOption;
   label?: string;
 }
 
 export default function NewItemDialog({
   defaultType = "snippet",
+  types,
+  defaultFolder,
   label = "New Item",
 }: NewItemDialogProps) {
   const [open, setOpen] = useState(false);
@@ -311,6 +359,8 @@ export default function NewItemDialog({
         <NewItemForm
           key={openCount}
           defaultType={defaultType}
+          types={types}
+          defaultFolder={defaultFolder}
           onCreated={() => setOpen(false)}
           onCancel={() => setOpen(false)}
           onPendingChange={setIsPending}

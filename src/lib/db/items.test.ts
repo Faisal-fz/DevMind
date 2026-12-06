@@ -55,6 +55,7 @@ const row = {
   createdAt,
   updatedAt,
   itemType: { name: "snippet" },
+  folder: null,
   tags: [{ name: "auth" }, { name: "react" }],
   collections: [{ collection: { id: "col-1", name: "React Patterns" } }],
 };
@@ -97,6 +98,19 @@ describe("getItemDetail", () => {
       typeName: "snippet",
       tags: ["auth", "react"],
       collections: [{ id: "col-1", name: "React Patterns" }],
+      folder: null,
+    });
+  });
+
+  it("includes the item's folder", async () => {
+    const folder = { id: "folder-1", name: "Screenshots", color: "blue" };
+    mocks.findFirst.mockResolvedValue({ ...row, folder });
+
+    const item = await getItemDetail("user-1", "item-1");
+
+    expect(item?.folder).toEqual(folder);
+    expect(mocks.findFirst.mock.calls[0][0].select.folder).toEqual({
+      select: { id: true, name: true, color: true },
     });
   });
 
@@ -185,6 +199,42 @@ describe("updateItem", () => {
     await updateItem("user-1", "item-1", data);
 
     expect(updateCall().data).toMatchObject({ content: "new content", language: undefined });
+  });
+
+  it("moves a file or image into a folder", async () => {
+    mocks.findFirst.mockResolvedValue({ itemType: { name: "image" } });
+    mocks.update.mockResolvedValue(row);
+
+    await updateItem("user-1", "item-1", { ...data, folderId: "folder-1" });
+
+    expect(updateCall().data.folder).toEqual({ connect: { id: "folder-1" } });
+  });
+
+  it("takes a file out of its folder for a null folder id", async () => {
+    mocks.findFirst.mockResolvedValue({ itemType: { name: "file" } });
+    mocks.update.mockResolvedValue(row);
+
+    await updateItem("user-1", "item-1", { ...data, folderId: null });
+
+    expect(updateCall().data.folder).toEqual({ disconnect: true });
+  });
+
+  it("leaves the folder alone when no folder id is given", async () => {
+    mocks.findFirst.mockResolvedValue({ itemType: { name: "image" } });
+    mocks.update.mockResolvedValue(row);
+
+    await updateItem("user-1", "item-1", data);
+
+    expect(updateCall().data.folder).toBeUndefined();
+  });
+
+  it("ignores a folder id for types that can't be in a folder", async () => {
+    mocks.findFirst.mockResolvedValue({ itemType: { name: "snippet" } });
+    mocks.update.mockResolvedValue(row);
+
+    await updateItem("user-1", "item-1", { ...data, folderId: "folder-1" });
+
+    expect(updateCall().data.folder).toBeUndefined();
   });
 
   it("returns the updated item flattened like getItemDetail", async () => {
@@ -346,6 +396,33 @@ describe("createItem with a file", () => {
       language: null,
       url: null,
     });
+  });
+
+  it("puts the item in the chosen folder", async () => {
+    mocks.findFirstType.mockResolvedValue({ id: "type-image" });
+    mocks.create.mockResolvedValue(row);
+
+    await createItem("user-1", { ...data, folderId: "folder-1" }, file);
+
+    expect(mocks.create.mock.calls[0][0].data.folder).toEqual({ connect: { id: "folder-1" } });
+  });
+
+  it("doesn't connect a folder when none is chosen", async () => {
+    mocks.findFirstType.mockResolvedValue({ id: "type-image" });
+    mocks.create.mockResolvedValue(row);
+
+    await createItem("user-1", { ...data, folderId: null }, file);
+
+    expect(mocks.create.mock.calls[0][0].data.folder).toBeUndefined();
+  });
+
+  it("ignores a folder id for types that can't be in a folder", async () => {
+    mocks.findFirstType.mockResolvedValue({ id: "type-note" });
+    mocks.create.mockResolvedValue(row);
+
+    await createItem("user-1", { ...data, type: "note", folderId: "folder-1" });
+
+    expect(mocks.create.mock.calls[0][0].data.folder).toBeUndefined();
   });
 
   it("leaves the file fields null for items without a file", async () => {

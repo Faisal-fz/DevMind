@@ -27,6 +27,13 @@ describe("updateItemSchema", () => {
     expect(data.language).toBeUndefined();
   });
 
+  it("trims the folder id, saves a blank one as null and leaves a missing one undefined", () => {
+    expect(updateItemSchema.parse({ ...valid, folderId: " folder-1 " }).folderId).toBe("folder-1");
+    expect(updateItemSchema.parse({ ...valid, folderId: "  " }).folderId).toBeNull();
+    expect(updateItemSchema.parse({ ...valid, folderId: null }).folderId).toBeNull();
+    expect(updateItemSchema.parse(valid).folderId).toBeUndefined();
+  });
+
   it("accepts null for the optional fields", () => {
     const data = updateItemSchema.parse({
       ...valid,

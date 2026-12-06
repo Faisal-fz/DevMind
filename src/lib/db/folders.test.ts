@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({
   folderUpdateMany: vi.fn(),
   folderDeleteMany: vi.fn(),
   itemGroupBy: vi.fn(),
+  itemDeleteMany: vi.fn(),
+  transaction: vi.fn(),
   getItemsByType: vi.fn(),
   getFileItems: vi.fn(),
 }));
@@ -24,7 +26,8 @@ vi.mock("@/lib/prisma", () => ({
       updateMany: mocks.folderUpdateMany,
       deleteMany: mocks.folderDeleteMany,
     },
-    item: { groupBy: mocks.itemGroupBy },
+    item: { groupBy: mocks.itemGroupBy, deleteMany: mocks.itemDeleteMany },
+    $transaction: mocks.transaction,
   },
 }));
 vi.mock("@/lib/db/items", () => ({
@@ -35,10 +38,13 @@ vi.mock("@/lib/db/items", () => ({
 import {
   createFolder,
   deleteFolder,
+  deleteFolderWithItems,
   getFolderDetail,
+  getFolderOptions,
   getFolders,
   hasFolders,
   isFolderNameTaken,
+  isUserFolder,
   toggleFolderFavorite,
   updateFolder,
 } from "./folders";
@@ -119,6 +125,35 @@ describe("getFolderDetail", () => {
     });
     expect(mocks.getItemsByType).toHaveBeenCalledWith("user-1", "image", { folderId: "folder-1" });
     expect(mocks.getFileItems).toHaveBeenCalledWith("user-1", { folderId: "folder-1" });
+  });
+});
+
+describe("getFolderOptions", () => {
+  it("returns the user's folders, favorites first then by name", async () => {
+    const options = [{ id: "folder-1", name: "Screenshots", color: "blue" }];
+    mocks.folderFindMany.mockResolvedValue(options);
+
+    await expect(getFolderOptions("user-1")).resolves.toEqual(options);
+    expect(mocks.folderFindMany).toHaveBeenCalledWith({
+      where: { userId: "user-1" },
+      orderBy: [{ isFavorite: "desc" }, { name: "asc" }],
+      select: { id: true, name: true, color: true },
+    });
+  });
+});
+
+describe("isUserFolder", () => {
+  it("checks the folder belongs to the user", async () => {
+    mocks.folderCount.mockResolvedValue(1);
+
+    await expect(isUserFolder("user-1", "folder-1")).resolves.toBe(true);
+    expect(mocks.folderCount).toHaveBeenCalledWith({ where: { id: "folder-1", userId: "user-1" } });
+  });
+
+  it("is false for another user's or a missing folder", async () => {
+    mocks.folderCount.mockResolvedValue(0);
+
+    await expect(isUserFolder("user-2", "folder-1")).resolves.toBe(false);
   });
 });
 
@@ -237,5 +272,51 @@ describe("deleteFolder", () => {
     mocks.folderDeleteMany.mockResolvedValue({ count: 0 });
 
     await expect(deleteFolder("user-2", "folder-1")).resolves.toBe(false);
+  });
+});
+
+describe("deleteFolderWithItems", () => {
+  it("returns null without deleting anything when the folder isn't the user's", async () => {
+    mocks.folderFindFirst.mockResolvedValue(null);
+
+    await expect(deleteFolderWithItems("user-2", "folder-1")).resolves.toBeNull();
+    expect(mocks.folderFindFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: "folder-1", userId: "user-2" } }),
+    );
+    expect(mocks.transaction).not.toHaveBeenCalled();
+  });
+
+  it("deletes the folder's items by id and the folder in one transaction", async () => {
+    mocks.folderFindFirst.mockResolvedValue({
+      items: [
+        { id: "image-1", fileUrl: "users/user-1/a.png" },
+        { id: "file-1", fileUrl: null },
+      ],
+    });
+    mocks.itemDeleteMany.mockReturnValue("delete-items");
+    mocks.folderDeleteMany.mockReturnValue("delete-folder");
+    mocks.transaction.mockResolvedValue([{ count: 2 }, { count: 1 }]);
+
+    await expect(deleteFolderWithItems("user-1", "folder-1")).resolves.toEqual({
+      deletedItems: 2,
+      fileKeys: ["users/user-1/a.png"],
+    });
+    expect(mocks.itemDeleteMany).toHaveBeenCalledWith({
+      where: { id: { in: ["image-1", "file-1"] }, userId: "user-1" },
+    });
+    expect(mocks.folderDeleteMany).toHaveBeenCalledWith({
+      where: { id: "folder-1", userId: "user-1" },
+    });
+    expect(mocks.transaction).toHaveBeenCalledWith(["delete-items", "delete-folder"]);
+  });
+
+  it("deletes an empty folder", async () => {
+    mocks.folderFindFirst.mockResolvedValue({ items: [] });
+    mocks.transaction.mockResolvedValue([{ count: 0 }, { count: 1 }]);
+
+    await expect(deleteFolderWithItems("user-1", "folder-1")).resolves.toEqual({
+      deletedItems: 0,
+      fileKeys: [],
+    });
   });
 });
