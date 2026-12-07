@@ -1,15 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
+import { errorResponse } from "@/lib/api";
+import { GENERIC_ERROR } from "@/lib/constants/errors";
 import { createUploadUrl } from "@/lib/r2";
 import { checkRateLimit, rateLimitMessage, retryAfterSeconds } from "@/lib/rate-limit";
 import { buildFileKey } from "@/lib/uploads";
 import { uploadRequestSchema } from "@/lib/validations/items";
 import type { UploadUrlResponse } from "@/types/items";
-
-function errorResponse(error: string, status: number, headers?: HeadersInit) {
-  return NextResponse.json<UploadUrlResponse>({ success: false, error }, { status, headers });
-}
 
 // Checks the file's type and size, then returns a short-lived presigned URL the browser
 // uploads to directly, so large files don't pass through this function. createItem checks
@@ -43,6 +41,6 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     console.error("Failed to create upload URL:", error);
-    return errorResponse("Something went wrong. Please try again.", 500);
+    return errorResponse(GENERIC_ERROR, 500);
   }
 }

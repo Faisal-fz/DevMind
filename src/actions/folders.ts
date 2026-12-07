@@ -10,6 +10,7 @@ import {
   toggleFolderFavorite as toggleFolderFavoriteQuery,
   updateFolder as updateFolderQuery,
 } from "@/lib/db/folders";
+import { GENERIC_ERROR, SIGNED_OUT_ERROR } from "@/lib/constants/errors";
 import { deleteFilesQuietly } from "@/lib/r2";
 import { folderSchema, type FolderData } from "@/lib/validations/folders";
 import type {
@@ -19,8 +20,6 @@ import type {
   FolderResult,
 } from "@/types/folders";
 
-const GENERIC_ERROR = "Something went wrong. Please try again.";
-const SIGNED_OUT_ERROR = "Your session has expired. Please sign in again.";
 const NOT_FOUND_ERROR = "Folder not found.";
 const INVALID_ERROR = "Please fix the highlighted fields.";
 const DUPLICATE_NAME_ERROR = "A folder with this name already exists";

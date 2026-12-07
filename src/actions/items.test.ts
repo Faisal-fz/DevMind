@@ -41,7 +41,7 @@ const updated = {
   title: "useAuth Hook",
   contentType: "TEXT",
   content: "export function useAuth() {}",
-  fileUrl: null,
+  hasFile: false,
   fileName: null,
   fileSize: null,
   url: null,

@@ -42,6 +42,7 @@ import {
   getFolderDetail,
   getFolderOptions,
   getFolders,
+  getSidebarFolders,
   hasFolders,
   isFolderNameTaken,
   isUserFolder,
@@ -96,6 +97,26 @@ describe("getFolders", () => {
         where: expect.objectContaining({ itemType: { name: "file", isSystem: true } }),
       }),
     );
+  });
+});
+
+describe("getSidebarFolders", () => {
+  it("loads the user's folders favorites first with one item count each", async () => {
+    mocks.folderFindMany.mockResolvedValue([{ ...folder, _count: { items: 3 } }]);
+
+    await expect(getSidebarFolders("user-1")).resolves.toEqual([{ ...folder, itemCount: 3 }]);
+    expect(mocks.folderFindMany).toHaveBeenCalledWith({
+      where: { userId: "user-1" },
+      orderBy: [{ isFavorite: "desc" }, { name: "asc" }],
+      select: {
+        id: true,
+        name: true,
+        color: true,
+        isFavorite: true,
+        _count: { select: { items: true } },
+      },
+    });
+    expect(mocks.itemGroupBy).not.toHaveBeenCalled();
   });
 });
 

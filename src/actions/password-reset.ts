@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { GENERIC_ERROR } from "@/lib/constants/errors";
 import { checkRateLimit, getClientIp, rateLimitMessage } from "@/lib/rate-limit";
 import { BCRYPT_SALT_ROUNDS, emailSchema, resetPasswordSchema } from "@/lib/validations/auth";
 import { sendPasswordResetEmail } from "@/lib/email/password-reset-email";
@@ -35,7 +36,6 @@ export interface ResetPasswordState {
 
 const FORGOT_MESSAGE =
   "If an account exists for that email, we've sent a link to reset your password. It expires in 1 hour.";
-const GENERIC_ERROR = "Something went wrong. Please try again.";
 
 // Same response whether or not the account exists, so it can't be used to look up emails
 export async function requestPasswordReset(

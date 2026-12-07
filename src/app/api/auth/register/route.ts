@@ -2,6 +2,8 @@ import { NextResponse, after } from "next/server";
 import bcrypt from "bcryptjs";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { errorResponse } from "@/lib/api";
+import { GENERIC_ERROR } from "@/lib/constants/errors";
 import { sendVerificationEmail } from "@/lib/email/verification-email";
 import { sendAccountExistsEmail } from "@/lib/email/account-exists-email";
 import { isInResendCooldown } from "@/lib/email/verification-token";
@@ -28,10 +30,6 @@ interface ExistingUser {
 }
 
 const USER_EXISTS_ERROR = "A user with this email already exists";
-
-function errorResponse(error: string, status: number) {
-  return NextResponse.json<RegisterResponse>({ success: false, error }, { status });
-}
 
 function rateLimitedResponse(reset: number) {
   return NextResponse.json<RegisterResponse>(
@@ -116,6 +114,6 @@ export async function POST(request: Request) {
         : errorResponse(USER_EXISTS_ERROR, 409);
     }
     console.error("Registration failed:", error);
-    return errorResponse("Something went wrong. Please try again.", 500);
+    return errorResponse(GENERIC_ERROR, 500);
   }
 }

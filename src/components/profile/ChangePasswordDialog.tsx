@@ -15,6 +15,7 @@ import {
 import FormField from "@/components/auth/FormField";
 import FormAlert from "@/components/auth/FormAlert";
 import { changePassword, type ChangePasswordState } from "@/actions/profile";
+import { useRateLimitToast } from "@/hooks/use-rate-limit-toast";
 
 const INITIAL_STATE: ChangePasswordState = { success: false };
 
@@ -34,10 +35,11 @@ function ChangePasswordForm({ onSuccess }: ChangePasswordFormProps) {
     },
     INITIAL_STATE,
   );
+  useRateLimitToast(state);
 
   return (
     <form action={formAction} className="space-y-4" noValidate>
-      {state.error && <FormAlert message={state.error} />}
+      {state.error && !state.rateLimited && <FormAlert message={state.error} />}
       <FormField
         name="currentPassword"
         label="Current password"

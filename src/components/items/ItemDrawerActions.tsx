@@ -24,7 +24,7 @@ function getCopyValue(item: ItemDetailData): string | null {
 }
 
 export default function ItemDrawerActions({ item, onEdit, onDeleted }: ItemDrawerActionsProps) {
-  const canCopy = item.contentType === "FILE" ? item.fileUrl !== null : Boolean(getCopyValue(item));
+  const canCopy = item.contentType === "FILE" ? item.hasFile : Boolean(getCopyValue(item));
 
   async function handleCopy() {
     const copyValue = getCopyValue(item);
@@ -55,7 +55,7 @@ export default function ItemDrawerActions({ item, onEdit, onDeleted }: ItemDrawe
         <Copy />
         Copy
       </Button>
-      {item.contentType === "FILE" && item.fileUrl && (
+      {item.contentType === "FILE" && item.hasFile && (
         <Button
           variant="ghost"
           nativeButton={false}

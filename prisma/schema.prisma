@@ -118,6 +118,11 @@ model Item {
   @@index([itemTypeId])
   @@index([folderId])
   @@index([createdAt])
+  // isFileKeyInUse looks items up by their R2 key
+  @@index([fileUrl])
+  // List queries filter by user and type, newest first
+  @@index([userId, updatedAt])
+  @@index([userId, itemTypeId])
   @@map("items")
 }
 

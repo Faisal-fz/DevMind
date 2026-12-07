@@ -1,11 +1,8 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
+import { errorResponse } from "@/lib/api";
+import { GENERIC_ERROR } from "@/lib/constants/errors";
 import { getItemDetail } from "@/lib/db/items";
-import type { ItemDetailResponse } from "@/types/items";
-
-function errorResponse(error: string, status: number) {
-  return NextResponse.json<ItemDetailResponse>({ success: false, error }, { status });
-}
 
 export async function GET(_request: Request, { params }: RouteContext<"/api/items/[id]">) {
   const session = await auth();
@@ -21,6 +18,6 @@ export async function GET(_request: Request, { params }: RouteContext<"/api/item
     return NextResponse.json({ success: true, data: item });
   } catch (error) {
     console.error("Failed to load item:", error);
-    return errorResponse("Something went wrong. Please try again.", 500);
+    return errorResponse(GENERIC_ERROR, 500);
   }
 }

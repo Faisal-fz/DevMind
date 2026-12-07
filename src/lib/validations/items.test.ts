@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  ITEM_LIMITS,
   MOVE_ITEMS_LIMIT,
   createItemSchema,
   moveItemsSchema,
@@ -91,6 +92,55 @@ describe("updateItemSchema", () => {
   it("requires tags to be an array", () => {
     expect(updateItemSchema.safeParse({ title: "Hook" }).success).toBe(false);
     expect(updateItemSchema.safeParse({ title: "Hook", tags: "react" }).success).toBe(false);
+  });
+
+  it("accepts values at the length limits", () => {
+    const result = updateItemSchema.safeParse({
+      title: "t".repeat(ITEM_LIMITS.title),
+      description: "d".repeat(ITEM_LIMITS.description),
+      content: "c".repeat(ITEM_LIMITS.content),
+      language: "l".repeat(ITEM_LIMITS.language),
+      tags: Array.from({ length: ITEM_LIMITS.tags }, (_, index) => `tag-${index}`),
+    });
+
+    expect(result.success).toBe(true);
+  });
+
+  it.each([
+    ["title", "Title must be 200 characters or fewer"],
+    ["description", "Description must be 2,000 characters or fewer"],
+    ["content", "Content must be 100,000 characters or fewer"],
+    ["language", "Language must be 50 characters or fewer"],
+    ["url", "URL must be 2,000 characters or fewer"],
+  ] as const)("rejects a %s over the limit", (field, message) => {
+    const result = updateItemSchema.safeParse({ ...valid, [field]: "x".repeat(ITEM_LIMITS[field] + 1) });
+
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]).toMatchObject({ path: [field], message });
+  });
+
+  it("checks the title limit after trimming", () => {
+    const title = `  ${"t".repeat(ITEM_LIMITS.title)}  `;
+
+    expect(updateItemSchema.safeParse({ ...valid, title }).success).toBe(true);
+  });
+
+  it("rejects a tag that's too long", () => {
+    const result = updateItemSchema.safeParse({ ...valid, tags: ["t".repeat(ITEM_LIMITS.tag + 1)] });
+
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]).toMatchObject({
+      path: ["tags", 0],
+      message: "Each tag must be 50 characters or fewer",
+    });
+  });
+
+  it("rejects more tags than the limit", () => {
+    const tags = Array.from({ length: ITEM_LIMITS.tags + 1 }, (_, index) => `tag-${index}`);
+    const result = updateItemSchema.safeParse({ ...valid, tags });
+
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]).toMatchObject({ path: ["tags"], message: "Add up to 20 tags" });
   });
 });
 
