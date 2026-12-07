@@ -4,26 +4,16 @@
 
 <!-- Not Started|In Progress|Completed -->
 
-In Progress
+Completed
 
 ## Goals
 
 <!-- Goals & requirements -->
 
-Audit Quick Wins — low-risk fixes from the code scanner audit:
-
-1. Share `GENERIC_ERROR`/`SIGNED_OUT_ERROR` from `src/lib/constants/errors.ts` and one `errorResponse` helper in `src/lib/api.ts` for the API routes
-2. Length limits on item fields and a cap on the number of tags in `src/lib/validations/items.ts`
-3. Rate limit `changePassword` (5 per 15 minutes per user), shown as a toast like the other rate limits
-4. Sidebar folder list uses a light query (folders plus one item count) instead of the full `getFolders`
-5. Item detail returns `hasFile` instead of the R2 key (`fileUrl`)
-6. Indexes for existing queries: `fileUrl`, `[userId, updatedAt]`, `[userId, itemTypeId]` (migration on the dev branch)
-
 ## Notes
 
 <!-- Any extra notes -->
 
-- Folders only hold file and image items, so the sidebar's single `_count` of items equals the old image + file count
 
 ## History
 
@@ -65,3 +55,4 @@ Audit Quick Wins — low-risk fixes from the code scanner audit:
 - Folders Phase 2 — file and image items can be put into folders; `NewItemDialog` shows a Folder picker (`FolderSelect` in `src/components/folders/FolderSelect.tsx`, native select with "No folder", keeps the current folder listed if loading fails) for file/image, with folders loaded on demand by `useFolderOptions` (`src/hooks/use-folder-options.ts`) via the new read-only `getFolderOptions` server action; `/folders/[id]` has an "Add Item" button that opens `NewItemDialog` with the folder preselected and only image/file offered (new `types` and `defaultFolder` props, `ItemTypeSelector` takes `types`); drawer edit mode has the same picker to move a file/image or take it out of its folder; drawer view mode shows a "Folder" section linking to the folder (closes the drawer on click); `folderId` added to `updateItemSchema` (trimmed, blank → null = no folder, missing = unchanged) and `folder` to item details; `createItem`/`updateItem` actions check ownership with `isUserFolder` (`folderId` field error, and `createItem` deletes the uploaded file when the folder is invalid); queries connect/disconnect the folder only for file/image types; `DeleteFolderDialog` offers "Keep items" (default) or "Delete folder and its N items" via `deleteFolder(folderId, { deleteItems: true })` → `deleteFolderWithItems` (items deleted by id plus the folder in one `$transaction`, R2 files removed afterwards, so an item added meanwhile is only unfiled); `DeleteFolderResult` returns `deletedItems`; `formatFolderCount` also takes `"item"`; tests for schema, queries and actions (293 tests); no migration; drag-and-drop and bulk move are Phase 3
 - Folders Phase 3 — select mode on `/items/images`, `/items/files` and `/folders/[id]` via `ItemSelectionProvider` (`src/components/items/ItemSelectionProvider.tsx`, page-scoped context; `useItemSelection` returns null outside it, so dashboard cards are unchanged) and a header `SelectModeButton`; in select mode `ItemCardButton` toggles selection (`aria-pressed`) instead of opening the drawer, and `SelectableItem` (root of `ImageCard`/`FileRow`) shows a check and ring; floating `SelectionBar` (count, "Move to folder", Done) opens `MoveToFolderDialog` (`FolderSelect`, "No folder" only on a folder page, current folder left out, remounted per open); native HTML5 drag-and-drop: `SelectableItem` is draggable and sets the ids under a custom `application/x-devmind-items` type (the whole selection if the dragged item is selected), `FolderDropTarget` wraps each folder tile, highlights on drag-over and moves on drop; "Remove from folder" icon button (`RemoveFromFolderButton`) on cards and rows on folder pages (`inFolder` prop through `ImageGallery`/`FileList`, hidden in select mode); shared `useMoveItems` hook (toast, clear selection, `router.refresh()`); `moveItemsToFolder(itemIds, folderId)` server action validates with `moveItemsSchema` (1–100 ids via `MOVE_ITEMS_LIMIT`, duplicates removed, folderId or null), checks the session and folder ownership, returns `{ moved }` or "These items no longer exist." when nothing moved; `moveItemsToFolder` query is one owner-scoped `updateMany` limited to file/image system types; `FOLDER_ITEM_TYPES` now exported from `src/lib/constants/folders.ts` (`isFolderItemType` is a type guard); tests for schema, query and action (306 tests); no migration; dragging is mouse-only (touch and keyboard use Select → Move to folder) and drops work only on folder tiles (images/files pages)
 - Card Quick Copy — copy icon at the bottom-right of `ItemCard` (dashboard pinned/recent and `/items/[type]` lists, via `ItemCardCopyButton` in `src/components/items/ItemCardCopyButton.tsx`, `relative z-10` above the card's click overlay) copies without opening the drawer: text content, link URL or the file's download link (same values as the drawer's Copy); hidden when there is nothing to copy and in select mode; check mark for 2s and a Sonner toast via `useCopyToClipboard`; `ItemSummary` gains `copyText` and `hasFile` from the now-exported `toItemSummary` in `src/lib/db/items.ts` (R2 key stays on the server, list queries now also load each item's content); tests for `toItemSummary` (310 tests); image cards and file rows unchanged
+- Audit Quick Wins — low-risk fixes from the code scanner audit; `GENERIC_ERROR`/`SIGNED_OUT_ERROR` shared from `src/lib/constants/errors.ts` and one `errorResponse` helper in `src/lib/api.ts` for all API routes; item field limits in `src/lib/validations/items.ts` (`ITEM_LIMITS`: title 200, description 2,000, content 100,000, URL 2,000, language 50, tag 50 characters, at most 20 tags); `changePassword` rate limited 5/15m per user after validation and before the DB lookup (`rateLimited` result shown as a toast via `useRateLimitToast`); sidebar folder list uses new `getSidebarFolders` (one `_count` of items per folder instead of `getFolders`' `groupBy` counts and cover subquery); item details return `hasFile` instead of the R2 key; `add_item_indexes` migration (`fileUrl`, `[userId, updatedAt]`, `[userId, itemTypeId]`, dev branch only, needs `prisma migrate deploy` in production); tests for the limits, `getSidebarFolders`, `hasFile` and `changePassword` (328 tests); the old `@@index([userId])` on items is now redundant but kept; upload size signing (#1) and lazy copy text/pagination (#2) from the audit are still open
