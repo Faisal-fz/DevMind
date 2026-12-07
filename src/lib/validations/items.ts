@@ -7,6 +7,21 @@ import {
   validateUpload,
 } from "@/lib/uploads";
 
+// Upper bounds, so one request can't store huge values or create thousands of tags
+export const ITEM_LIMITS = {
+  title: 200,
+  description: 2000,
+  content: 100_000,
+  url: 2000,
+  language: 50,
+  tag: 50,
+  tags: 20,
+} as const;
+
+function tooLong(label: string, max: number): string {
+  return `${label} must be ${max.toLocaleString("en-US")} characters or fewer`;
+}
+
 // An empty field clears the value, so "" is saved as null
 function emptyToNull(value: string | null | undefined): string | null | undefined {
   return value === "" ? null : value;
@@ -15,15 +30,19 @@ function emptyToNull(value: string | null | undefined): string | null | undefine
 // Content keeps its whitespace (code indentation matters); only a blank value becomes null
 const contentSchema = z
   .string()
+  .max(ITEM_LIMITS.content, tooLong("Content", ITEM_LIMITS.content))
   .nullable()
   .optional()
   .transform((value) => (value?.trim() === "" ? null : value));
 
-const trimmedTextSchema = z.string().trim().nullable().optional().transform(emptyToNull);
+function trimmedTextSchema(label: string, max: number) {
+  return z.string().trim().max(max, tooLong(label, max)).nullable().optional().transform(emptyToNull);
+}
 
 const urlSchema = z
   .string()
   .trim()
+  .max(ITEM_LIMITS.url, tooLong("URL", ITEM_LIMITS.url))
   .nullable()
   .optional()
   .transform(emptyToNull)
@@ -35,19 +54,30 @@ const urlSchema = z
   );
 
 const tagsSchema = z
-  .array(z.string().trim().min(1, "Tags can't be empty"))
+  .array(
+    z
+      .string()
+      .trim()
+      .min(1, "Tags can't be empty")
+      .max(ITEM_LIMITS.tag, `Each tag must be ${ITEM_LIMITS.tag} characters or fewer`),
+  )
+  .max(ITEM_LIMITS.tags, `Add up to ${ITEM_LIMITS.tags} tags`)
   // Tag names are unique, so a repeated tag would make the connect-or-create fail
   .transform((tags) => [...new Set(tags)]);
 
 export const updateItemSchema = z.object({
-  title: z.string().trim().min(1, "Title is required"),
-  description: trimmedTextSchema,
+  title: z
+    .string()
+    .trim()
+    .min(1, "Title is required")
+    .max(ITEM_LIMITS.title, tooLong("Title", ITEM_LIMITS.title)),
+  description: trimmedTextSchema("Description", ITEM_LIMITS.description),
   content: contentSchema,
   url: urlSchema,
-  language: trimmedTextSchema,
+  language: trimmedTextSchema("Language", ITEM_LIMITS.language),
   tags: tagsSchema,
   // Files and images only: leave out to keep the folder, "" or null for no folder
-  folderId: trimmedTextSchema.optional(),
+  folderId: z.string().trim().nullable().optional().transform(emptyToNull).optional(),
 });
 
 export type UpdateItemInput = z.input<typeof updateItemSchema>;

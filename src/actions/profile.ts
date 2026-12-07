@@ -5,9 +5,11 @@ import { auth, signOut } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { getUserFileKeys } from "@/lib/db/items";
 import { deleteFilesQuietly } from "@/lib/r2";
+import { checkRateLimit, rateLimitMessage } from "@/lib/rate-limit";
 import { BCRYPT_SALT_ROUNDS, changePasswordSchema } from "@/lib/validations/auth";
 import { toPasswordResetIdentifier } from "@/lib/email/token-identifiers";
 import { DELETE_ACCOUNT_CONFIRMATION } from "@/lib/constants/auth";
+import { GENERIC_ERROR, SIGNED_OUT_ERROR } from "@/lib/constants/errors";
 
 type ChangePasswordField = "currentPassword" | "password" | "confirmPassword";
 
@@ -15,6 +17,7 @@ export interface ChangePasswordState {
   success: boolean;
   data?: { message: string };
   error?: string;
+  rateLimited?: boolean;
   fieldErrors?: Partial<Record<ChangePasswordField, string>>;
 }
 
@@ -23,8 +26,6 @@ export interface DeleteAccountResult {
   error?: string;
 }
 
-const GENERIC_ERROR = "Something went wrong. Please try again.";
-const SIGNED_OUT_ERROR = "Your session has expired. Please sign in again.";
 
 function isChangePasswordField(field: PropertyKey | undefined): field is ChangePasswordField {
   return field === "currentPassword" || field === "password" || field === "confirmPassword";
@@ -51,6 +52,12 @@ export async function changePassword(
       if (isChangePasswordField(field) && !fieldErrors[field]) fieldErrors[field] = issue.message;
     }
     return { success: false, fieldErrors };
+  }
+
+  // Per user, so a stolen session can't brute-force the current password
+  const limit = await checkRateLimit("changePassword", userId);
+  if (!limit.success) {
+    return { success: false, error: rateLimitMessage(limit.reset), rateLimited: true };
   }
 
   try {

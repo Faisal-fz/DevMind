@@ -1,12 +1,9 @@
-import { NextResponse } from "next/server";
 import { auth } from "@/auth";
+import { errorResponse } from "@/lib/api";
+import { GENERIC_ERROR } from "@/lib/constants/errors";
 import { getItemFile } from "@/lib/db/items";
 import { getFile } from "@/lib/r2";
 import { buildContentDisposition } from "@/lib/uploads";
-
-function errorResponse(error: string, status: number) {
-  return NextResponse.json({ success: false, error }, { status });
-}
 
 // Streams one of the user's files from R2, so the bucket needs no public access or CORS for reads.
 // Images are shown inline unless ?download=1; every other file is always downloaded.
@@ -42,6 +39,6 @@ export async function GET(request: Request, { params }: RouteContext<"/api/files
     });
   } catch (error) {
     console.error("Failed to load file:", error);
-    return errorResponse("Something went wrong. Please try again.", 500);
+    return errorResponse(GENERIC_ERROR, 500);
   }
 }

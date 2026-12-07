@@ -11,6 +11,7 @@ import {
   type ItemFileData,
 } from "@/lib/db/items";
 import { isUserFolder } from "@/lib/db/folders";
+import { GENERIC_ERROR, SIGNED_OUT_ERROR } from "@/lib/constants/errors";
 import { deleteFilesQuietly, getFileInfo } from "@/lib/r2";
 import {
   getFileExtension,
@@ -30,8 +31,6 @@ import type {
   UpdateItemResult,
 } from "@/types/items";
 
-const GENERIC_ERROR = "Something went wrong. Please try again.";
-const SIGNED_OUT_ERROR = "Your session has expired. Please sign in again.";
 const NOT_FOUND_ERROR = "Item not found.";
 const INVALID_ERROR = "Please fix the highlighted fields.";
 const UPLOAD_AGAIN_ERROR = "The upload couldn't be found. Please upload the file again.";

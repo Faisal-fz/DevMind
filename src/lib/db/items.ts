@@ -176,7 +176,8 @@ export interface ItemDetail {
   title: string;
   contentType: "TEXT" | "FILE" | "URL";
   content: string | null;
-  fileUrl: string | null;
+  // Whether a file is stored; the R2 key itself stays on the server
+  hasFile: boolean;
   fileName: string | null;
   fileSize: number | null;
   url: string | null;
@@ -194,9 +195,10 @@ export interface ItemDetail {
 
 type ItemDetailRow = Prisma.ItemGetPayload<{ select: typeof ITEM_DETAIL_SELECT }>;
 
-function toItemDetail({ itemType, tags, collections, ...rest }: ItemDetailRow): ItemDetail {
+function toItemDetail({ itemType, tags, collections, fileUrl, ...rest }: ItemDetailRow): ItemDetail {
   return {
     ...rest,
+    hasFile: fileUrl !== null,
     typeName: itemType.name,
     tags: tags.map((tag) => tag.name),
     collections: collections.map(({ collection }) => collection),

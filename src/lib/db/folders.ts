@@ -25,6 +25,10 @@ export interface FolderSummary extends FolderInfo {
   coverImageId: string | null;
 }
 
+export interface SidebarFolder extends FolderInfo {
+  itemCount: number;
+}
+
 export interface FolderDetail extends FolderInfo {
   images: ItemSummary[];
   files: FileListItem[];
@@ -72,6 +76,17 @@ export async function getFolders(userId: string): Promise<FolderSummary[]> {
     fileCount: fileCounts.get(folder.id) ?? 0,
     coverImageId: items[0]?.id ?? null,
   }));
+}
+
+// The sidebar's folder list: one query with a single item count per folder.
+// Folders only hold file and image items, so this equals the image + file count from getFolders.
+export async function getSidebarFolders(userId: string): Promise<SidebarFolder[]> {
+  const folders = await prisma.folder.findMany({
+    where: { userId },
+    orderBy: [{ isFavorite: "desc" }, { name: "asc" }],
+    select: { ...FOLDER_SELECT, _count: { select: { items: true } } },
+  });
+  return folders.map(({ _count, ...folder }) => ({ ...folder, itemCount: _count.items }));
 }
 
 // Scoped to the owner, so another user's folder id returns null

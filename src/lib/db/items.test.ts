@@ -89,7 +89,7 @@ describe("getItemDetail", () => {
       title: "useAuth Hook",
       contentType: "TEXT",
       content: "export function useAuth() {}",
-      fileUrl: null,
+      hasFile: false,
       fileName: null,
       fileSize: null,
       url: null,
@@ -104,6 +104,22 @@ describe("getItemDetail", () => {
       collections: [{ id: "col-1", name: "React Patterns" }],
       folder: null,
     });
+  });
+
+  it("returns hasFile instead of the R2 key", async () => {
+    mocks.findFirst.mockResolvedValue({
+      ...row,
+      contentType: "FILE",
+      content: null,
+      fileUrl: "users/user-1/abc.pdf",
+      fileName: "report.pdf",
+      fileSize: 1024,
+    });
+
+    const item = await getItemDetail("user-1", "item-1");
+
+    expect(item?.hasFile).toBe(true);
+    expect(item).not.toHaveProperty("fileUrl");
   });
 
   it("includes the item's folder", async () => {

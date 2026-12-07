@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { Folder, Star } from "lucide-react";
 import { cn } from "cn";
 import { auth } from "@/auth";
-import { getFolders } from "@/lib/db/folders";
+import { getSidebarFolders } from "@/lib/db/folders";
 import { getFolderColorClasses, getFolderHref } from "@/lib/constants/folders";
 
 const SKELETON_COUNT = 3;
@@ -18,7 +18,7 @@ export default async function SidebarFolderList() {
   const userId = session?.user?.id;
   if (!userId) return null;
 
-  const folders = await getFolders(userId);
+  const folders = await getSidebarFolders(userId);
   if (folders.length === 0) {
     return <p className="px-2 py-1.5 text-sm text-muted-foreground">No folders yet</p>;
   }
@@ -37,7 +37,7 @@ export default async function SidebarFolderList() {
               <Star className="size-3.5 fill-yellow-400 text-yellow-400" aria-label="Favorite" />
             ) : (
               <span className="text-xs text-muted-foreground tabular-nums">
-                {folder.imageCount + folder.fileCount}
+                {folder.itemCount}
               </span>
             )}
           </Link>

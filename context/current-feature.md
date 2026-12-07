@@ -4,16 +4,26 @@
 
 <!-- Not Started|In Progress|Completed -->
 
-Completed
+In Progress
 
 ## Goals
 
 <!-- Goals & requirements -->
 
+Audit Quick Wins — low-risk fixes from the code scanner audit:
+
+1. Share `GENERIC_ERROR`/`SIGNED_OUT_ERROR` from `src/lib/constants/errors.ts` and one `errorResponse` helper in `src/lib/api.ts` for the API routes
+2. Length limits on item fields and a cap on the number of tags in `src/lib/validations/items.ts`
+3. Rate limit `changePassword` (5 per 15 minutes per user), shown as a toast like the other rate limits
+4. Sidebar folder list uses a light query (folders plus one item count) instead of the full `getFolders`
+5. Item detail returns `hasFile` instead of the R2 key (`fileUrl`)
+6. Indexes for existing queries: `fileUrl`, `[userId, updatedAt]`, `[userId, itemTypeId]` (migration on the dev branch)
+
 ## Notes
 
 <!-- Any extra notes -->
 
+- Folders only hold file and image items, so the sidebar's single `_count` of items equals the old image + file count
 
 ## History
 
