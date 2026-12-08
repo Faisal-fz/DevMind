@@ -1,33 +1,18 @@
-# Current Feature: Add Items to Collections
+# Current Feature
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-In Progress
+Completed
 
 ## Goals
 
 <!-- Goals & requirements -->
 
-- An item can belong to no collection, one collection, or several, using the existing `ItemCollection` join table
-- `NewItemDialog` has a "Collections" input for every item type that lets the user pick any number of their collections
-- Drawer edit mode (`ItemDrawerEditForm`) has the same input, starting with the item's current collections; saving adds and removes links to match the selection
-- The user's collections are loaded on demand by a read-only server action (e.g. `getCollectionOptions`), following the `useFolderOptions` / `getFolderOptions` pattern
-- `collectionIds` added to the item schemas (`createItemSchema`/`updateItemSchema`): duplicates removed, capped at a sensible limit; missing = unchanged on update, empty array = remove from all collections
-- `createItem`/`updateItem` actions check that every selected collection belongs to the session user (`collectionIds` field error otherwise)
-- Queries create the `ItemCollection` links on create and replace them on update (owner-scoped); the drawer's view mode shows the updated collections without refetching
-- Vitest tests for the schema changes, new/changed queries and actions; `npm run test:run` and `npm run build` pass
-
 ## Notes
 
 <!-- Any extra notes -->
-
-- Out of scope: collection pages (`/collections`, `/collections/[id]`); the drawer's view mode already lists an item's collections
-- The input has to work with several selections and stay usable with many collections (e.g. a checkbox list or a popover with checkboxes), unlike the single-value native `FolderSelect`
-- Keep the selected collections if loading the options fails, as `FolderSelect` does for the current folder
-- No migration needed: `ItemCollection` (`itemId`, `collectionId`, `addedAt`) already exists with cascade deletes
-- Free-tier collection limits are still not enforced
 
 
 ## History
@@ -72,3 +57,4 @@ In Progress
 - Card Quick Copy — copy icon at the bottom-right of `ItemCard` (dashboard pinned/recent and `/items/[type]` lists, via `ItemCardCopyButton` in `src/components/items/ItemCardCopyButton.tsx`, `relative z-10` above the card's click overlay) copies without opening the drawer: text content, link URL or the file's download link (same values as the drawer's Copy); hidden when there is nothing to copy and in select mode; check mark for 2s and a Sonner toast via `useCopyToClipboard`; `ItemSummary` gains `copyText` and `hasFile` from the now-exported `toItemSummary` in `src/lib/db/items.ts` (R2 key stays on the server, list queries now also load each item's content); tests for `toItemSummary` (310 tests); image cards and file rows unchanged
 - Audit Quick Wins — low-risk fixes from the code scanner audit; `GENERIC_ERROR`/`SIGNED_OUT_ERROR` shared from `src/lib/constants/errors.ts` and one `errorResponse` helper in `src/lib/api.ts` for all API routes; item field limits in `src/lib/validations/items.ts` (`ITEM_LIMITS`: title 200, description 2,000, content 100,000, URL 2,000, language 50, tag 50 characters, at most 20 tags); `changePassword` rate limited 5/15m per user after validation and before the DB lookup (`rateLimited` result shown as a toast via `useRateLimitToast`); sidebar folder list uses new `getSidebarFolders` (one `_count` of items per folder instead of `getFolders`' `groupBy` counts and cover subquery); item details return `hasFile` instead of the R2 key; `add_item_indexes` migration (`fileUrl`, `[userId, updatedAt]`, `[userId, itemTypeId]`, dev branch only, needs `prisma migrate deploy` in production); tests for the limits, `getSidebarFolders`, `hasFile` and `changePassword` (328 tests); the old `@@index([userId])` on items is now redundant but kept; upload size signing (#1) and lazy copy text/pagination (#2) from the audit are still open
 - Collection Create — the top bar's "New Collection" button (previously display only) opens `NewCollectionDialog` (`src/components/collections/NewCollectionDialog.tsx`, shadcn Dialog, form remounted on every open, reuses `ItemFormField`) with name (required) and description (optional); `createCollection(data)` server action in `src/actions/collections.ts` validates with `collectionSchema` (`src/lib/validations/collections.ts`: trimmed name, blank description → null, `COLLECTION_LIMITS` name 100 / description 2,000 characters), checks the session and returns `{ success, data, error, fieldErrors }` (`CollectionResult` in `src/types/collections.ts`); `createCollection(userId, data)` query in `src/lib/db/collections.ts`; Create disabled until a name is entered, Sonner toast on success/failure, inline field errors, dialog can't be dismissed mid-save, `router.refresh()` after save; `getRecentCollections`, `getSidebarCollections` and `getCollectionStats` now take the session user's id instead of `DEMO_USER_EMAIL` (dashboard components redirect to `/sign-in` without a session, the sidebar list renders nothing); server action, not an API route, since no client fetch is needed; tests for the schema, queries and action (345 tests); no migration; collection names aren't unique and the free-tier limit isn't enforced; dashboard item stats still use `DEMO_USER_EMAIL`, so "Items" and "Collections" counts come from different users for anyone but the demo user (follow-up fix); not checked in the browser yet
+- Add Items to Collections — items can belong to any number of collections; "Collections" checkbox picker (`CollectionSelect` in `src/components/collections/CollectionSelect.tsx`, scrollable list, favorites first, keeps the item's current collections listed if loading fails) at the end of `NewItemDialog` (every type) and `ItemDrawerEditForm` (starts with the item's collections); options loaded on form mount by `useCollectionOptions` (`src/hooks/use-collection-options.ts`) via the new read-only `getCollectionOptions` server action and query (`CollectionOption`/`CollectionOptionsResult` in `src/types/collections.ts`); `collectionIds` on `updateItemSchema` (inherited by `createItemSchema`: trimmed, non-empty, duplicates removed, at most 50 via `ITEM_LIMITS.collections`; missing = unchanged, `[]` = remove from all); `createItem`/`updateItem` actions check ownership with new `areUserCollections` (one owner-scoped count, `collectionIds` field error, `createItem` deletes an uploaded file when it fails); `createItem` query creates the `ItemCollection` links, `updateItem` query removes unselected links with `deleteMany` (`notIn`) and adds new ones with `connectOrCreate` on `itemId_collectionId`, so kept links keep `addedAt`; drawer view updates from the save result; tests for the schema, queries and actions (368 tests); no migration; collection pages and free-tier limits still to come; not checked in the browser yet
