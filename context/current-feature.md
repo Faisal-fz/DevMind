@@ -1,30 +1,18 @@
-# Current Feature: Collection Pages
+# Current Feature
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-In Progress
+Completed
 
 ## Goals
 
 <!-- Goals & requirements -->
 
-- `/collections` page lists all of the session user's collections using the existing `CollectionCard` (same card as the dashboard's recent collections), in a responsive grid with an empty state and skeleton
-- `/collections/[id]` page shows the collection's name, description and item count, then the items in that collection using the existing `ItemCard` (clicking opens the item drawer); empty state and skeleton
-- Collection detail is owner-scoped: unknown ids or collections owned by another user 404
-- Both pages use the `AppShell` layout, and `/collections/:path*` is added to the proxy matcher so signed-out users are redirected to `/sign-in`
-- Sidebar "View all collections" links to `/collections`; all collection cards (dashboard, `/collections`) and sidebar collection entries link to `/collections/[id]`
-- New owner-scoped queries in `src/lib/db/collections.ts` (e.g. `getCollections(userId)` and `getCollectionDetail(userId, collectionId)` plus its items), with Vitest tests
-
 ## Notes
 
 <!-- Any extra notes -->
-
-- The links already exist in `CollectionCard` (`/collections/${id}`) and `SidebarCollectionList` (`/collections` and `/collections/${id}`); only the pages are missing, so those links currently 404
-- Reuse `toItemSummary` and the existing items list/grid components rather than new card variants; follow the `/folders/[id]` and `/items/[type]` page patterns (params read inside Suspense, per-page titles)
-- Item order in a collection: pinned first, then most recently updated (same as `getItemsByType`)
-- Out of scope: editing, deleting or favoriting collections from these pages, and pagination (deferred, see memory)
 
 
 ## History
@@ -70,3 +58,4 @@ In Progress
 - Audit Quick Wins — low-risk fixes from the code scanner audit; `GENERIC_ERROR`/`SIGNED_OUT_ERROR` shared from `src/lib/constants/errors.ts` and one `errorResponse` helper in `src/lib/api.ts` for all API routes; item field limits in `src/lib/validations/items.ts` (`ITEM_LIMITS`: title 200, description 2,000, content 100,000, URL 2,000, language 50, tag 50 characters, at most 20 tags); `changePassword` rate limited 5/15m per user after validation and before the DB lookup (`rateLimited` result shown as a toast via `useRateLimitToast`); sidebar folder list uses new `getSidebarFolders` (one `_count` of items per folder instead of `getFolders`' `groupBy` counts and cover subquery); item details return `hasFile` instead of the R2 key; `add_item_indexes` migration (`fileUrl`, `[userId, updatedAt]`, `[userId, itemTypeId]`, dev branch only, needs `prisma migrate deploy` in production); tests for the limits, `getSidebarFolders`, `hasFile` and `changePassword` (328 tests); the old `@@index([userId])` on items is now redundant but kept; upload size signing (#1) and lazy copy text/pagination (#2) from the audit are still open
 - Collection Create — the top bar's "New Collection" button (previously display only) opens `NewCollectionDialog` (`src/components/collections/NewCollectionDialog.tsx`, shadcn Dialog, form remounted on every open, reuses `ItemFormField`) with name (required) and description (optional); `createCollection(data)` server action in `src/actions/collections.ts` validates with `collectionSchema` (`src/lib/validations/collections.ts`: trimmed name, blank description → null, `COLLECTION_LIMITS` name 100 / description 2,000 characters), checks the session and returns `{ success, data, error, fieldErrors }` (`CollectionResult` in `src/types/collections.ts`); `createCollection(userId, data)` query in `src/lib/db/collections.ts`; Create disabled until a name is entered, Sonner toast on success/failure, inline field errors, dialog can't be dismissed mid-save, `router.refresh()` after save; `getRecentCollections`, `getSidebarCollections` and `getCollectionStats` now take the session user's id instead of `DEMO_USER_EMAIL` (dashboard components redirect to `/sign-in` without a session, the sidebar list renders nothing); server action, not an API route, since no client fetch is needed; tests for the schema, queries and action (345 tests); no migration; collection names aren't unique and the free-tier limit isn't enforced; dashboard item stats still use `DEMO_USER_EMAIL`, so "Items" and "Collections" counts come from different users for anyone but the demo user (follow-up fix); not checked in the browser yet
 - Add Items to Collections — items can belong to any number of collections; "Collections" checkbox picker (`CollectionSelect` in `src/components/collections/CollectionSelect.tsx`, scrollable list, favorites first, keeps the item's current collections listed if loading fails) at the end of `NewItemDialog` (every type) and `ItemDrawerEditForm` (starts with the item's collections); options loaded on form mount by `useCollectionOptions` (`src/hooks/use-collection-options.ts`) via the new read-only `getCollectionOptions` server action and query (`CollectionOption`/`CollectionOptionsResult` in `src/types/collections.ts`); `collectionIds` on `updateItemSchema` (inherited by `createItemSchema`: trimmed, non-empty, duplicates removed, at most 50 via `ITEM_LIMITS.collections`; missing = unchanged, `[]` = remove from all); `createItem`/`updateItem` actions check ownership with new `areUserCollections` (one owner-scoped count, `collectionIds` field error, `createItem` deletes an uploaded file when it fails); `createItem` query creates the `ItemCollection` links, `updateItem` query removes unselected links with `deleteMany` (`notIn`) and adds new ones with `connectOrCreate` on `itemId_collectionId`, so kept links keep `addedAt`; drawer view updates from the save result; tests for the schema, queries and actions (368 tests); no migration; collection pages and free-tier limits still to come; not checked in the browser yet
+- Collection Pages — `/collections` lists all of the session user's collections (favorites first, then by name) via new `getCollections(userId)`, and `/collections/[id]` shows the collection's name, favorite star, item count and description, then its items as `ItemCard`s that open the drawer (pinned first, then most recently updated) via new `getCollectionDetail(userId, collectionId)` in `src/lib/db/collections.ts` and `getCollectionItems(userId, collectionId)` in `src/lib/db/items.ts` (owner-scoped, reuses `toItemSummary`); unknown or other users' collection ids 404; both pages share a new `collections` layout with `AppShell`, `/collections/:path*` added to the proxy matcher, params and session read inside Suspense, empty messages and skeletons; card grid and skeleton moved from `RecentCollections` into shared `CollectionGrid`/`CollectionGridSkeleton` (`src/components/collections/CollectionGrid.tsx`), used by the dashboard and `/collections`; the sidebar "View all collections", sidebar entries and `CollectionCard` links already pointed at these routes; tests for the three queries (373 tests); checked in the browser with Playwright (list, detail, drawer, 404, signed-out redirect); images and files in a collection use `ItemCard`, not the gallery/file list; the detail tab title is the generic "Collection | DevMind"; name sorting is case-sensitive (lowercase names after capitalized ones)
