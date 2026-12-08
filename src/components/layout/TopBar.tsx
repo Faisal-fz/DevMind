@@ -1,8 +1,8 @@
-import { FolderPlus, Search } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
 import SidebarToggle from "@/components/layout/SidebarToggle";
+import NewCollectionDialog from "@/components/collections/NewCollectionDialog";
 import NewItemDialog from "@/components/items/NewItemDialog";
 
 export default function TopBar() {
@@ -22,10 +22,7 @@ export default function TopBar() {
         <Kbd className="absolute top-1/2 right-2 -translate-y-1/2">⌘K</Kbd>
       </div>
       <div className="flex flex-1 items-center justify-end gap-2">
-        <Button variant="outline" size="lg" aria-label="New Collection">
-          <FolderPlus />
-          <span className="hidden md:inline">New Collection</span>
-        </Button>
+        <NewCollectionDialog />
         <NewItemDialog />
       </div>
     </header>

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight, Folder, Star } from "lucide-react";
 import { connection } from "next/server";
 import { cn } from "cn";
+import { auth } from "@/auth";
 import { getSidebarCollections, type CollectionSummary } from "@/lib/db/collections";
 import { ITEM_TYPE_DOT_COLORS, isItemTypeName } from "@/lib/constants/item-types";
 
@@ -66,8 +67,13 @@ function CollectionGroup({ label, collections, showFavorite = false }: Collectio
 }
 
 export default async function SidebarCollectionList() {
+  // auth() uses crypto before reading cookies, so opt into request-time rendering first
   await connection();
-  const { favorites, recent } = await getSidebarCollections();
+  const session = await auth();
+  const userId = session?.user?.id;
+  if (!userId) return null;
+
+  const { favorites, recent } = await getSidebarCollections(userId);
 
   return (
     <div className="space-y-2">

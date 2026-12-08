@@ -1,18 +1,33 @@
-# Current Feature
+# Current Feature: Collection Create
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-Completed
+In Progress
 
 ## Goals
 
 <!-- Goals & requirements -->
 
+- The top bar's existing "New Collection" button (`src/components/layout/TopBar.tsx`, display only today) opens a `NewCollectionDialog` (shadcn Dialog, form remounted on every open), mirroring `NewItemDialog`
+- Fields: name (required) and description (optional), using the shared `ItemFormField`-style labelled fields; Create disabled until a name is entered
+- `createCollection(data)` server action in `src/actions/collections.ts`: validates with a Zod `collectionSchema` in `src/lib/validations/collections.ts` (trimmed required name, blank description saved as null, length limits like `ITEM_LIMITS`), checks the session and returns `{ success, data, error, fieldErrors }` (types in `src/types/collections.ts`)
+- `createCollection(userId, data)` query in `src/lib/db/collections.ts`, scoped to the session user
+- Sonner toast on success and on failure; inline field errors; dialog closes on success and can't be dismissed mid-save
+- Everything that shows collections updates after save via `router.refresh()`: dashboard recent collection cards, collection stats card and the sidebar collection list
+- Collections are user-scoped: the dashboard and sidebar collection queries (`getRecentCollections`, `getSidebarCollections`, `getCollectionStats`) move from `DEMO_USER_EMAIL` to the session user's id, otherwise a new collection wouldn't show up for anyone but the demo user
+- Vitest tests for the schema, the query and the action; `npm run test:run` and `npm run build` pass
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- Follow the item create pattern: server components fetch via `src/lib/db` functions; the client mutation goes through a server action (as `createItem` does). Add an API route only if a client component needs to fetch collection data (none expected for create)
+- Schema fields come from the existing `Collection` model (`name`, `description`, `isFavorite`, `defaultTypeId`); no migration. Only name and description are set on create (`isFavorite` stays false, no default type)
+- Free tier limit (3 collections) is not enforced yet, same as items
+- Collection names don't have to be unique (the spec has no such rule, unlike folders)
+- Dashboard items/stats still use `DEMO_USER_EMAIL`; only the collection queries change here
 
 
 ## History
