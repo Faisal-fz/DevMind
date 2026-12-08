@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { File, Star } from "lucide-react";
 import { cn } from "cn";
+import CollectionCardMenu from "@/components/collections/CollectionCardMenu";
 import type { CollectionSummary } from "@/lib/db/collections";
 import {
   ITEM_TYPE_BORDER_COLORS,
@@ -22,19 +23,29 @@ export default function CollectionCard({ collection }: CollectionCardProps) {
       : "border-l-border";
 
   return (
-    <Link
-      href={`/collections/${id}`}
+    // The title link's ::after covers the card, so the menu button isn't nested inside a link
+    <div
       className={cn(
-        "flex flex-col gap-3 rounded-xl border border-l-2 bg-card p-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg",
+        "relative flex flex-col gap-3 rounded-xl border border-l-2 bg-card p-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg",
         borderClass,
       )}
     >
       <div>
         <div className="flex items-center gap-2">
-          <h3 className="truncate font-medium">{name}</h3>
+          <h3 className="min-w-0 truncate font-medium">
+            <Link
+              href={`/collections/${id}`}
+              className="outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring"
+            >
+              {name}
+            </Link>
+          </h3>
           {isFavorite && (
             <Star className="size-3.5 shrink-0 fill-yellow-400 text-yellow-400" aria-label="Favorite" />
           )}
+          <div className="ml-auto">
+            <CollectionCardMenu collection={{ id, name, description, isFavorite }} />
+          </div>
         </div>
         <p className="text-sm text-muted-foreground">
           {itemCount} {itemCount === 1 ? "item" : "items"}
@@ -50,6 +61,6 @@ export default function CollectionCard({ collection }: CollectionCardProps) {
           })}
         </div>
       )}
-    </Link>
+    </div>
   );
 }

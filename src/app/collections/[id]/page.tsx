@@ -2,8 +2,8 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
-import { Star } from "lucide-react";
 import { auth } from "@/auth";
+import CollectionActions from "@/components/collections/CollectionActions";
 import ItemCard from "@/components/dashboard/ItemCard";
 import { ItemsListSkeleton } from "@/components/items/ItemsList";
 import { getCollectionDetail } from "@/lib/db/collections";
@@ -33,9 +33,16 @@ async function CollectionPageContent({ params }: CollectionPageContentProps) {
       <header className="space-y-1">
         <div className="flex items-center gap-2">
           <h1 className="min-w-0 truncate text-3xl font-bold">{collection.name}</h1>
-          {collection.isFavorite && (
-            <Star className="size-5 shrink-0 fill-yellow-400 text-yellow-400" aria-label="Favorite" />
-          )}
+          <div className="ml-auto">
+            <CollectionActions
+              collection={{
+                id: collection.id,
+                name: collection.name,
+                description: collection.description,
+                isFavorite: collection.isFavorite,
+              }}
+            />
+          </div>
         </div>
         <p className="text-sm text-muted-foreground">
           {itemCount} {itemCount === 1 ? "item" : "items"}
