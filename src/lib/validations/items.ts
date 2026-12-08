@@ -16,6 +16,7 @@ export const ITEM_LIMITS = {
   language: 50,
   tag: 50,
   tags: 20,
+  collections: 50,
 } as const;
 
 function tooLong(label: string, max: number): string {
@@ -65,6 +66,14 @@ const tagsSchema = z
   // Tag names are unique, so a repeated tag would make the connect-or-create fail
   .transform((tags) => [...new Set(tags)]);
 
+// Leave out to keep the item's collections, [] to take it out of all of them
+const collectionIdsSchema = z
+  .array(z.string().trim().min(1, "Choose a valid collection"))
+  .max(ITEM_LIMITS.collections, `Add to up to ${ITEM_LIMITS.collections} collections`)
+  // A repeated id would try to create the same item-collection link twice
+  .transform((ids) => [...new Set(ids)])
+  .optional();
+
 export const updateItemSchema = z.object({
   title: z
     .string()
@@ -78,6 +87,7 @@ export const updateItemSchema = z.object({
   tags: tagsSchema,
   // Files and images only: leave out to keep the folder, "" or null for no folder
   folderId: z.string().trim().nullable().optional().transform(emptyToNull).optional(),
+  collectionIds: collectionIdsSchema,
 });
 
 export type UpdateItemInput = z.input<typeof updateItemSchema>;

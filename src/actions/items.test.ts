@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   getFileInfo: vi.fn(),
   deleteFilesQuietly: vi.fn(),
   isUserFolder: vi.fn(),
+  areUserCollections: vi.fn(),
 }));
 
 vi.mock("@/auth", () => ({ auth: mocks.auth }));
@@ -21,6 +22,7 @@ vi.mock("@/lib/db/items", () => ({
   isFileKeyInUse: mocks.isFileKeyInUse,
 }));
 vi.mock("@/lib/db/folders", () => ({ isUserFolder: mocks.isUserFolder }));
+vi.mock("@/lib/db/collections", () => ({ areUserCollections: mocks.areUserCollections }));
 vi.mock("@/lib/r2", () => ({
   getFileInfo: mocks.getFileInfo,
   deleteFilesQuietly: mocks.deleteFilesQuietly,
@@ -62,6 +64,13 @@ const FOLDER_NOT_FOUND = {
   success: false,
   error: folderNotFound,
   fieldErrors: { folderId: folderNotFound },
+};
+
+const collectionNotFound = "One of these collections no longer exists. Choose again.";
+const COLLECTION_NOT_FOUND = {
+  success: false,
+  error: collectionNotFound,
+  fieldErrors: { collectionIds: collectionNotFound },
 };
 
 beforeEach(() => {
@@ -136,6 +145,45 @@ describe("createItem", () => {
 
     expect(mocks.isUserFolder).not.toHaveBeenCalled();
     expect(mocks.createItemQuery.mock.calls[0][1].folderId).toBeNull();
+  });
+
+  it("adds the item to the user's collections, without duplicates", async () => {
+    mocks.areUserCollections.mockResolvedValue(true);
+    mocks.createItemQuery.mockResolvedValue(updated);
+
+    const result = await createItem({ ...createInput, collectionIds: ["col-1", "col-2", "col-1"] });
+
+    expect(result.success).toBe(true);
+    expect(mocks.areUserCollections).toHaveBeenCalledWith("user-1", ["col-1", "col-2"]);
+    expect(mocks.createItemQuery.mock.calls[0][1].collectionIds).toEqual(["col-1", "col-2"]);
+  });
+
+  it("rejects collections that aren't all the user's without creating", async () => {
+    mocks.areUserCollections.mockResolvedValue(false);
+
+    await expect(createItem({ ...createInput, collectionIds: ["col-9"] })).resolves.toEqual(
+      COLLECTION_NOT_FOUND,
+    );
+    expect(mocks.createItemQuery).not.toHaveBeenCalled();
+  });
+
+  it("doesn't check collections when none are sent", async () => {
+    mocks.createItemQuery.mockResolvedValue(updated);
+
+    await createItem(createInput);
+
+    expect(mocks.areUserCollections).not.toHaveBeenCalled();
+  });
+
+  it("returns a collectionIds field error for too many or blank ids", async () => {
+    const tooMany = Array.from({ length: 51 }, (_, index) => `col-${index}`);
+
+    const many = await createItem({ ...createInput, collectionIds: tooMany });
+    const blank = await createItem({ ...createInput, collectionIds: [" "] });
+
+    expect(many.fieldErrors).toEqual({ collectionIds: "Add to up to 50 collections" });
+    expect(blank.fieldErrors).toEqual({ collectionIds: "Choose a valid collection" });
+    expect(mocks.createItemQuery).not.toHaveBeenCalled();
   });
 
   it("ignores a file key sent with a text item", async () => {
@@ -229,6 +277,16 @@ describe("createItem with an uploaded file", () => {
 
     await expect(createItem({ ...fileInput, folderId: "folder-2" })).resolves.toEqual(
       FOLDER_NOT_FOUND,
+    );
+    expect(mocks.deleteFilesQuietly).toHaveBeenCalledWith([fileInput.fileKey]);
+    expect(mocks.createItemQuery).not.toHaveBeenCalled();
+  });
+
+  it("rejects collections that aren't the user's and deletes the uploaded file", async () => {
+    mocks.areUserCollections.mockResolvedValue(false);
+
+    await expect(createItem({ ...fileInput, collectionIds: ["col-9"] })).resolves.toEqual(
+      COLLECTION_NOT_FOUND,
     );
     expect(mocks.deleteFilesQuietly).toHaveBeenCalledWith([fileInput.fileKey]);
     expect(mocks.createItemQuery).not.toHaveBeenCalled();
@@ -424,6 +482,43 @@ describe("updateItem", () => {
 
     expect(mocks.isUserFolder).not.toHaveBeenCalled();
     expect(mocks.updateItemQuery.mock.calls[0][2].folderId).toBeUndefined();
+  });
+
+  it("replaces the item's collections with the user's chosen ones", async () => {
+    mocks.areUserCollections.mockResolvedValue(true);
+    mocks.updateItemQuery.mockResolvedValue(updated);
+
+    await updateItem("item-1", { ...input, collectionIds: ["col-1"] });
+
+    expect(mocks.areUserCollections).toHaveBeenCalledWith("user-1", ["col-1"]);
+    expect(mocks.updateItemQuery.mock.calls[0][2].collectionIds).toEqual(["col-1"]);
+  });
+
+  it("rejects collections that aren't all the user's without updating", async () => {
+    mocks.areUserCollections.mockResolvedValue(false);
+
+    await expect(updateItem("item-1", { ...input, collectionIds: ["col-9"] })).resolves.toEqual(
+      COLLECTION_NOT_FOUND,
+    );
+    expect(mocks.updateItemQuery).not.toHaveBeenCalled();
+  });
+
+  it("passes an empty list through to remove the item from all collections", async () => {
+    mocks.areUserCollections.mockResolvedValue(true);
+    mocks.updateItemQuery.mockResolvedValue(updated);
+
+    await updateItem("item-1", { ...input, collectionIds: [] });
+
+    expect(mocks.updateItemQuery.mock.calls[0][2].collectionIds).toEqual([]);
+  });
+
+  it("leaves the collections alone when no collection ids are sent", async () => {
+    mocks.updateItemQuery.mockResolvedValue(updated);
+
+    await updateItem("item-1", input);
+
+    expect(mocks.areUserCollections).not.toHaveBeenCalled();
+    expect(mocks.updateItemQuery.mock.calls[0][2].collectionIds).toBeUndefined();
   });
 
   it("returns not found when the item doesn't exist or isn't the user's", async () => {

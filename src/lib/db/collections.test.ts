@@ -17,7 +17,9 @@ vi.mock("@/lib/prisma", () => ({
 }));
 
 import {
+  areUserCollections,
   createCollection,
+  getCollectionOptions,
   getCollectionStats,
   getRecentCollections,
   getSidebarCollections,
@@ -91,6 +93,42 @@ describe("getCollectionStats", () => {
     expect(mocks.collectionCount).toHaveBeenCalledWith({
       where: { userId: "user-1", isFavorite: true },
     });
+  });
+});
+
+describe("getCollectionOptions", () => {
+  it("lists the user's collections, favorites first then by name", async () => {
+    const options = [{ id: "col-1", name: "React" }];
+    mocks.collectionFindMany.mockResolvedValue(options);
+
+    await expect(getCollectionOptions("user-1")).resolves.toEqual(options);
+    expect(mocks.collectionFindMany).toHaveBeenCalledWith({
+      where: { userId: "user-1" },
+      orderBy: [{ isFavorite: "desc" }, { name: "asc" }],
+      select: { id: true, name: true },
+    });
+  });
+});
+
+describe("areUserCollections", () => {
+  it("is true without a query for an empty list", async () => {
+    await expect(areUserCollections("user-1", [])).resolves.toBe(true);
+    expect(mocks.collectionCount).not.toHaveBeenCalled();
+  });
+
+  it("is true when every id is one of the user's collections", async () => {
+    mocks.collectionCount.mockResolvedValue(2);
+
+    await expect(areUserCollections("user-1", ["col-1", "col-2"])).resolves.toBe(true);
+    expect(mocks.collectionCount).toHaveBeenCalledWith({
+      where: { id: { in: ["col-1", "col-2"] }, userId: "user-1" },
+    });
+  });
+
+  it("is false when any id is missing or another user's", async () => {
+    mocks.collectionCount.mockResolvedValue(1);
+
+    await expect(areUserCollections("user-1", ["col-1", "col-9"])).resolves.toBe(false);
   });
 });
 

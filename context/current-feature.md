@@ -1,18 +1,33 @@
-# Current Feature
+# Current Feature: Add Items to Collections
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-Completed
+In Progress
 
 ## Goals
 
 <!-- Goals & requirements -->
 
+- An item can belong to no collection, one collection, or several, using the existing `ItemCollection` join table
+- `NewItemDialog` has a "Collections" input for every item type that lets the user pick any number of their collections
+- Drawer edit mode (`ItemDrawerEditForm`) has the same input, starting with the item's current collections; saving adds and removes links to match the selection
+- The user's collections are loaded on demand by a read-only server action (e.g. `getCollectionOptions`), following the `useFolderOptions` / `getFolderOptions` pattern
+- `collectionIds` added to the item schemas (`createItemSchema`/`updateItemSchema`): duplicates removed, capped at a sensible limit; missing = unchanged on update, empty array = remove from all collections
+- `createItem`/`updateItem` actions check that every selected collection belongs to the session user (`collectionIds` field error otherwise)
+- Queries create the `ItemCollection` links on create and replace them on update (owner-scoped); the drawer's view mode shows the updated collections without refetching
+- Vitest tests for the schema changes, new/changed queries and actions; `npm run test:run` and `npm run build` pass
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- Out of scope: collection pages (`/collections`, `/collections/[id]`); the drawer's view mode already lists an item's collections
+- The input has to work with several selections and stay usable with many collections (e.g. a checkbox list or a popover with checkboxes), unlike the single-value native `FolderSelect`
+- Keep the selected collections if loading the options fails, as `FolderSelect` does for the current folder
+- No migration needed: `ItemCollection` (`itemId`, `collectionId`, `addedAt`) already exists with cascade deletes
+- Free-tier collection limits are still not enforced
 
 
 ## History

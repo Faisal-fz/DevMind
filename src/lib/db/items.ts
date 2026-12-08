@@ -223,8 +223,24 @@ function toFolderUpdate(
   return folderId === null ? { disconnect: true } : { connect: { id: folderId } };
 }
 
+// undefined leaves the collections as they are. Otherwise links to collections that aren't
+// listed are removed and missing ones are added; kept links keep their addedAt.
+function toCollectionsUpdate(
+  itemId: string,
+  collectionIds: string[] | undefined,
+): Prisma.ItemUpdateInput["collections"] {
+  if (collectionIds === undefined) return undefined;
+  return {
+    deleteMany: { collectionId: { notIn: collectionIds } },
+    connectOrCreate: collectionIds.map((collectionId) => ({
+      where: { itemId_collectionId: { itemId, collectionId } },
+      create: { collection: { connect: { id: collectionId } } },
+    })),
+  };
+}
+
 // Only the fields the item's type can edit are saved; the rest are ignored.
-// The caller checks that a folderId belongs to the user.
+// The caller checks that a folderId and collectionIds belong to the user.
 function toUpdateFields(typeName: string, data: UpdateItemData): Prisma.ItemUpdateInput {
   return {
     folder: toFolderUpdate(typeName, data.folderId),
@@ -252,6 +268,7 @@ export async function updateItem(
     where: { id: itemId },
     data: {
       ...toUpdateFields(existing.itemType.name, data),
+      collections: toCollectionsUpdate(itemId, data.collectionIds),
       tags: {
         set: [],
         connectOrCreate: data.tags.map((name) => ({ where: { name }, create: { name } })),
@@ -276,7 +293,7 @@ function getContentType(typeName: string, file?: ItemFileData): ContentType {
 
 // Only the fields the type uses are saved. Returns null if the system type is missing.
 // The file's key is saved as fileUrl; files are only served through GET /api/files/[id].
-// Only files and images go in a folder; the caller checks that the folder is the user's.
+// Only files and images go in a folder; the caller checks that the folder and collections are the user's.
 export async function createItem(
   userId: string,
   data: CreateItemData,
@@ -305,6 +322,11 @@ export async function createItem(
         isFolderItemType(data.type) && data.folderId
           ? { connect: { id: data.folderId } }
           : undefined,
+      collections: {
+        create: (data.collectionIds ?? []).map((collectionId) => ({
+          collection: { connect: { id: collectionId } },
+        })),
+      },
       tags: {
         connectOrCreate: data.tags.map((name) => ({ where: { name }, create: { name } })),
       },
