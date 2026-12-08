@@ -1,33 +1,18 @@
-# Current Feature: Collection Create
+# Current Feature
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-In Progress
+Completed
 
 ## Goals
 
 <!-- Goals & requirements -->
 
-- The top bar's existing "New Collection" button (`src/components/layout/TopBar.tsx`, display only today) opens a `NewCollectionDialog` (shadcn Dialog, form remounted on every open), mirroring `NewItemDialog`
-- Fields: name (required) and description (optional), using the shared `ItemFormField`-style labelled fields; Create disabled until a name is entered
-- `createCollection(data)` server action in `src/actions/collections.ts`: validates with a Zod `collectionSchema` in `src/lib/validations/collections.ts` (trimmed required name, blank description saved as null, length limits like `ITEM_LIMITS`), checks the session and returns `{ success, data, error, fieldErrors }` (types in `src/types/collections.ts`)
-- `createCollection(userId, data)` query in `src/lib/db/collections.ts`, scoped to the session user
-- Sonner toast on success and on failure; inline field errors; dialog closes on success and can't be dismissed mid-save
-- Everything that shows collections updates after save via `router.refresh()`: dashboard recent collection cards, collection stats card and the sidebar collection list
-- Collections are user-scoped: the dashboard and sidebar collection queries (`getRecentCollections`, `getSidebarCollections`, `getCollectionStats`) move from `DEMO_USER_EMAIL` to the session user's id, otherwise a new collection wouldn't show up for anyone but the demo user
-- Vitest tests for the schema, the query and the action; `npm run test:run` and `npm run build` pass
-
 ## Notes
 
 <!-- Any extra notes -->
-
-- Follow the item create pattern: server components fetch via `src/lib/db` functions; the client mutation goes through a server action (as `createItem` does). Add an API route only if a client component needs to fetch collection data (none expected for create)
-- Schema fields come from the existing `Collection` model (`name`, `description`, `isFavorite`, `defaultTypeId`); no migration. Only name and description are set on create (`isFavorite` stays false, no default type)
-- Free tier limit (3 collections) is not enforced yet, same as items
-- Collection names don't have to be unique (the spec has no such rule, unlike folders)
-- Dashboard items/stats still use `DEMO_USER_EMAIL`; only the collection queries change here
 
 
 ## History
@@ -71,3 +56,4 @@ In Progress
 - Folders Phase 3 — select mode on `/items/images`, `/items/files` and `/folders/[id]` via `ItemSelectionProvider` (`src/components/items/ItemSelectionProvider.tsx`, page-scoped context; `useItemSelection` returns null outside it, so dashboard cards are unchanged) and a header `SelectModeButton`; in select mode `ItemCardButton` toggles selection (`aria-pressed`) instead of opening the drawer, and `SelectableItem` (root of `ImageCard`/`FileRow`) shows a check and ring; floating `SelectionBar` (count, "Move to folder", Done) opens `MoveToFolderDialog` (`FolderSelect`, "No folder" only on a folder page, current folder left out, remounted per open); native HTML5 drag-and-drop: `SelectableItem` is draggable and sets the ids under a custom `application/x-devmind-items` type (the whole selection if the dragged item is selected), `FolderDropTarget` wraps each folder tile, highlights on drag-over and moves on drop; "Remove from folder" icon button (`RemoveFromFolderButton`) on cards and rows on folder pages (`inFolder` prop through `ImageGallery`/`FileList`, hidden in select mode); shared `useMoveItems` hook (toast, clear selection, `router.refresh()`); `moveItemsToFolder(itemIds, folderId)` server action validates with `moveItemsSchema` (1–100 ids via `MOVE_ITEMS_LIMIT`, duplicates removed, folderId or null), checks the session and folder ownership, returns `{ moved }` or "These items no longer exist." when nothing moved; `moveItemsToFolder` query is one owner-scoped `updateMany` limited to file/image system types; `FOLDER_ITEM_TYPES` now exported from `src/lib/constants/folders.ts` (`isFolderItemType` is a type guard); tests for schema, query and action (306 tests); no migration; dragging is mouse-only (touch and keyboard use Select → Move to folder) and drops work only on folder tiles (images/files pages)
 - Card Quick Copy — copy icon at the bottom-right of `ItemCard` (dashboard pinned/recent and `/items/[type]` lists, via `ItemCardCopyButton` in `src/components/items/ItemCardCopyButton.tsx`, `relative z-10` above the card's click overlay) copies without opening the drawer: text content, link URL or the file's download link (same values as the drawer's Copy); hidden when there is nothing to copy and in select mode; check mark for 2s and a Sonner toast via `useCopyToClipboard`; `ItemSummary` gains `copyText` and `hasFile` from the now-exported `toItemSummary` in `src/lib/db/items.ts` (R2 key stays on the server, list queries now also load each item's content); tests for `toItemSummary` (310 tests); image cards and file rows unchanged
 - Audit Quick Wins — low-risk fixes from the code scanner audit; `GENERIC_ERROR`/`SIGNED_OUT_ERROR` shared from `src/lib/constants/errors.ts` and one `errorResponse` helper in `src/lib/api.ts` for all API routes; item field limits in `src/lib/validations/items.ts` (`ITEM_LIMITS`: title 200, description 2,000, content 100,000, URL 2,000, language 50, tag 50 characters, at most 20 tags); `changePassword` rate limited 5/15m per user after validation and before the DB lookup (`rateLimited` result shown as a toast via `useRateLimitToast`); sidebar folder list uses new `getSidebarFolders` (one `_count` of items per folder instead of `getFolders`' `groupBy` counts and cover subquery); item details return `hasFile` instead of the R2 key; `add_item_indexes` migration (`fileUrl`, `[userId, updatedAt]`, `[userId, itemTypeId]`, dev branch only, needs `prisma migrate deploy` in production); tests for the limits, `getSidebarFolders`, `hasFile` and `changePassword` (328 tests); the old `@@index([userId])` on items is now redundant but kept; upload size signing (#1) and lazy copy text/pagination (#2) from the audit are still open
+- Collection Create — the top bar's "New Collection" button (previously display only) opens `NewCollectionDialog` (`src/components/collections/NewCollectionDialog.tsx`, shadcn Dialog, form remounted on every open, reuses `ItemFormField`) with name (required) and description (optional); `createCollection(data)` server action in `src/actions/collections.ts` validates with `collectionSchema` (`src/lib/validations/collections.ts`: trimmed name, blank description → null, `COLLECTION_LIMITS` name 100 / description 2,000 characters), checks the session and returns `{ success, data, error, fieldErrors }` (`CollectionResult` in `src/types/collections.ts`); `createCollection(userId, data)` query in `src/lib/db/collections.ts`; Create disabled until a name is entered, Sonner toast on success/failure, inline field errors, dialog can't be dismissed mid-save, `router.refresh()` after save; `getRecentCollections`, `getSidebarCollections` and `getCollectionStats` now take the session user's id instead of `DEMO_USER_EMAIL` (dashboard components redirect to `/sign-in` without a session, the sidebar list renders nothing); server action, not an API route, since no client fetch is needed; tests for the schema, queries and action (345 tests); no migration; collection names aren't unique and the free-tier limit isn't enforced; dashboard item stats still use `DEMO_USER_EMAIL`, so "Items" and "Collections" counts come from different users for anyone but the demo user (follow-up fix); not checked in the browser yet
