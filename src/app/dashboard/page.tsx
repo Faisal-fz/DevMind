@@ -2,9 +2,8 @@ import { Suspense } from "react";
 import { Clock } from "lucide-react";
 import StatsCards, { StatsCardsSkeleton } from "@/components/dashboard/StatsCards";
 import DashboardSection from "@/components/dashboard/DashboardSection";
-import RecentCollections, {
-  RecentCollectionsSkeleton,
-} from "@/components/dashboard/RecentCollections";
+import { CollectionGridSkeleton } from "@/components/collections/CollectionGrid";
+import RecentCollections from "@/components/dashboard/RecentCollections";
 import PinnedItems from "@/components/dashboard/PinnedItems";
 import RecentItems, { RecentItemsSkeleton } from "@/components/dashboard/RecentItems";
 
@@ -21,7 +20,7 @@ export default function DashboardPage() {
       </Suspense>
 
       <DashboardSection title="Collections" viewAllHref="/collections">
-        <Suspense fallback={<RecentCollectionsSkeleton />}>
+        <Suspense fallback={<CollectionGridSkeleton />}>
           <RecentCollections />
         </Suspense>
       </DashboardSection>

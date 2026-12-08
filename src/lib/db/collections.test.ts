@@ -4,22 +4,29 @@ const mocks = vi.hoisted(() => ({
   collectionFindMany: vi.fn(),
   collectionCount: vi.fn(),
   collectionCreate: vi.fn(),
+  collectionFindFirst: vi.fn(),
+  getCollectionItems: vi.fn(),
 }));
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     collection: {
       findMany: mocks.collectionFindMany,
+      findFirst: mocks.collectionFindFirst,
       count: mocks.collectionCount,
       create: mocks.collectionCreate,
     },
   },
 }));
 
+vi.mock("@/lib/db/items", () => ({ getCollectionItems: mocks.getCollectionItems }));
+
 import {
   areUserCollections,
   createCollection,
+  getCollectionDetail,
   getCollectionOptions,
+  getCollections,
   getCollectionStats,
   getRecentCollections,
   getSidebarCollections,
@@ -59,6 +66,51 @@ describe("getRecentCollections", () => {
         ],
       },
     ]);
+  });
+});
+
+describe("getCollections", () => {
+  it("loads all of the user's collections, favorites first then by name", async () => {
+    mocks.collectionFindMany.mockResolvedValue([row]);
+
+    const result = await getCollections("user-1");
+
+    const args = mocks.collectionFindMany.mock.calls[0][0];
+    expect(args.where).toEqual({ userId: "user-1" });
+    expect(args.orderBy).toEqual([{ isFavorite: "desc" }, { name: "asc" }]);
+    expect(args).not.toHaveProperty("take");
+    expect(result).toEqual([expect.objectContaining({ id: "col-1", itemCount: 3 })]);
+  });
+
+  it("returns an empty list when the user has no collections", async () => {
+    mocks.collectionFindMany.mockResolvedValue([]);
+
+    expect(await getCollections("user-1")).toEqual([]);
+  });
+});
+
+describe("getCollectionDetail", () => {
+  const collection = { id: "col-1", name: "React", description: "Hooks", isFavorite: true };
+
+  it("returns the user's collection with its items", async () => {
+    const items = [{ id: "item-1", title: "useAuth" }];
+    mocks.collectionFindFirst.mockResolvedValue(collection);
+    mocks.getCollectionItems.mockResolvedValue(items);
+
+    const result = await getCollectionDetail("user-1", "col-1");
+
+    expect(mocks.collectionFindFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: "col-1", userId: "user-1" } }),
+    );
+    expect(mocks.getCollectionItems).toHaveBeenCalledWith("user-1", "col-1");
+    expect(result).toEqual({ ...collection, items });
+  });
+
+  it("returns null without loading items when the collection is missing or another user's", async () => {
+    mocks.collectionFindFirst.mockResolvedValue(null);
+
+    expect(await getCollectionDetail("user-1", "col-other")).toBeNull();
+    expect(mocks.getCollectionItems).not.toHaveBeenCalled();
   });
 });
 

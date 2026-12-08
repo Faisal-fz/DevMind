@@ -1,18 +1,30 @@
-# Current Feature
+# Current Feature: Collection Pages
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-Completed
+In Progress
 
 ## Goals
 
 <!-- Goals & requirements -->
 
+- `/collections` page lists all of the session user's collections using the existing `CollectionCard` (same card as the dashboard's recent collections), in a responsive grid with an empty state and skeleton
+- `/collections/[id]` page shows the collection's name, description and item count, then the items in that collection using the existing `ItemCard` (clicking opens the item drawer); empty state and skeleton
+- Collection detail is owner-scoped: unknown ids or collections owned by another user 404
+- Both pages use the `AppShell` layout, and `/collections/:path*` is added to the proxy matcher so signed-out users are redirected to `/sign-in`
+- Sidebar "View all collections" links to `/collections`; all collection cards (dashboard, `/collections`) and sidebar collection entries link to `/collections/[id]`
+- New owner-scoped queries in `src/lib/db/collections.ts` (e.g. `getCollections(userId)` and `getCollectionDetail(userId, collectionId)` plus its items), with Vitest tests
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- The links already exist in `CollectionCard` (`/collections/${id}`) and `SidebarCollectionList` (`/collections` and `/collections/${id}`); only the pages are missing, so those links currently 404
+- Reuse `toItemSummary` and the existing items list/grid components rather than new card variants; follow the `/folders/[id]` and `/items/[type]` page patterns (params read inside Suspense, per-page titles)
+- Item order in a collection: pinned first, then most recently updated (same as `getItemsByType`)
+- Out of scope: editing, deleting or favoriting collections from these pages, and pagination (deferred, see memory)
 
 
 ## History
