@@ -6,6 +6,15 @@ export interface CollectionInfo {
   isFavorite: boolean;
 }
 
+// A collection as the item forms' collection picker lists it
+export type CollectionOption = Pick<CollectionInfo, "id" | "name">;
+
+export interface CollectionOptionsResult {
+  success: boolean;
+  data?: CollectionOption[];
+  error?: string;
+}
+
 export type CollectionField = "name" | "description";
 
 export interface CollectionResult {

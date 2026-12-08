@@ -35,6 +35,31 @@ describe("updateItemSchema", () => {
     expect(data.language).toBeUndefined();
   });
 
+  it("trims collection ids, removes duplicates and leaves a missing list undefined", () => {
+    const data = updateItemSchema.parse({ ...valid, collectionIds: [" col-1 ", "col-2", "col-1"] });
+
+    expect(data.collectionIds).toEqual(["col-1", "col-2"]);
+    expect(updateItemSchema.parse({ ...valid, collectionIds: [] }).collectionIds).toEqual([]);
+    expect(updateItemSchema.parse(valid).collectionIds).toBeUndefined();
+  });
+
+  it("rejects blank collection ids and more than the collection limit", () => {
+    const blank = updateItemSchema.safeParse({ ...valid, collectionIds: [""] });
+    const tooMany = updateItemSchema.safeParse({
+      ...valid,
+      collectionIds: Array.from({ length: ITEM_LIMITS.collections + 1 }, (_, i) => `col-${i}`),
+    });
+
+    expect(blank.error?.issues[0]).toMatchObject({
+      path: ["collectionIds", 0],
+      message: "Choose a valid collection",
+    });
+    expect(tooMany.error?.issues[0]).toMatchObject({
+      path: ["collectionIds"],
+      message: "Add to up to 50 collections",
+    });
+  });
+
   it("trims the folder id, saves a blank one as null and leaves a missing one undefined", () => {
     expect(updateItemSchema.parse({ ...valid, folderId: " folder-1 " }).folderId).toBe("folder-1");
     expect(updateItemSchema.parse({ ...valid, folderId: "  " }).folderId).toBeNull();

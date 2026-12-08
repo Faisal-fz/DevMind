@@ -11,6 +11,7 @@ import {
   type ItemFileData,
 } from "@/lib/db/items";
 import { isUserFolder } from "@/lib/db/folders";
+import { areUserCollections } from "@/lib/db/collections";
 import { GENERIC_ERROR, SIGNED_OUT_ERROR } from "@/lib/constants/errors";
 import { deleteFilesQuietly, getFileInfo } from "@/lib/r2";
 import {
@@ -43,6 +44,14 @@ const FOLDER_NOT_FOUND_RESULT = {
   fieldErrors: { folderId: FOLDER_NOT_FOUND_ERROR },
 } satisfies UpdateItemResult & CreateItemResult;
 
+const COLLECTION_NOT_FOUND_ERROR = "One of these collections no longer exists. Choose again.";
+
+const COLLECTION_NOT_FOUND_RESULT = {
+  success: false,
+  error: COLLECTION_NOT_FOUND_ERROR,
+  fieldErrors: { collectionIds: COLLECTION_NOT_FOUND_ERROR },
+} satisfies UpdateItemResult & CreateItemResult;
+
 const UPDATE_ITEM_FIELDS: readonly PropertyKey[] = [
   "title",
   "description",
@@ -51,6 +60,7 @@ const UPDATE_ITEM_FIELDS: readonly PropertyKey[] = [
   "language",
   "tags",
   "folderId",
+  "collectionIds",
 ];
 
 const CREATE_ITEM_FIELDS: readonly PropertyKey[] = [...UPDATE_ITEM_FIELDS, "type"];
@@ -111,6 +121,14 @@ async function isAllowedFolder(
   return !folderId || isUserFolder(userId, folderId);
 }
 
+// Collection ids from the client must all be the user's; leaving them out is always fine
+async function areAllowedCollections(
+  userId: string,
+  collectionIds: string[] | undefined,
+): Promise<boolean> {
+  return !collectionIds || areUserCollections(userId, collectionIds);
+}
+
 export async function createItem(data: unknown): Promise<CreateItemResult> {
   const parsed = createItemSchema.safeParse(data);
   if (!parsed.success) {
@@ -140,6 +158,11 @@ export async function createItem(data: unknown): Promise<CreateItemResult> {
     if (!(await isAllowedFolder(userId, parsed.data.folderId))) {
       if (file) await deleteFilesQuietly([file.key]);
       return FOLDER_NOT_FOUND_RESULT;
+    }
+
+    if (!(await areAllowedCollections(userId, parsed.data.collectionIds))) {
+      if (file) await deleteFilesQuietly([file.key]);
+      return COLLECTION_NOT_FOUND_RESULT;
     }
 
     const item = await createItemQuery(userId, parsed.data, file);
@@ -172,6 +195,9 @@ export async function updateItem(itemId: string, data: unknown): Promise<UpdateI
 
   try {
     if (!(await isAllowedFolder(userId, parsed.data.folderId))) return FOLDER_NOT_FOUND_RESULT;
+    if (!(await areAllowedCollections(userId, parsed.data.collectionIds))) {
+      return COLLECTION_NOT_FOUND_RESULT;
+    }
     const item = await updateItemQuery(userId, itemId, parsed.data);
     if (!item) return { success: false, error: NOT_FOUND_ERROR };
     return { success: true, data: toItemDetailData(item) };

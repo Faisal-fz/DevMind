@@ -1,7 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import type { CollectionData } from "@/lib/validations/collections";
-import type { CollectionInfo } from "@/types/collections";
+import type { CollectionInfo, CollectionOption } from "@/types/collections";
 
 const RECENT_COLLECTIONS_LIMIT = 6;
 const SIDEBAR_RECENT_COLLECTIONS_LIMIT = 5;
@@ -107,6 +107,23 @@ export async function getCollectionStats(userId: string): Promise<CollectionStat
   ]);
 
   return { collections, favoriteCollections };
+}
+
+// The user's collections for the collection picker in the new item dialog and the drawer
+export async function getCollectionOptions(userId: string): Promise<CollectionOption[]> {
+  return prisma.collection.findMany({
+    where: { userId },
+    orderBy: [{ isFavorite: "desc" }, { name: "asc" }],
+    select: { id: true, name: true },
+  });
+}
+
+// Whether every id is one of the user's collections, before adding an item to them.
+// Expects ids without duplicates (the item schemas remove them).
+export async function areUserCollections(userId: string, collectionIds: string[]): Promise<boolean> {
+  if (collectionIds.length === 0) return true;
+  const count = await prisma.collection.count({ where: { id: { in: collectionIds }, userId } });
+  return count === collectionIds.length;
 }
 
 export async function createCollection(

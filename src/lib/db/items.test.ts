@@ -257,6 +257,48 @@ describe("updateItem", () => {
     expect(updateCall().data.folder).toBeUndefined();
   });
 
+  it("replaces the item's collections, keeping links that stay selected", async () => {
+    mocks.findFirst.mockResolvedValue({ itemType: { name: "snippet" } });
+    mocks.update.mockResolvedValue(row);
+
+    await updateItem("user-1", "item-1", { ...data, collectionIds: ["col-1", "col-2"] });
+
+    expect(updateCall().data.collections).toEqual({
+      deleteMany: { collectionId: { notIn: ["col-1", "col-2"] } },
+      connectOrCreate: [
+        {
+          where: { itemId_collectionId: { itemId: "item-1", collectionId: "col-1" } },
+          create: { collection: { connect: { id: "col-1" } } },
+        },
+        {
+          where: { itemId_collectionId: { itemId: "item-1", collectionId: "col-2" } },
+          create: { collection: { connect: { id: "col-2" } } },
+        },
+      ],
+    });
+  });
+
+  it("removes the item from every collection for an empty list", async () => {
+    mocks.findFirst.mockResolvedValue({ itemType: { name: "image" } });
+    mocks.update.mockResolvedValue(row);
+
+    await updateItem("user-1", "item-1", { ...data, collectionIds: [] });
+
+    expect(updateCall().data.collections).toEqual({
+      deleteMany: { collectionId: { notIn: [] } },
+      connectOrCreate: [],
+    });
+  });
+
+  it("leaves the collections alone when no collection ids are given", async () => {
+    mocks.findFirst.mockResolvedValue({ itemType: { name: "snippet" } });
+    mocks.update.mockResolvedValue(row);
+
+    await updateItem("user-1", "item-1", data);
+
+    expect(updateCall().data.collections).toBeUndefined();
+  });
+
   it("returns the updated item flattened like getItemDetail", async () => {
     mocks.findFirst.mockResolvedValue({ itemType: { name: "snippet" } });
     mocks.update.mockResolvedValue(row);
@@ -374,6 +416,29 @@ describe("createItem", () => {
       url: null,
       tags: { connectOrCreate: [] },
     });
+  });
+
+  it("links the item to the chosen collections", async () => {
+    mocks.findFirstType.mockResolvedValue({ id: "type-snippet" });
+    mocks.create.mockResolvedValue(row);
+
+    await createItem("user-1", { ...data, collectionIds: ["col-1", "col-2"] });
+
+    expect(createCall().data.collections).toEqual({
+      create: [
+        { collection: { connect: { id: "col-1" } } },
+        { collection: { connect: { id: "col-2" } } },
+      ],
+    });
+  });
+
+  it("creates no collection links when none are chosen", async () => {
+    mocks.findFirstType.mockResolvedValue({ id: "type-snippet" });
+    mocks.create.mockResolvedValue(row);
+
+    await createItem("user-1", data);
+
+    expect(createCall().data.collections).toEqual({ create: [] });
   });
 
   it("returns the created item flattened like getItemDetail", async () => {

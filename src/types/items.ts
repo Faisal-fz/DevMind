@@ -13,7 +13,8 @@ export type UpdateItemField =
   | "url"
   | "language"
   | "tags"
-  | "folderId";
+  | "folderId"
+  | "collectionIds";
 
 export interface UpdateItemResult {
   success: boolean;

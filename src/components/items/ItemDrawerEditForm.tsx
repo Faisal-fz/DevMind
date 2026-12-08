@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import ItemFormField from "@/components/items/ItemFormField";
 import { ItemDrawerMeta } from "@/components/items/ItemDrawerDetails";
 import FolderSelect from "@/components/folders/FolderSelect";
+import CollectionSelect from "@/components/collections/CollectionSelect";
 import CodeEditor from "@/components/shared/CodeEditor";
 import MarkdownEditor from "@/components/shared/MarkdownEditor";
 import {
@@ -21,6 +22,7 @@ import {
 } from "@/lib/constants/item-types";
 import { isFolderItemType } from "@/lib/constants/folders";
 import { useFolderOptions } from "@/hooks/use-folder-options";
+import { useCollectionOptions } from "@/hooks/use-collection-options";
 import { parseTagsInput, type UpdateItemInput } from "@/lib/validations/items";
 import type { ItemDetailData, UpdateItemResult } from "@/types/items";
 
@@ -41,6 +43,7 @@ interface FormValues {
   tags: string;
   // "" for no folder
   folderId: string;
+  collectionIds: string[];
 }
 
 function toFormValues(item: ItemDetailData): FormValues {
@@ -52,6 +55,7 @@ function toFormValues(item: ItemDetailData): FormValues {
     language: item.language ?? "",
     tags: item.tags.join(", "),
     folderId: item.folder?.id ?? "",
+    collectionIds: item.collections.map((collection) => collection.id),
   };
 }
 
@@ -64,6 +68,7 @@ function toPayload(typeName: string, values: FormValues): UpdateItemInput {
     language: hasLanguageField(typeName) ? values.language : undefined,
     url: hasUrlField(typeName) ? values.url : undefined,
     folderId: isFolderItemType(typeName) ? values.folderId : undefined,
+    collectionIds: values.collectionIds,
     tags: parseTagsInput(values.tags),
   };
 }
@@ -75,8 +80,9 @@ export default function ItemDrawerEditForm({ item, onCancel, onSaved }: ItemDraw
   const [isPending, startTransition] = useTransition();
   const canHaveFolder = isFolderItemType(item.typeName);
   const folderOptions = useFolderOptions(canHaveFolder);
+  const collectionOptions = useCollectionOptions();
 
-  function setValue(field: keyof FormValues, value: string) {
+  function setValue(field: Exclude<keyof FormValues, "collectionIds">, value: string) {
     setValues((current) => ({ ...current, [field]: value }));
   }
 
@@ -207,6 +213,25 @@ export default function ItemDrawerEditForm({ item, onCancel, onSaved }: ItemDraw
               placeholder="react, hooks"
               value={values.tags}
               onChange={(event) => setValue("tags", event.target.value)}
+            />
+          )}
+        </ItemFormField>
+
+        <ItemFormField
+          label="Collections"
+          error={fieldErrors.collectionIds}
+          hint={collectionOptions.error ?? undefined}
+        >
+          {(props) => (
+            <CollectionSelect
+              {...props}
+              value={values.collectionIds}
+              onChange={(collectionIds) =>
+                setValues((current) => ({ ...current, collectionIds }))
+              }
+              collections={collectionOptions.collections}
+              current={item.collections}
+              disabled={isPending}
             />
           )}
         </ItemFormField>

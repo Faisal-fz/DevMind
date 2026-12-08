@@ -3,17 +3,51 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   auth: vi.fn(),
   createCollectionQuery: vi.fn(),
+  getCollectionOptionsQuery: vi.fn(),
 }));
 
 vi.mock("@/auth", () => ({ auth: mocks.auth }));
-vi.mock("@/lib/db/collections", () => ({ createCollection: mocks.createCollectionQuery }));
+vi.mock("@/lib/db/collections", () => ({
+  createCollection: mocks.createCollectionQuery,
+  getCollectionOptions: mocks.getCollectionOptionsQuery,
+}));
 
-import { createCollection } from "./collections";
+import { createCollection, getCollectionOptions } from "./collections";
 
 const collection = { id: "col-1", name: "React", description: "Hooks", isFavorite: false };
 
 beforeEach(() => {
   mocks.auth.mockResolvedValue({ user: { id: "user-1" } });
+});
+
+describe("getCollectionOptions", () => {
+  it("returns an error when signed out", async () => {
+    mocks.auth.mockResolvedValue(null);
+
+    await expect(getCollectionOptions()).resolves.toEqual({
+      success: false,
+      error: "Your session has expired. Please sign in again.",
+    });
+    expect(mocks.getCollectionOptionsQuery).not.toHaveBeenCalled();
+  });
+
+  it("returns the session user's collections", async () => {
+    const options = [{ id: "col-1", name: "React" }];
+    mocks.getCollectionOptionsQuery.mockResolvedValue(options);
+
+    await expect(getCollectionOptions()).resolves.toEqual({ success: true, data: options });
+    expect(mocks.getCollectionOptionsQuery).toHaveBeenCalledWith("user-1");
+  });
+
+  it("returns a generic error when the database fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.getCollectionOptionsQuery.mockRejectedValue(new Error("db down"));
+
+    await expect(getCollectionOptions()).resolves.toEqual({
+      success: false,
+      error: "Something went wrong. Please try again.",
+    });
+  });
 });
 
 describe("createCollection", () => {

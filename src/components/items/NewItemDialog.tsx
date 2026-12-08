@@ -21,6 +21,7 @@ import ItemFormField from "@/components/items/ItemFormField";
 import ItemTypeSelector from "@/components/items/ItemTypeSelector";
 import FileUpload from "@/components/items/FileUpload";
 import FolderSelect from "@/components/folders/FolderSelect";
+import CollectionSelect from "@/components/collections/CollectionSelect";
 import CodeEditor from "@/components/shared/CodeEditor";
 import MarkdownEditor from "@/components/shared/MarkdownEditor";
 import {
@@ -31,6 +32,7 @@ import {
   type CreatableItemType,
 } from "@/lib/constants/item-types";
 import { useFolderOptions } from "@/hooks/use-folder-options";
+import { useCollectionOptions } from "@/hooks/use-collection-options";
 import { UploadError, uploadFile } from "@/lib/upload-file";
 import { isUploadItemType, resolveUploadContentType, validateUpload } from "@/lib/uploads";
 import { parseTagsInput, type CreateItemInput } from "@/lib/validations/items";
@@ -48,6 +50,7 @@ interface FormValues {
   tags: string;
   // "" for no folder
   folderId: string;
+  collectionIds: string[];
 }
 
 const EMPTY_VALUES: FormValues = {
@@ -58,6 +61,7 @@ const EMPTY_VALUES: FormValues = {
   language: "",
   tags: "",
   folderId: "",
+  collectionIds: [],
 };
 
 interface UploadedFile {
@@ -81,6 +85,7 @@ function toPayload(
     fileKey: uploaded?.key,
     fileName: uploaded?.name,
     folderId: isUploadItemType(type) ? values.folderId : undefined,
+    collectionIds: values.collectionIds,
     tags: parseTagsInput(values.tags),
   };
 }
@@ -130,9 +135,10 @@ function NewItemForm({
   const uploadType = isUploadItemType(type) ? type : null;
   // Only files and images go in folders, so load them once one of those is chosen
   const folderOptions = useFolderOptions(uploadType !== null);
+  const collectionOptions = useCollectionOptions();
   const fileError = fieldErrors.file ?? getFileError(type, file) ?? undefined;
 
-  function setValue(field: keyof FormValues, value: string) {
+  function setValue(field: Exclude<keyof FormValues, "collectionIds">, value: string) {
     setValues((current) => ({ ...current, [field]: value }));
   }
 
@@ -300,6 +306,24 @@ function NewItemForm({
               placeholder="react, hooks"
               value={values.tags}
               onChange={(event) => setValue("tags", event.target.value)}
+            />
+          )}
+        </ItemFormField>
+
+        <ItemFormField
+          label="Collections"
+          error={fieldErrors.collectionIds}
+          hint={collectionOptions.error ?? undefined}
+        >
+          {(props) => (
+            <CollectionSelect
+              {...props}
+              value={values.collectionIds}
+              onChange={(collectionIds) =>
+                setValues((current) => ({ ...current, collectionIds }))
+              }
+              collections={collectionOptions.collections}
+              disabled={isPending}
             />
           )}
         </ItemFormField>
