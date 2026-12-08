@@ -1,5 +1,7 @@
 import { FolderOpen, FolderHeart, Layers, Star, type LucideIcon } from "lucide-react";
+import { redirect } from "next/navigation";
 import { connection } from "next/server";
+import { auth } from "@/auth";
 import { getCollectionStats } from "@/lib/db/collections";
 import { getItemStats } from "@/lib/db/items";
 
@@ -13,8 +15,16 @@ const GRID_CLASS = "grid grid-cols-2 gap-4 lg:grid-cols-4";
 const SKELETON_COUNT = 4;
 
 export default async function StatsCards() {
+  // auth() uses crypto before reading cookies, so opt into request-time rendering first
   await connection();
-  const [itemStats, collectionStats] = await Promise.all([getItemStats(), getCollectionStats()]);
+  const session = await auth();
+  const userId = session?.user?.id;
+  if (!userId) redirect("/sign-in?callbackUrl=/dashboard");
+
+  const [itemStats, collectionStats] = await Promise.all([
+    getItemStats(),
+    getCollectionStats(userId),
+  ]);
 
   const cards: StatCard[] = [
     { label: "Items", value: itemStats.items, icon: Layers },
