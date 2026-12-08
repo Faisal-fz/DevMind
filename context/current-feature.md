@@ -1,18 +1,34 @@
-# Current Feature
+# Current Feature: Collection Actions (Edit, Delete, Favorite)
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-Completed
+In Progress
 
 ## Goals
 
 <!-- Goals & requirements -->
 
+- `/collections/[id]` header shows Favorite (star), Edit and Delete buttons
+- Favorite is a button/icon only for now (shows the current `isFavorite` state, no toggle action yet)
+- Edit opens a modal to edit the collection's metadata (name, description), prefilled with current values; saves via an `updateCollection` server action, Sonner toast, `router.refresh()`
+- Delete opens a confirmation dialog naming the collection; confirming calls a `deleteCollection` server action that deletes only the collection — items are NOT deleted, they're just removed from it (`ItemCollection` rows cascade), then redirects to `/collections` with a toast
+- Collection cards on `/collections` and the dashboard get a 3-dots (`Ellipsis`) button that opens a dropdown with Edit, Delete and Favorite (Favorite display only, like on the detail page)
+- Clicking anywhere else on the card still navigates to the collection page; the 3-dots button and dropdown must not trigger navigation
+- Owner-scoped queries (`updateCollection`, `deleteCollection` in `src/lib/db/collections.ts`) and session-checked actions returning `{ success, data, error, fieldErrors }`
+- Vitest tests for the new actions and queries
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- Reuse `collectionSchema` / `COLLECTION_LIMITS` from `src/lib/validations/collections.ts` for edit validation
+- Follow the folder patterns: `FolderDialog` (shared create/edit dialog) and `DeleteFolderDialog`; consider making `NewCollectionDialog` handle edit too or extracting a shared form
+- `CollectionCard` (`src/components/dashboard/CollectionCard.tsx`) is currently one server-rendered `<Link>`; the menu needs a client component sitting above the link (e.g. `::after` overlay pattern like `ItemCardButton`, menu button `relative z-10`) so buttons aren't nested inside an anchor
+- Uses the existing shadcn `dropdown-menu`, `dialog` and `alert-dialog`
+- Edit/delete from a card should refresh the list in place (no redirect)
+- Don't implement favorite toggling — that comes later
 
 
 ## History

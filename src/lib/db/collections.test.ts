@@ -5,6 +5,8 @@ const mocks = vi.hoisted(() => ({
   collectionCount: vi.fn(),
   collectionCreate: vi.fn(),
   collectionFindFirst: vi.fn(),
+  collectionUpdateMany: vi.fn(),
+  collectionDeleteMany: vi.fn(),
   getCollectionItems: vi.fn(),
 }));
 
@@ -15,6 +17,8 @@ vi.mock("@/lib/prisma", () => ({
       findFirst: mocks.collectionFindFirst,
       count: mocks.collectionCount,
       create: mocks.collectionCreate,
+      updateMany: mocks.collectionUpdateMany,
+      deleteMany: mocks.collectionDeleteMany,
     },
   },
 }));
@@ -24,12 +28,14 @@ vi.mock("@/lib/db/items", () => ({ getCollectionItems: mocks.getCollectionItems 
 import {
   areUserCollections,
   createCollection,
+  deleteCollection,
   getCollectionDetail,
   getCollectionOptions,
   getCollections,
   getCollectionStats,
   getRecentCollections,
   getSidebarCollections,
+  updateCollection,
 } from "./collections";
 
 const row = {
@@ -196,5 +202,49 @@ describe("createCollection", () => {
       data: { name: "Python", description: "Scripts", user: { connect: { id: "user-1" } } },
       select: { id: true, name: true, description: true, isFavorite: true },
     });
+  });
+});
+
+describe("updateCollection", () => {
+  const data = { name: "Python", description: null };
+
+  it("updates the user's collection and returns it", async () => {
+    const updated = { id: "col-1", name: "Python", description: null, isFavorite: true };
+    mocks.collectionUpdateMany.mockResolvedValue({ count: 1 });
+    mocks.collectionFindFirst.mockResolvedValue(updated);
+
+    await expect(updateCollection("user-1", "col-1", data)).resolves.toEqual(updated);
+    expect(mocks.collectionUpdateMany).toHaveBeenCalledWith({
+      where: { id: "col-1", userId: "user-1" },
+      data: { name: "Python", description: null },
+    });
+    expect(mocks.collectionFindFirst).toHaveBeenCalledWith({
+      where: { id: "col-1", userId: "user-1" },
+      select: { id: true, name: true, description: true, isFavorite: true },
+    });
+  });
+
+  it("returns null when the collection is missing or another user's", async () => {
+    mocks.collectionUpdateMany.mockResolvedValue({ count: 0 });
+
+    await expect(updateCollection("user-1", "col-9", data)).resolves.toBeNull();
+    expect(mocks.collectionFindFirst).not.toHaveBeenCalled();
+  });
+});
+
+describe("deleteCollection", () => {
+  it("deletes only the user's collection", async () => {
+    mocks.collectionDeleteMany.mockResolvedValue({ count: 1 });
+
+    await expect(deleteCollection("user-1", "col-1")).resolves.toBe(true);
+    expect(mocks.collectionDeleteMany).toHaveBeenCalledWith({
+      where: { id: "col-1", userId: "user-1" },
+    });
+  });
+
+  it("returns false when nothing was deleted", async () => {
+    mocks.collectionDeleteMany.mockResolvedValue({ count: 0 });
+
+    await expect(deleteCollection("user-1", "col-9")).resolves.toBe(false);
   });
 });

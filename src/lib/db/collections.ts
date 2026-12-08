@@ -47,6 +47,13 @@ function summarizeTypes(itemTypes: { id: string; name: string }[]): CollectionIt
   );
 }
 
+const COLLECTION_INFO_SELECT = {
+  id: true,
+  name: true,
+  description: true,
+  isFavorite: true,
+} satisfies Prisma.CollectionSelect;
+
 const COLLECTION_SUMMARY_SELECT = {
   id: true,
   name: true,
@@ -123,7 +130,7 @@ export async function getCollectionDetail(
 ): Promise<CollectionDetail | null> {
   const collection = await prisma.collection.findFirst({
     where: { id: collectionId, userId },
-    select: { id: true, name: true, description: true, isFavorite: true },
+    select: COLLECTION_INFO_SELECT,
   });
   if (!collection) return null;
 
@@ -163,6 +170,29 @@ export async function createCollection(
 ): Promise<CollectionInfo> {
   return prisma.collection.create({
     data: { name: data.name, description: data.description, user: { connect: { id: userId } } },
-    select: { id: true, name: true, description: true, isFavorite: true },
+    select: COLLECTION_INFO_SELECT,
   });
+}
+
+// Scoped to the owner; returns null when the collection doesn't exist or isn't the user's
+export async function updateCollection(
+  userId: string,
+  collectionId: string,
+  data: CollectionData,
+): Promise<CollectionInfo | null> {
+  const { count } = await prisma.collection.updateMany({
+    where: { id: collectionId, userId },
+    data: { name: data.name, description: data.description },
+  });
+  if (count === 0) return null;
+  return prisma.collection.findFirst({
+    where: { id: collectionId, userId },
+    select: COLLECTION_INFO_SELECT,
+  });
+}
+
+// Deletes only the collection: its item links cascade, the items themselves stay
+export async function deleteCollection(userId: string, collectionId: string): Promise<boolean> {
+  const { count } = await prisma.collection.deleteMany({ where: { id: collectionId, userId } });
+  return count > 0;
 }

@@ -23,3 +23,9 @@ export interface CollectionResult {
   error?: string;
   fieldErrors?: Partial<Record<CollectionField, string>>;
 }
+
+export interface DeleteCollectionResult {
+  success: boolean;
+  data?: { id: string };
+  error?: string;
+}
