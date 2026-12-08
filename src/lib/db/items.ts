@@ -111,6 +111,20 @@ export async function getItemsByType(
   return items.map(toItemSummary);
 }
 
+// Items in one of the user's collections, in the same order as getItemsByType
+export async function getCollectionItems(
+  userId: string,
+  collectionId: string,
+): Promise<ItemSummary[]> {
+  const items = await prisma.item.findMany({
+    where: { userId, collections: { some: { collectionId } } },
+    orderBy: [{ isPinned: "desc" }, { updatedAt: "desc" }],
+    select: ITEM_SUMMARY_SELECT,
+  });
+
+  return items.map(toItemSummary);
+}
+
 export interface FileListItem {
   id: string;
   title: string;

@@ -29,6 +29,7 @@ vi.mock("@/lib/prisma", () => ({
 import {
   createItem,
   deleteItem,
+  getCollectionItems,
   getFileItems,
   getItemDetail,
   getItemFile,
@@ -720,6 +721,39 @@ describe("getItemsByType", () => {
         where: { userId: "user-1", itemType: { name: "image", isSystem: true }, folderId: null },
       }),
     );
+  });
+});
+
+describe("getCollectionItems", () => {
+  it("loads the user's items in the collection, pinned first then most recently updated", async () => {
+    mocks.findMany.mockResolvedValue([
+      {
+        id: "item-1",
+        title: "useAuth Hook",
+        description: null,
+        isFavorite: false,
+        isPinned: true,
+        updatedAt,
+        contentType: "TEXT",
+        content: "code",
+        url: null,
+        fileUrl: null,
+        itemType: { name: "snippet" },
+        tags: [{ name: "react" }],
+      },
+    ]);
+
+    const result = await getCollectionItems("user-1", "col-1");
+
+    expect(mocks.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId: "user-1", collections: { some: { collectionId: "col-1" } } },
+        orderBy: [{ isPinned: "desc" }, { updatedAt: "desc" }],
+      }),
+    );
+    expect(result).toEqual([
+      expect.objectContaining({ id: "item-1", typeName: "snippet", tags: ["react"], copyText: "code" }),
+    ]);
   });
 });
 

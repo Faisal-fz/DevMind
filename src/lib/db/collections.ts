@@ -1,5 +1,6 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { getCollectionItems, type ItemSummary } from "@/lib/db/items";
 import type { CollectionData } from "@/lib/validations/collections";
 import type { CollectionInfo, CollectionOption } from "@/types/collections";
 
@@ -98,6 +99,36 @@ export async function getSidebarCollections(userId: string): Promise<SidebarColl
     favorites: favorites.map(toCollectionSummary),
     recent: recent.map(toCollectionSummary),
   };
+}
+
+// Every collection for the /collections page: favorites first, then by name
+export async function getCollections(userId: string): Promise<CollectionSummary[]> {
+  const collections = await prisma.collection.findMany({
+    where: { userId },
+    orderBy: [{ isFavorite: "desc" }, { name: "asc" }],
+    select: COLLECTION_SUMMARY_SELECT,
+  });
+
+  return collections.map(toCollectionSummary);
+}
+
+export interface CollectionDetail extends CollectionInfo {
+  items: ItemSummary[];
+}
+
+// One of the user's collections with its items, or null if it's missing or another user's
+export async function getCollectionDetail(
+  userId: string,
+  collectionId: string,
+): Promise<CollectionDetail | null> {
+  const collection = await prisma.collection.findFirst({
+    where: { id: collectionId, userId },
+    select: { id: true, name: true, description: true, isFavorite: true },
+  });
+  if (!collection) return null;
+
+  const items = await getCollectionItems(userId, collectionId);
+  return { ...collection, items };
 }
 
 export async function getCollectionStats(userId: string): Promise<CollectionStats> {
