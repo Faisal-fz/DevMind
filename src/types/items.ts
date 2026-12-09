@@ -56,3 +56,10 @@ export interface ItemDetailResponse {
   data?: ItemDetailData;
   error?: string;
 }
+
+// What toggleItemPin returns: the stored value after the flip
+export interface TogglePinResult {
+  success: boolean;
+  data?: { isPinned: boolean };
+  error?: string;
+}

@@ -33,6 +33,7 @@ interface ItemDrawerProps {
   onItemUpdated: (item: ItemDetailData) => void;
   onItemDeleted: () => void;
   onFavoriteChange: (itemId: string, isFavorite: boolean) => void;
+  onPinChange: (itemId: string, isPinned: boolean) => void;
 }
 
 interface ItemDrawerBodyProps {
@@ -41,6 +42,7 @@ interface ItemDrawerBodyProps {
   onItemUpdated: (item: ItemDetailData) => void;
   onItemDeleted: () => void;
   onFavoriteChange: (itemId: string, isFavorite: boolean) => void;
+  onPinChange: (itemId: string, isPinned: boolean) => void;
 }
 
 export default function ItemDrawer({
@@ -51,6 +53,7 @@ export default function ItemDrawer({
   onItemUpdated,
   onItemDeleted,
   onFavoriteChange,
+  onPinChange,
 }: ItemDrawerProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -64,6 +67,7 @@ export default function ItemDrawer({
             onItemUpdated={onItemUpdated}
             onItemDeleted={onItemDeleted}
             onFavoriteChange={onFavoriteChange}
+            onPinChange={onPinChange}
           />
         ) : error ? (
           <ItemDrawerError message={error} />
@@ -81,6 +85,7 @@ function ItemDrawerBody({
   onItemUpdated,
   onItemDeleted,
   onFavoriteChange,
+  onPinChange,
 }: ItemDrawerBodyProps) {
   const [isEditing, setIsEditing] = useState(false);
   const typeName = isItemTypeName(item.typeName) ? item.typeName : null;
@@ -121,6 +126,7 @@ function ItemDrawerBody({
             onEdit={() => setIsEditing(true)}
             onDeleted={onItemDeleted}
             onFavoriteChange={onFavoriteChange}
+            onPinChange={onPinChange}
           />
           <ItemDrawerDetails item={item} onNavigate={onClose} />
         </>

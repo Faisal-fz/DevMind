@@ -503,6 +503,25 @@ export async function toggleItemFavorite(
   return count > 0 ? { isFavorite } : null;
 }
 
+// Flips the stored pin flag and keeps updatedAt, so pinning doesn't count as an edit
+export async function toggleItemPin(
+  userId: string,
+  itemId: string,
+): Promise<{ isPinned: boolean } | null> {
+  const item = await prisma.item.findFirst({
+    where: { id: itemId, userId },
+    select: { isPinned: true, updatedAt: true },
+  });
+  if (!item) return null;
+
+  const isPinned = !item.isPinned;
+  const { count } = await prisma.item.updateMany({
+    where: { id: itemId, userId },
+    data: { isPinned, updatedAt: item.updatedAt },
+  });
+  return count > 0 ? { isPinned } : null;
+}
+
 export interface ItemFile {
   key: string;
   fileName: string;

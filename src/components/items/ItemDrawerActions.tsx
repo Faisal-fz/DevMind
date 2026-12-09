@@ -5,8 +5,9 @@ import { toast } from "sonner";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import DeleteItemDialog from "@/components/items/DeleteItemDialog";
-import { toggleItemFavorite } from "@/actions/items";
+import { toggleItemFavorite, toggleItemPin } from "@/actions/items";
 import { useFavoriteToggle } from "@/hooks/use-favorite-toggle";
+import { usePinToggle } from "@/hooks/use-pin-toggle";
 import { getItemFileUrl } from "@/lib/uploads";
 import type { ItemDetailData } from "@/types/items";
 
@@ -15,6 +16,7 @@ interface ItemDrawerActionsProps {
   onEdit: () => void;
   onDeleted: () => void;
   onFavoriteChange: (itemId: string, isFavorite: boolean) => void;
+  onPinChange: (itemId: string, isPinned: boolean) => void;
 }
 
 // What Copy puts on the clipboard: the text, the link, or the file's download link
@@ -31,11 +33,17 @@ export default function ItemDrawerActions({
   onEdit,
   onDeleted,
   onFavoriteChange,
+  onPinChange,
 }: ItemDrawerActionsProps) {
   const { isFavorite, isPending, toggleFavorite } = useFavoriteToggle({
     isFavorite: item.isFavorite,
     toggle: () => toggleItemFavorite(item.id),
     onToggled: (stored) => onFavoriteChange(item.id, stored),
+  });
+  const { isPinned, isPending: isPinPending, togglePin } = usePinToggle({
+    isPinned: item.isPinned,
+    toggle: () => toggleItemPin(item.id),
+    onToggled: (stored) => onPinChange(item.id, stored),
   });
   const canCopy = item.contentType === "FILE" ? item.hasFile : Boolean(getCopyValue(item));
 
@@ -62,9 +70,9 @@ export default function ItemDrawerActions({
         <Star className={cn(isFavorite && "fill-yellow-400")} />
         Favorite
       </Button>
-      <Button variant="ghost" aria-pressed={item.isPinned}>
-        <Pin className={cn(item.isPinned && "fill-current")} />
-        {item.isPinned ? "Pinned" : "Pin"}
+      <Button variant="ghost" aria-pressed={isPinned} onClick={togglePin} disabled={isPinPending}>
+        <Pin className={cn(isPinned && "fill-current")} />
+        {isPinned ? "Pinned" : "Pin"}
       </Button>
       <Button variant="ghost" onClick={handleCopy} disabled={!canCopy}>
         <Copy />

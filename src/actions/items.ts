@@ -7,6 +7,7 @@ import {
   isFileKeyInUse,
   moveItemsToFolder as moveItemsToFolderQuery,
   toggleItemFavorite as toggleItemFavoriteQuery,
+  toggleItemPin as toggleItemPinQuery,
   updateItem as updateItemQuery,
   type ItemDetail,
   type ItemFileData,
@@ -29,6 +30,7 @@ import type {
   DeleteItemResult,
   ItemDetailData,
   MoveItemsResult,
+  TogglePinResult,
   UpdateItemField,
   UpdateItemResult,
 } from "@/types/items";
@@ -251,6 +253,23 @@ export async function toggleItemFavorite(itemId: string): Promise<ToggleFavorite
     return { success: true, data: result };
   } catch (error) {
     console.error("Toggle item favorite failed:", error);
+    return { success: false, error: GENERIC_ERROR };
+  }
+}
+
+export async function toggleItemPin(itemId: string): Promise<TogglePinResult> {
+  const session = await auth();
+  const userId = session?.user?.id;
+  if (!userId) return { success: false, error: SIGNED_OUT_ERROR };
+
+  if (!isValidItemId(itemId)) return { success: false, error: NOT_FOUND_ERROR };
+
+  try {
+    const result = await toggleItemPinQuery(userId, itemId);
+    if (!result) return { success: false, error: NOT_FOUND_ERROR };
+    return { success: true, data: result };
+  } catch (error) {
+    console.error("Toggle item pin failed:", error);
     return { success: false, error: GENERIC_ERROR };
   }
 }

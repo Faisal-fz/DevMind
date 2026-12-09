@@ -41,6 +41,7 @@ import {
   isFileKeyInUse,
   moveItemsToFolder,
   toggleItemFavorite,
+  toggleItemPin,
   toItemSummary,
   updateItem,
 } from "./items";
@@ -993,5 +994,43 @@ describe("toggleItemFavorite", () => {
     mocks.updateMany.mockResolvedValue({ count: 0 });
 
     await expect(toggleItemFavorite("user-1", "item-1")).resolves.toBeNull();
+  });
+});
+
+describe("toggleItemPin", () => {
+  it("flips the stored value, owner-scoped, and keeps updatedAt", async () => {
+    mocks.findFirst.mockResolvedValue({ isPinned: false, updatedAt });
+    mocks.updateMany.mockResolvedValue({ count: 1 });
+
+    await expect(toggleItemPin("user-1", "item-1")).resolves.toEqual({ isPinned: true });
+    expect(mocks.findFirst).toHaveBeenCalledWith({
+      where: { id: "item-1", userId: "user-1" },
+      select: { isPinned: true, updatedAt: true },
+    });
+    expect(mocks.updateMany).toHaveBeenCalledWith({
+      where: { id: "item-1", userId: "user-1" },
+      data: { isPinned: true, updatedAt },
+    });
+  });
+
+  it("unpins a pinned item", async () => {
+    mocks.findFirst.mockResolvedValue({ isPinned: true, updatedAt });
+    mocks.updateMany.mockResolvedValue({ count: 1 });
+
+    await expect(toggleItemPin("user-1", "item-1")).resolves.toEqual({ isPinned: false });
+  });
+
+  it("returns null and updates nothing when the item doesn't exist or isn't the user's", async () => {
+    mocks.findFirst.mockResolvedValue(null);
+
+    await expect(toggleItemPin("user-1", "item-9")).resolves.toBeNull();
+    expect(mocks.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("returns null when the item was deleted before the update", async () => {
+    mocks.findFirst.mockResolvedValue({ isPinned: false, updatedAt });
+    mocks.updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(toggleItemPin("user-1", "item-1")).resolves.toBeNull();
   });
 });

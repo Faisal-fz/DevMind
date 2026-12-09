@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   moveItemsToFolderQuery: vi.fn(),
   deleteItemQuery: vi.fn(),
   toggleItemFavoriteQuery: vi.fn(),
+  toggleItemPinQuery: vi.fn(),
   isFileKeyInUse: vi.fn(),
   getFileInfo: vi.fn(),
   deleteFilesQuietly: vi.fn(),
@@ -21,6 +22,7 @@ vi.mock("@/lib/db/items", () => ({
   moveItemsToFolder: mocks.moveItemsToFolderQuery,
   deleteItem: mocks.deleteItemQuery,
   toggleItemFavorite: mocks.toggleItemFavoriteQuery,
+  toggleItemPin: mocks.toggleItemPinQuery,
   isFileKeyInUse: mocks.isFileKeyInUse,
 }));
 vi.mock("@/lib/db/folders", () => ({ isUserFolder: mocks.isUserFolder }));
@@ -35,6 +37,7 @@ import {
   deleteItem,
   moveItemsToFolder,
   toggleItemFavorite,
+  toggleItemPin,
   updateItem,
 } from "./items";
 
@@ -747,6 +750,64 @@ describe("toggleItemFavorite", () => {
     mocks.toggleItemFavoriteQuery.mockRejectedValue(new Error("db down"));
 
     await expect(toggleItemFavorite("item-1")).resolves.toEqual({
+      success: false,
+      error: "Something went wrong. Please try again.",
+    });
+  });
+});
+
+describe("toggleItemPin", () => {
+  it("returns an error when signed out without touching the database", async () => {
+    mocks.auth.mockResolvedValue(null);
+
+    await expect(toggleItemPin("item-1")).resolves.toEqual({
+      success: false,
+      error: "Your session has expired. Please sign in again.",
+    });
+    expect(mocks.toggleItemPinQuery).not.toHaveBeenCalled();
+  });
+
+  it("rejects a missing or non-string item id", async () => {
+    for (const itemId of ["", 42, null]) {
+      const result = await toggleItemPin(itemId as unknown as string);
+      expect(result).toEqual({ success: false, error: "Item not found." });
+    }
+    expect(mocks.toggleItemPinQuery).not.toHaveBeenCalled();
+  });
+
+  it("toggles the session user's item and returns the stored value", async () => {
+    mocks.toggleItemPinQuery.mockResolvedValue({ isPinned: true });
+
+    await expect(toggleItemPin("item-1")).resolves.toEqual({
+      success: true,
+      data: { isPinned: true },
+    });
+    expect(mocks.toggleItemPinQuery).toHaveBeenCalledWith("user-1", "item-1");
+  });
+
+  it("returns false when the item is unpinned", async () => {
+    mocks.toggleItemPinQuery.mockResolvedValue({ isPinned: false });
+
+    await expect(toggleItemPin("item-1")).resolves.toEqual({
+      success: true,
+      data: { isPinned: false },
+    });
+  });
+
+  it("returns not found when the item doesn't exist or isn't the user's", async () => {
+    mocks.toggleItemPinQuery.mockResolvedValue(null);
+
+    await expect(toggleItemPin("item-9")).resolves.toEqual({
+      success: false,
+      error: "Item not found.",
+    });
+  });
+
+  it("returns a generic error when the database fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.toggleItemPinQuery.mockRejectedValue(new Error("db down"));
+
+    await expect(toggleItemPin("item-1")).resolves.toEqual({
       success: false,
       error: "Something went wrong. Please try again.",
     });
