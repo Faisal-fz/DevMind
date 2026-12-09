@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
 
 // dataTransfer type for dragged items, so folder tiles ignore other drags (files, links, text)
 export const DRAG_ITEMS_TYPE = "application/x-devmind-items";
@@ -25,6 +26,14 @@ interface ItemSelectionProviderProps {
 export function ItemSelectionProvider({ children }: ItemSelectionProviderProps) {
   const [selectMode, setSelectModeState] = useState(false);
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(() => new Set());
+
+  // Changing ?page= drops the selection (select mode stays on), so moves only touch visible items
+  const page = useSearchParams().get("page");
+  const [selectionPage, setSelectionPage] = useState(page);
+  if (page !== selectionPage) {
+    setSelectionPage(page);
+    setSelectedIds(new Set());
+  }
 
   const setSelectMode = useCallback((next: boolean) => {
     setSelectModeState(next);

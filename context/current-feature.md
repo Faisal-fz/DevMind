@@ -1,18 +1,32 @@
-# Current Feature
+# Current Feature: Pagination
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-Completed
+In Progress
 
 ## Goals
 
 <!-- Goals & requirements -->
 
+- Paginate item listings on `/items/[type]` and `/collections/[id]`
+- Pagination controls at the bottom of the list: numbered page links plus Prev/Next links
+- Prev/Next disabled (greyed out) on the first/last page
+- Constants: `ITEMS_PER_PAGE = 21`, `COLLECTIONS_PER_PAGE = 21`
+- Dashboard limits as constants: `DASHBOARD_COLLECTIONS_LIMIT = 6`, `DASHBOARD_RECENT_ITEMS_LIMIT = 10`
+- Only fetch what the current page needs (`skip`/`take` in the queries plus a count), never the full list
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- Spec: `context/features/pagination-spec.md`
+- `/collections` is paginated too (uses `COLLECTIONS_PER_PAGE`), though the spec only names `/items/[type]` and `/collections/[id]` (default chosen; user didn't answer)
+- `/items/images` and `/items/files` paginate the unfiled items only (`{ folderId: null }`); folder tiles stay unpaginated; `/folders/[id]` isn't in scope
+- Page comes from `?page=`; invalid values are page 1, pages past the end redirect to the last page
+- Ties into the deferred pagination note from Card Quick Copy / Global Search (list queries load each item's full content for `copyText`); the search palette's `getSearchItems` is a separate concern and not in scope
+- Add tests for the paginated queries and any page-math helpers
 
 
 ## History

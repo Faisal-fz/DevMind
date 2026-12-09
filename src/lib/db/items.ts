@@ -11,8 +11,8 @@ import { FOLDER_ITEM_TYPES, isFolderItemType } from "@/lib/constants/folders";
 import type { CreateItemData, UpdateItemData } from "@/lib/validations/items";
 import { toSearchPreview } from "@/lib/search";
 import type { SearchItem } from "@/types/search";
-
-const RECENT_ITEMS_LIMIT = 10;
+import { DASHBOARD_RECENT_ITEMS_LIMIT } from "@/lib/constants/pagination";
+import { getPageQuery, type PageOptions, type PaginatedResult } from "@/lib/pagination";
 
 const ITEM_SUMMARY_SELECT = {
   id: true,
@@ -83,7 +83,7 @@ export async function getRecentItems(email: string = DEMO_USER_EMAIL): Promise<I
   const items = await prisma.item.findMany({
     where: { user: { email } },
     orderBy: { updatedAt: "desc" },
-    take: RECENT_ITEMS_LIMIT,
+    take: DASHBOARD_RECENT_ITEMS_LIMIT,
     select: ITEM_SUMMARY_SELECT,
   });
 
@@ -99,32 +99,64 @@ function toFolderWhere({ folderId }: FolderFilter): Prisma.ItemWhereInput {
   return folderId === undefined ? {} : { folderId };
 }
 
+const LIST_ORDER_BY = [
+  { isPinned: "desc" },
+  { updatedAt: "desc" },
+] satisfies Prisma.ItemOrderByWithRelationInput[];
+
+function toTypeWhere(userId: string, typeName: string, filter: FolderFilter): Prisma.ItemWhereInput {
+  return { userId, itemType: { name: typeName, isSystem: true }, ...toFolderWhere(filter) };
+}
+
+// One page of summaries matching where, plus the total for the page links
+async function getItemSummaryPage(
+  where: Prisma.ItemWhereInput,
+  page: PageOptions,
+): Promise<PaginatedResult<ItemSummary>> {
+  const [items, total] = await Promise.all([
+    prisma.item.findMany({
+      where,
+      orderBy: LIST_ORDER_BY,
+      select: ITEM_SUMMARY_SELECT,
+      ...getPageQuery(page),
+    }),
+    prisma.item.count({ where }),
+  ]);
+
+  return { items: items.map(toItemSummary), total };
+}
+
 export async function getItemsByType(
   userId: string,
   typeName: string,
   filter: FolderFilter = {},
 ): Promise<ItemSummary[]> {
   const items = await prisma.item.findMany({
-    where: { userId, itemType: { name: typeName, isSystem: true }, ...toFolderWhere(filter) },
-    orderBy: [{ isPinned: "desc" }, { updatedAt: "desc" }],
+    where: toTypeWhere(userId, typeName, filter),
+    orderBy: LIST_ORDER_BY,
     select: ITEM_SUMMARY_SELECT,
   });
 
   return items.map(toItemSummary);
 }
 
-// Items in one of the user's collections, in the same order as getItemsByType
-export async function getCollectionItems(
+// One page of getItemsByType for the /items/[type] list
+export function getItemsByTypePage(
+  userId: string,
+  typeName: string,
+  filter: FolderFilter,
+  page: PageOptions,
+): Promise<PaginatedResult<ItemSummary>> {
+  return getItemSummaryPage(toTypeWhere(userId, typeName, filter), page);
+}
+
+// One page of the user's items in a collection, in the same order as getItemsByType
+export function getCollectionItems(
   userId: string,
   collectionId: string,
-): Promise<ItemSummary[]> {
-  const items = await prisma.item.findMany({
-    where: { userId, collections: { some: { collectionId } } },
-    orderBy: [{ isPinned: "desc" }, { updatedAt: "desc" }],
-    select: ITEM_SUMMARY_SELECT,
-  });
-
-  return items.map(toItemSummary);
+  page: PageOptions,
+): Promise<PaginatedResult<ItemSummary>> {
+  return getItemSummaryPage({ userId, collections: { some: { collectionId } } }, page);
 }
 
 export interface FileListItem {
@@ -139,28 +171,56 @@ export interface FileListItem {
   hasFile: boolean;
 }
 
+const FILE_LIST_SELECT = {
+  id: true,
+  title: true,
+  fileName: true,
+  fileSize: true,
+  fileUrl: true,
+  isFavorite: true,
+  isPinned: true,
+  createdAt: true,
+} satisfies Prisma.ItemSelect;
+
+type FileListRow = Prisma.ItemGetPayload<{ select: typeof FILE_LIST_SELECT }>;
+
+// The R2 key stays on the server; rows only need to know one exists
+function toFileListItem({ fileUrl, ...item }: FileListRow): FileListItem {
+  return { ...item, hasFile: fileUrl !== null };
+}
+
 // Rows for the /items/files list: same order as getItemsByType, plus the file details
 export async function getFileItems(
   userId: string,
   filter: FolderFilter = {},
 ): Promise<FileListItem[]> {
   const items = await prisma.item.findMany({
-    where: { userId, itemType: { name: "file", isSystem: true }, ...toFolderWhere(filter) },
-    orderBy: [{ isPinned: "desc" }, { updatedAt: "desc" }],
-    select: {
-      id: true,
-      title: true,
-      fileName: true,
-      fileSize: true,
-      fileUrl: true,
-      isFavorite: true,
-      isPinned: true,
-      createdAt: true,
-    },
+    where: toTypeWhere(userId, "file", filter),
+    orderBy: LIST_ORDER_BY,
+    select: FILE_LIST_SELECT,
   });
 
-  // The R2 key stays on the server; rows only need to know one exists
-  return items.map(({ fileUrl, ...item }) => ({ ...item, hasFile: fileUrl !== null }));
+  return items.map(toFileListItem);
+}
+
+// One page of getFileItems, plus the total for the page links
+export async function getFileItemsPage(
+  userId: string,
+  filter: FolderFilter,
+  page: PageOptions,
+): Promise<PaginatedResult<FileListItem>> {
+  const where = toTypeWhere(userId, "file", filter);
+  const [items, total] = await Promise.all([
+    prisma.item.findMany({
+      where,
+      orderBy: LIST_ORDER_BY,
+      select: FILE_LIST_SELECT,
+      ...getPageQuery(page),
+    }),
+    prisma.item.count({ where }),
+  ]);
+
+  return { items: items.map(toFileListItem), total };
 }
 
 function getSearchPreviewSource(

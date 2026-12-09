@@ -32,6 +32,7 @@ import {
   getCollectionDetail,
   getCollectionOptions,
   getCollections,
+  getCollectionsPage,
   getCollectionStats,
   getRecentCollections,
   getSidebarCollections,
@@ -95,27 +96,52 @@ describe("getCollections", () => {
   });
 });
 
+describe("getCollectionsPage", () => {
+  it("loads one page of collections in the same order and counts all of them", async () => {
+    mocks.collectionFindMany.mockResolvedValue([row]);
+    mocks.collectionCount.mockResolvedValue(25);
+
+    const result = await getCollectionsPage("user-1", { page: 2, perPage: 21 });
+
+    expect(mocks.collectionFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId: "user-1" },
+        orderBy: [{ isFavorite: "desc" }, { name: "asc" }],
+        skip: 21,
+        take: 21,
+      }),
+    );
+    expect(mocks.collectionCount).toHaveBeenCalledWith({ where: { userId: "user-1" } });
+    expect(result).toEqual({
+      items: [expect.objectContaining({ id: "col-1", itemCount: 3 })],
+      total: 25,
+    });
+  });
+});
+
 describe("getCollectionDetail", () => {
   const collection = { id: "col-1", name: "React", description: "Hooks", isFavorite: true };
 
-  it("returns the user's collection with its items", async () => {
+  const page = { page: 2, perPage: 21 };
+
+  it("returns the user's collection with one page of items and the total item count", async () => {
     const items = [{ id: "item-1", title: "useAuth" }];
     mocks.collectionFindFirst.mockResolvedValue(collection);
-    mocks.getCollectionItems.mockResolvedValue(items);
+    mocks.getCollectionItems.mockResolvedValue({ items, total: 22 });
 
-    const result = await getCollectionDetail("user-1", "col-1");
+    const result = await getCollectionDetail("user-1", "col-1", page);
 
     expect(mocks.collectionFindFirst).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: "col-1", userId: "user-1" } }),
     );
-    expect(mocks.getCollectionItems).toHaveBeenCalledWith("user-1", "col-1");
-    expect(result).toEqual({ ...collection, items });
+    expect(mocks.getCollectionItems).toHaveBeenCalledWith("user-1", "col-1", page);
+    expect(result).toEqual({ ...collection, items, itemCount: 22 });
   });
 
   it("returns null without loading items when the collection is missing or another user's", async () => {
     mocks.collectionFindFirst.mockResolvedValue(null);
 
-    expect(await getCollectionDetail("user-1", "col-other")).toBeNull();
+    expect(await getCollectionDetail("user-1", "col-other", page)).toBeNull();
     expect(mocks.getCollectionItems).not.toHaveBeenCalled();
   });
 });
