@@ -219,6 +219,26 @@ export async function updateCollection(
   });
 }
 
+// Flips the stored favorite flag, owner-scoped; null if the collection isn't found.
+// updatedAt is kept, so favoriting doesn't count as an edit.
+export async function toggleCollectionFavorite(
+  userId: string,
+  collectionId: string,
+): Promise<{ isFavorite: boolean } | null> {
+  const collection = await prisma.collection.findFirst({
+    where: { id: collectionId, userId },
+    select: { isFavorite: true, updatedAt: true },
+  });
+  if (!collection) return null;
+
+  const isFavorite = !collection.isFavorite;
+  const { count } = await prisma.collection.updateMany({
+    where: { id: collectionId, userId },
+    data: { isFavorite, updatedAt: collection.updatedAt },
+  });
+  return count > 0 ? { isFavorite } : null;
+}
+
 // Deletes only the collection: its item links cascade, the items themselves stay
 export async function deleteCollection(userId: string, collectionId: string): Promise<boolean> {
   const { count } = await prisma.collection.deleteMany({ where: { id: collectionId, userId } });

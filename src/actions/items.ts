@@ -6,6 +6,7 @@ import {
   deleteItem as deleteItemQuery,
   isFileKeyInUse,
   moveItemsToFolder as moveItemsToFolderQuery,
+  toggleItemFavorite as toggleItemFavoriteQuery,
   updateItem as updateItemQuery,
   type ItemDetail,
   type ItemFileData,
@@ -31,6 +32,7 @@ import type {
   UpdateItemField,
   UpdateItemResult,
 } from "@/types/items";
+import type { ToggleFavoriteResult } from "@/types/favorites";
 
 const NOT_FOUND_ERROR = "Item not found.";
 const INVALID_ERROR = "Please fix the highlighted fields.";
@@ -231,6 +233,24 @@ export async function moveItemsToFolder(
     return { success: true, data: { moved } };
   } catch (error) {
     console.error("Move items failed:", error);
+    return { success: false, error: GENERIC_ERROR };
+  }
+}
+
+// Flips the item's stored favorite flag; the client's current value isn't trusted
+export async function toggleItemFavorite(itemId: string): Promise<ToggleFavoriteResult> {
+  const session = await auth();
+  const userId = session?.user?.id;
+  if (!userId) return { success: false, error: SIGNED_OUT_ERROR };
+
+  if (!isValidItemId(itemId)) return { success: false, error: NOT_FOUND_ERROR };
+
+  try {
+    const result = await toggleItemFavoriteQuery(userId, itemId);
+    if (!result) return { success: false, error: NOT_FOUND_ERROR };
+    return { success: true, data: result };
+  } catch (error) {
+    console.error("Toggle item favorite failed:", error);
     return { success: false, error: GENERIC_ERROR };
   }
 }

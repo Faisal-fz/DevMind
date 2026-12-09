@@ -13,6 +13,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import CollectionDialog from "@/components/collections/CollectionDialog";
 import DeleteCollectionDialog from "@/components/collections/DeleteCollectionDialog";
+import { toggleCollectionFavorite } from "@/actions/collections";
+import { useFavoriteToggle } from "@/hooks/use-favorite-toggle";
 import type { CollectionInfo } from "@/types/collections";
 
 interface CollectionCardMenuProps {
@@ -23,6 +25,10 @@ interface CollectionCardMenuProps {
 export default function CollectionCardMenu({ collection }: CollectionCardMenuProps) {
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const { isFavorite, isPending, toggleFavorite } = useFavoriteToggle({
+    isFavorite: collection.isFavorite,
+    toggle: () => toggleCollectionFavorite(collection.id),
+  });
 
   return (
     <>
@@ -44,10 +50,9 @@ export default function CollectionCardMenu({ collection }: CollectionCardMenuPro
             <Pencil />
             Edit
           </DropdownMenuItem>
-          {/* Display only until favorite toggling is built */}
-          <DropdownMenuItem>
-            <Star className={cn(collection.isFavorite && "fill-yellow-400 text-yellow-400")} />
-            {collection.isFavorite ? "Unfavorite" : "Favorite"}
+          <DropdownMenuItem onClick={toggleFavorite} disabled={isPending}>
+            <Star className={cn(isFavorite && "fill-yellow-400 text-yellow-400")} />
+            {isFavorite ? "Unfavorite" : "Favorite"}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onClick={() => setDeleteOpen(true)}>

@@ -54,6 +54,11 @@ export function ItemDrawerProvider({ children }: ItemDrawerProviderProps) {
     setItem((current) => (current?.id === updated.id ? updated : current));
   }, []);
 
+  // Only the favorite flag changes, and only if that item is still the one in the drawer
+  const handleFavoriteChange = useCallback((itemId: string, isFavorite: boolean) => {
+    setItem((current) => (current?.id === itemId ? { ...current, isFavorite } : current));
+  }, []);
+
   // The item is gone, so close the drawer; its content stays until the close animation ends
   const handleItemDeleted = useCallback(() => setOpen(false), []);
 
@@ -69,6 +74,7 @@ export function ItemDrawerProvider({ children }: ItemDrawerProviderProps) {
         error={error}
         onItemUpdated={handleItemUpdated}
         onItemDeleted={handleItemDeleted}
+        onFavoriteChange={handleFavoriteChange}
       />
     </ItemDrawerContext.Provider>
   );

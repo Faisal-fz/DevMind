@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   updateItemQuery: vi.fn(),
   moveItemsToFolderQuery: vi.fn(),
   deleteItemQuery: vi.fn(),
+  toggleItemFavoriteQuery: vi.fn(),
   isFileKeyInUse: vi.fn(),
   getFileInfo: vi.fn(),
   deleteFilesQuietly: vi.fn(),
@@ -19,6 +20,7 @@ vi.mock("@/lib/db/items", () => ({
   updateItem: mocks.updateItemQuery,
   moveItemsToFolder: mocks.moveItemsToFolderQuery,
   deleteItem: mocks.deleteItemQuery,
+  toggleItemFavorite: mocks.toggleItemFavoriteQuery,
   isFileKeyInUse: mocks.isFileKeyInUse,
 }));
 vi.mock("@/lib/db/folders", () => ({ isUserFolder: mocks.isUserFolder }));
@@ -28,7 +30,13 @@ vi.mock("@/lib/r2", () => ({
   deleteFilesQuietly: mocks.deleteFilesQuietly,
 }));
 
-import { createItem, deleteItem, moveItemsToFolder, updateItem } from "./items";
+import {
+  createItem,
+  deleteItem,
+  moveItemsToFolder,
+  toggleItemFavorite,
+  updateItem,
+} from "./items";
 
 const input = {
   title: "  useAuth Hook ",
@@ -681,6 +689,64 @@ describe("deleteItem", () => {
     mocks.deleteItemQuery.mockRejectedValue(new Error("db down"));
 
     await expect(deleteItem("item-1")).resolves.toEqual({
+      success: false,
+      error: "Something went wrong. Please try again.",
+    });
+  });
+});
+
+describe("toggleItemFavorite", () => {
+  it("returns an error when signed out without touching the database", async () => {
+    mocks.auth.mockResolvedValue(null);
+
+    await expect(toggleItemFavorite("item-1")).resolves.toEqual({
+      success: false,
+      error: "Your session has expired. Please sign in again.",
+    });
+    expect(mocks.toggleItemFavoriteQuery).not.toHaveBeenCalled();
+  });
+
+  it("rejects a missing or non-string item id", async () => {
+    for (const itemId of ["", 42, null]) {
+      const result = await toggleItemFavorite(itemId as unknown as string);
+      expect(result).toEqual({ success: false, error: "Item not found." });
+    }
+    expect(mocks.toggleItemFavoriteQuery).not.toHaveBeenCalled();
+  });
+
+  it("toggles the session user's item and returns the stored value", async () => {
+    mocks.toggleItemFavoriteQuery.mockResolvedValue({ isFavorite: true });
+
+    await expect(toggleItemFavorite("item-1")).resolves.toEqual({
+      success: true,
+      data: { isFavorite: true },
+    });
+    expect(mocks.toggleItemFavoriteQuery).toHaveBeenCalledWith("user-1", "item-1");
+  });
+
+  it("returns false when the item is unfavorited", async () => {
+    mocks.toggleItemFavoriteQuery.mockResolvedValue({ isFavorite: false });
+
+    await expect(toggleItemFavorite("item-1")).resolves.toEqual({
+      success: true,
+      data: { isFavorite: false },
+    });
+  });
+
+  it("returns not found when the item doesn't exist or isn't the user's", async () => {
+    mocks.toggleItemFavoriteQuery.mockResolvedValue(null);
+
+    await expect(toggleItemFavorite("item-9")).resolves.toEqual({
+      success: false,
+      error: "Item not found.",
+    });
+  });
+
+  it("returns a generic error when the database fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.toggleItemFavoriteQuery.mockRejectedValue(new Error("db down"));
+
+    await expect(toggleItemFavorite("item-1")).resolves.toEqual({
       success: false,
       error: "Something went wrong. Please try again.",
     });
