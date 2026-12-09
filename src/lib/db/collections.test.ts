@@ -36,6 +36,7 @@ import {
   getCollectionStats,
   getRecentCollections,
   getSidebarCollections,
+  toggleCollectionFavorite,
   updateCollection,
 } from "./collections";
 
@@ -272,5 +273,40 @@ describe("deleteCollection", () => {
     mocks.collectionDeleteMany.mockResolvedValue({ count: 0 });
 
     await expect(deleteCollection("user-1", "col-9")).resolves.toBe(false);
+  });
+});
+
+describe("toggleCollectionFavorite", () => {
+  const updatedAt = new Date("2026-02-01T10:00:00Z");
+
+  it("flips the stored value, owner-scoped, and keeps updatedAt", async () => {
+    mocks.collectionFindFirst.mockResolvedValue({ isFavorite: true, updatedAt });
+    mocks.collectionUpdateMany.mockResolvedValue({ count: 1 });
+
+    await expect(toggleCollectionFavorite("user-1", "col-1")).resolves.toEqual({
+      isFavorite: false,
+    });
+    expect(mocks.collectionFindFirst).toHaveBeenCalledWith({
+      where: { id: "col-1", userId: "user-1" },
+      select: { isFavorite: true, updatedAt: true },
+    });
+    expect(mocks.collectionUpdateMany).toHaveBeenCalledWith({
+      where: { id: "col-1", userId: "user-1" },
+      data: { isFavorite: false, updatedAt },
+    });
+  });
+
+  it("returns null and updates nothing when the collection doesn't exist or isn't the user's", async () => {
+    mocks.collectionFindFirst.mockResolvedValue(null);
+
+    await expect(toggleCollectionFavorite("user-1", "col-9")).resolves.toBeNull();
+    expect(mocks.collectionUpdateMany).not.toHaveBeenCalled();
+  });
+
+  it("returns null when the collection was deleted before the update", async () => {
+    mocks.collectionFindFirst.mockResolvedValue({ isFavorite: false, updatedAt });
+    mocks.collectionUpdateMany.mockResolvedValue({ count: 0 });
+
+    await expect(toggleCollectionFavorite("user-1", "col-1")).resolves.toBeNull();
   });
 });

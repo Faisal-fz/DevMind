@@ -483,6 +483,26 @@ export async function deleteItem(userId: string, itemId: string): Promise<Delete
   return count > 0 ? { fileKey: item.fileUrl } : null;
 }
 
+// Flips the stored favorite flag, owner-scoped; null if the item isn't found.
+// updatedAt is kept, so favoriting doesn't count as an edit or reorder "recent" lists.
+export async function toggleItemFavorite(
+  userId: string,
+  itemId: string,
+): Promise<{ isFavorite: boolean } | null> {
+  const item = await prisma.item.findFirst({
+    where: { id: itemId, userId },
+    select: { isFavorite: true, updatedAt: true },
+  });
+  if (!item) return null;
+
+  const isFavorite = !item.isFavorite;
+  const { count } = await prisma.item.updateMany({
+    where: { id: itemId, userId },
+    data: { isFavorite, updatedAt: item.updatedAt },
+  });
+  return count > 0 ? { isFavorite } : null;
+}
+
 export interface ItemFile {
   key: string;
   fileName: string;

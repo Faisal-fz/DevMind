@@ -32,6 +32,7 @@ interface ItemDrawerProps {
   error: string | null;
   onItemUpdated: (item: ItemDetailData) => void;
   onItemDeleted: () => void;
+  onFavoriteChange: (itemId: string, isFavorite: boolean) => void;
 }
 
 interface ItemDrawerBodyProps {
@@ -39,6 +40,7 @@ interface ItemDrawerBodyProps {
   onClose: () => void;
   onItemUpdated: (item: ItemDetailData) => void;
   onItemDeleted: () => void;
+  onFavoriteChange: (itemId: string, isFavorite: boolean) => void;
 }
 
 export default function ItemDrawer({
@@ -48,6 +50,7 @@ export default function ItemDrawer({
   error,
   onItemUpdated,
   onItemDeleted,
+  onFavoriteChange,
 }: ItemDrawerProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -60,6 +63,7 @@ export default function ItemDrawer({
             onClose={() => onOpenChange(false)}
             onItemUpdated={onItemUpdated}
             onItemDeleted={onItemDeleted}
+            onFavoriteChange={onFavoriteChange}
           />
         ) : error ? (
           <ItemDrawerError message={error} />
@@ -71,7 +75,13 @@ export default function ItemDrawer({
   );
 }
 
-function ItemDrawerBody({ item, onClose, onItemUpdated, onItemDeleted }: ItemDrawerBodyProps) {
+function ItemDrawerBody({
+  item,
+  onClose,
+  onItemUpdated,
+  onItemDeleted,
+  onFavoriteChange,
+}: ItemDrawerBodyProps) {
   const [isEditing, setIsEditing] = useState(false);
   const typeName = isItemTypeName(item.typeName) ? item.typeName : null;
   const Icon = typeName ? ITEM_TYPE_ICONS[typeName] : File;
@@ -110,6 +120,7 @@ function ItemDrawerBody({ item, onClose, onItemUpdated, onItemDeleted }: ItemDra
             item={item}
             onEdit={() => setIsEditing(true)}
             onDeleted={onItemDeleted}
+            onFavoriteChange={onFavoriteChange}
           />
           <ItemDrawerDetails item={item} onNavigate={onClose} />
         </>

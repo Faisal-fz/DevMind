@@ -5,6 +5,8 @@ import { toast } from "sonner";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import DeleteItemDialog from "@/components/items/DeleteItemDialog";
+import { toggleItemFavorite } from "@/actions/items";
+import { useFavoriteToggle } from "@/hooks/use-favorite-toggle";
 import { getItemFileUrl } from "@/lib/uploads";
 import type { ItemDetailData } from "@/types/items";
 
@@ -12,6 +14,7 @@ interface ItemDrawerActionsProps {
   item: ItemDetailData;
   onEdit: () => void;
   onDeleted: () => void;
+  onFavoriteChange: (itemId: string, isFavorite: boolean) => void;
 }
 
 // What Copy puts on the clipboard: the text, the link, or the file's download link
@@ -23,7 +26,17 @@ function getCopyValue(item: ItemDetailData): string | null {
   return item.content;
 }
 
-export default function ItemDrawerActions({ item, onEdit, onDeleted }: ItemDrawerActionsProps) {
+export default function ItemDrawerActions({
+  item,
+  onEdit,
+  onDeleted,
+  onFavoriteChange,
+}: ItemDrawerActionsProps) {
+  const { isFavorite, isPending, toggleFavorite } = useFavoriteToggle({
+    isFavorite: item.isFavorite,
+    toggle: () => toggleItemFavorite(item.id),
+    onToggled: (stored) => onFavoriteChange(item.id, stored),
+  });
   const canCopy = item.contentType === "FILE" ? item.hasFile : Boolean(getCopyValue(item));
 
   async function handleCopy() {
@@ -41,10 +54,12 @@ export default function ItemDrawerActions({ item, onEdit, onDeleted }: ItemDrawe
     <div className="flex items-center gap-1 border-y px-4 py-3">
       <Button
         variant="ghost"
-        aria-pressed={item.isFavorite}
-        className={cn(item.isFavorite && "text-yellow-400 hover:text-yellow-400")}
+        aria-pressed={isFavorite}
+        className={cn(isFavorite && "text-yellow-400 hover:text-yellow-400")}
+        onClick={toggleFavorite}
+        disabled={isPending}
       >
-        <Star className={cn(item.isFavorite && "fill-yellow-400")} />
+        <Star className={cn(isFavorite && "fill-yellow-400")} />
         Favorite
       </Button>
       <Button variant="ghost" aria-pressed={item.isPinned}>

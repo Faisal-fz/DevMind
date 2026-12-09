@@ -5,6 +5,7 @@ import {
   createCollection as createCollectionQuery,
   deleteCollection as deleteCollectionQuery,
   getCollectionOptions as getCollectionOptionsQuery,
+  toggleCollectionFavorite as toggleCollectionFavoriteQuery,
   updateCollection as updateCollectionQuery,
 } from "@/lib/db/collections";
 import { GENERIC_ERROR, SIGNED_OUT_ERROR } from "@/lib/constants/errors";
@@ -15,6 +16,7 @@ import type {
   CollectionResult,
   DeleteCollectionResult,
 } from "@/types/collections";
+import type { ToggleFavoriteResult } from "@/types/favorites";
 
 const INVALID_ERROR = "Please fix the highlighted fields.";
 const NOT_FOUND_ERROR = "Collection not found.";
@@ -99,6 +101,25 @@ export async function updateCollection(
     return { success: true, data: collection };
   } catch (error) {
     console.error("Update collection failed:", error);
+    return { success: false, error: GENERIC_ERROR };
+  }
+}
+
+// Flips the collection's stored favorite flag; the client's current value isn't trusted
+export async function toggleCollectionFavorite(
+  collectionId: string,
+): Promise<ToggleFavoriteResult> {
+  const userId = await getUserId();
+  if (!userId) return { success: false, error: SIGNED_OUT_ERROR };
+
+  if (!isValidCollectionId(collectionId)) return { success: false, error: NOT_FOUND_ERROR };
+
+  try {
+    const result = await toggleCollectionFavoriteQuery(userId, collectionId);
+    if (!result) return { success: false, error: NOT_FOUND_ERROR };
+    return { success: true, data: result };
+  } catch (error) {
+    console.error("Toggle collection favorite failed:", error);
     return { success: false, error: GENERIC_ERROR };
   }
 }

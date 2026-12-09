@@ -1,18 +1,35 @@
-# Current Feature
+# Current Feature: Favorite Toggle
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-Completed
+In Progress
 
 ## Goals
 
 <!-- Goals & requirements -->
 
+- Item drawer: the Favorite button in the action bar toggles the item's favorite state (yellow filled star when on)
+- Collection page (`/collections/[id]`): the Favorite button in the header toggles the collection's favorite state
+- Collection cards (`/collections` and dashboard): the Favorite entry in the 3-dots menu toggles the collection's favorite state ("Favorite" / "Unfavorite")
+- `toggleItemFavorite(itemId)` and `toggleCollectionFavorite(collectionId)` server actions: id check, session check, owner-scoped, `{ success, data: { isFavorite }, error }`, "not found" result
+- Owner-scoped toggle queries in `src/lib/db/items.ts` and `src/lib/db/collections.ts`
+- Instant feedback: button state updates right away and reverts on failure; Sonner toast on success/error; disabled while a toggle is pending
+- After a toggle, lists that show favorites refresh (`router.refresh()`): card stars, sidebar favorites, collection order (favorites first)
+- Drawer updates its own item state from the result, without refetching
+- Vitest tests for the new actions and queries
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- Inline request: "add a favorite button to the drawer, collection page and cards to toggle"
+- Today all three are display only: `ItemDrawerActions` (Favorite button, no handler), `CollectionActions` and `CollectionCardMenu` (comment "Display only until favorite toggling is built")
+- Existing pattern to follow: `FolderFavoriteButton` + `toggleFolderFavorite` in `src/actions/folders.ts` (`useTransition`, error toast, `router.refresh()`)
+- "Cards" read as collection cards (they already have a Favorite menu entry). Item cards (`ItemCard`, `ImageCard`, `FileRow`) only show a star badge when favorited; adding a toggle there is not included unless confirmed
+- A toggle should flip the stored value in the database (read + update, owner-scoped), not trust a value sent by the client
+- No migration needed: `isFavorite` already exists on `Item` and `Collection`
 
 
 ## History

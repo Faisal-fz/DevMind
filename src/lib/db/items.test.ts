@@ -40,6 +40,7 @@ import {
   getUserFileKeys,
   isFileKeyInUse,
   moveItemsToFolder,
+  toggleItemFavorite,
   toItemSummary,
   updateItem,
 } from "./items";
@@ -954,5 +955,43 @@ describe("getSearchItems", () => {
     await getSearchItems("user-1");
 
     expect(mocks.findMany.mock.calls[0][0].select).not.toHaveProperty("fileUrl");
+  });
+});
+
+describe("toggleItemFavorite", () => {
+  it("flips the stored value, owner-scoped, and keeps updatedAt", async () => {
+    mocks.findFirst.mockResolvedValue({ isFavorite: false, updatedAt });
+    mocks.updateMany.mockResolvedValue({ count: 1 });
+
+    await expect(toggleItemFavorite("user-1", "item-1")).resolves.toEqual({ isFavorite: true });
+    expect(mocks.findFirst).toHaveBeenCalledWith({
+      where: { id: "item-1", userId: "user-1" },
+      select: { isFavorite: true, updatedAt: true },
+    });
+    expect(mocks.updateMany).toHaveBeenCalledWith({
+      where: { id: "item-1", userId: "user-1" },
+      data: { isFavorite: true, updatedAt },
+    });
+  });
+
+  it("unfavorites a favorite item", async () => {
+    mocks.findFirst.mockResolvedValue({ isFavorite: true, updatedAt });
+    mocks.updateMany.mockResolvedValue({ count: 1 });
+
+    await expect(toggleItemFavorite("user-1", "item-1")).resolves.toEqual({ isFavorite: false });
+  });
+
+  it("returns null and updates nothing when the item doesn't exist or isn't the user's", async () => {
+    mocks.findFirst.mockResolvedValue(null);
+
+    await expect(toggleItemFavorite("user-1", "item-9")).resolves.toBeNull();
+    expect(mocks.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("returns null when the item was deleted before the update", async () => {
+    mocks.findFirst.mockResolvedValue({ isFavorite: false, updatedAt });
+    mocks.updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(toggleItemFavorite("user-1", "item-1")).resolves.toBeNull();
   });
 });

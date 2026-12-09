@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   getCollectionOptionsQuery: vi.fn(),
   updateCollectionQuery: vi.fn(),
   deleteCollectionQuery: vi.fn(),
+  toggleCollectionFavoriteQuery: vi.fn(),
 }));
 
 vi.mock("@/auth", () => ({ auth: mocks.auth }));
@@ -14,12 +15,14 @@ vi.mock("@/lib/db/collections", () => ({
   getCollectionOptions: mocks.getCollectionOptionsQuery,
   updateCollection: mocks.updateCollectionQuery,
   deleteCollection: mocks.deleteCollectionQuery,
+  toggleCollectionFavorite: mocks.toggleCollectionFavoriteQuery,
 }));
 
 import {
   createCollection,
   deleteCollection,
   getCollectionOptions,
+  toggleCollectionFavorite,
   updateCollection,
 } from "./collections";
 
@@ -231,6 +234,55 @@ describe("deleteCollection", () => {
     mocks.deleteCollectionQuery.mockRejectedValue(new Error("db down"));
 
     await expect(deleteCollection("col-1")).resolves.toEqual({
+      success: false,
+      error: "Something went wrong. Please try again.",
+    });
+  });
+});
+
+describe("toggleCollectionFavorite", () => {
+  it("returns an error when signed out", async () => {
+    mocks.auth.mockResolvedValue(null);
+
+    await expect(toggleCollectionFavorite("col-1")).resolves.toEqual({
+      success: false,
+      error: "Your session has expired. Please sign in again.",
+    });
+    expect(mocks.toggleCollectionFavoriteQuery).not.toHaveBeenCalled();
+  });
+
+  it("rejects a missing or non-string id", async () => {
+    for (const collectionId of ["", 42, null]) {
+      const result = await toggleCollectionFavorite(collectionId as unknown as string);
+      expect(result).toEqual({ success: false, error: "Collection not found." });
+    }
+    expect(mocks.toggleCollectionFavoriteQuery).not.toHaveBeenCalled();
+  });
+
+  it("toggles the session user's collection and returns the stored value", async () => {
+    mocks.toggleCollectionFavoriteQuery.mockResolvedValue({ isFavorite: true });
+
+    await expect(toggleCollectionFavorite("col-1")).resolves.toEqual({
+      success: true,
+      data: { isFavorite: true },
+    });
+    expect(mocks.toggleCollectionFavoriteQuery).toHaveBeenCalledWith("user-1", "col-1");
+  });
+
+  it("returns not found when the collection doesn't exist or isn't the user's", async () => {
+    mocks.toggleCollectionFavoriteQuery.mockResolvedValue(null);
+
+    await expect(toggleCollectionFavorite("col-9")).resolves.toEqual({
+      success: false,
+      error: "Collection not found.",
+    });
+  });
+
+  it("returns a generic error when the database fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.toggleCollectionFavoriteQuery.mockRejectedValue(new Error("db down"));
+
+    await expect(toggleCollectionFavorite("col-1")).resolves.toEqual({
       success: false,
       error: "Something went wrong. Please try again.",
     });
