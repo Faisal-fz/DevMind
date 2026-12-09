@@ -1,18 +1,32 @@
-# Current Feature
+# Current Feature: Pinned Items
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-Completed
+In Progress
 
 ## Goals
 
 <!-- Goals & requirements -->
 
+- `toggleItemPin(itemId)` server action that flips the item's `isPinned` value
+- Pin button in the item drawer's action bar works (it has no `onClick` yet)
+- Optimistic UI: the button shows the new state right away and reverts on failure
+- Sonner toast on success and on error
+- Pinned items sort to the top of listings and show in the dashboard's Pinned section
+- Same pattern as the Favorite Toggle
+- Items only, not collections
+- The pin icon on `ItemCard` stays a static indicator (no toggle on cards)
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- Spec: `context/features/pinned-spec.md`
+- Follow the Favorite Toggle pattern: owner-scoped query reads the stored value and flips it with `updateMany` (client value not trusted, count 0 → null), keeps `updatedAt` unchanged; action does session check + `isValidItemId`, returns `{ success, data, error }` with "Item not found."; `useFavoriteToggle`-style hook (`useOptimistic` + `useTransition`, `router.refresh()` in a nested transition); drawer updates its own item via a callback from `ItemDrawerProvider` like `onFavoriteChange`
+- Listings already order pinned first (`LIST_ORDER_BY`) and the dashboard already has a Pinned section, so the refresh after toggling should be enough for those
+- Add tests for the new query and action
 
 
 ## History

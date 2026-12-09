@@ -59,6 +59,11 @@ export function ItemDrawerProvider({ children }: ItemDrawerProviderProps) {
     setItem((current) => (current?.id === itemId ? { ...current, isFavorite } : current));
   }, []);
 
+  // Same for the pin flag
+  const handlePinChange = useCallback((itemId: string, isPinned: boolean) => {
+    setItem((current) => (current?.id === itemId ? { ...current, isPinned } : current));
+  }, []);
+
   // The item is gone, so close the drawer; its content stays until the close animation ends
   const handleItemDeleted = useCallback(() => setOpen(false), []);
 
@@ -75,6 +80,7 @@ export function ItemDrawerProvider({ children }: ItemDrawerProviderProps) {
         onItemUpdated={handleItemUpdated}
         onItemDeleted={handleItemDeleted}
         onFavoriteChange={handleFavoriteChange}
+        onPinChange={handlePinChange}
       />
     </ItemDrawerContext.Provider>
   );
