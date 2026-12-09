@@ -1,47 +1,18 @@
-# Current Feature: Global Search / Command Palette
+# Current Feature
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-In Progress
+Completed
 
 ## Goals
 
 <!-- Goals & requirements -->
 
-- Global command palette opens with Cmd+K (Mac) / Ctrl+K (Windows)
-- Fuzzy search across all of the user's items and collections
-- Results grouped into an Items section and a Collections section
-- Keyboard navigation (arrow keys, Enter to select)
-- Items show their type icon; collections show their item count
-- Selecting an item opens the item drawer; selecting a collection navigates to its page
-- Clicking the TopBar search input opens the palette
-- Search input placeholder shows a ⌘K hint
-
 ## Notes
 
 <!-- Any extra notes -->
-
-- Use the shadcn `Command` component (built on `cmdk`)
-- Client-side fuzzy search, no server round-trips while typing
-- Pre-fetch searchable data on app load
-- Search data: items (id, title, type, content preview), collections (id, name, itemCount)
-- Reuse existing data fetching functions
-- Spec: `context/features/global-search-spec.md`
-
-### Implementation
-
-- shadcn `command` added (`cmdk` dependency, `src/components/ui/command.tsx` + `input-group.tsx`)
-- `GlobalSearch` (`src/components/search/GlobalSearch.tsx`) replaces the TopBar input: input-styled button with ⌘K `Kbd`, global Cmd/Ctrl+K toggle, `CommandDialog`
-- `SearchPaletteCommand` renders results with `shouldFilter={false}`; ranking done by `searchPalette` in `src/lib/search-palette.ts` using cmdk's `defaultFilter` (title, then preview and type; collections by name), best group first, 50 results per group (cmdk 1.1.1 doesn't reorder groups itself)
-- `getSearchData` server action (`src/actions/search.ts`) loads `getSearchItems` (new, lean select, `toSearchPreview` in `src/lib/search.ts`, 120 chars) and reuses `getCollections`; `useSearchData` hook loads on shell mount and refreshes in the background on every open (skipped while a load is already running, so opening during the first load sends one request)
-- Cmd/Ctrl+K is ignored while another dialog is open (new item, drawer, alert dialogs: any open `role="dialog"`/`alertdialog` without `[cmdk-root]`), so the palette doesn't stack on top and Ctrl+K reaches the editor there
-- `ItemDrawerProvider` moved up in `AppShell` to wrap the TopBar so the palette can open the drawer
-- Collection navigation waits for the dialog's close animation (`onOpenChangeComplete`), since Next keeps the previous page mounted and a palette hidden mid-close stayed open
-- Tests for `toSearchPreview`, `searchPalette`, `getSearchItems` and `getSearchData` (406 tests)
-- Checked in the browser with Playwright: Ctrl+K and click open, fuzzy search, group order, arrow keys + Enter, item → drawer, collection → page
-- Pressing Enter before the first load finishes (~1s after page load) does nothing; every item's full content is read on the server to build previews
 
 
 ## History
@@ -89,3 +60,4 @@ In Progress
 - Add Items to Collections — items can belong to any number of collections; "Collections" checkbox picker (`CollectionSelect` in `src/components/collections/CollectionSelect.tsx`, scrollable list, favorites first, keeps the item's current collections listed if loading fails) at the end of `NewItemDialog` (every type) and `ItemDrawerEditForm` (starts with the item's collections); options loaded on form mount by `useCollectionOptions` (`src/hooks/use-collection-options.ts`) via the new read-only `getCollectionOptions` server action and query (`CollectionOption`/`CollectionOptionsResult` in `src/types/collections.ts`); `collectionIds` on `updateItemSchema` (inherited by `createItemSchema`: trimmed, non-empty, duplicates removed, at most 50 via `ITEM_LIMITS.collections`; missing = unchanged, `[]` = remove from all); `createItem`/`updateItem` actions check ownership with new `areUserCollections` (one owner-scoped count, `collectionIds` field error, `createItem` deletes an uploaded file when it fails); `createItem` query creates the `ItemCollection` links, `updateItem` query removes unselected links with `deleteMany` (`notIn`) and adds new ones with `connectOrCreate` on `itemId_collectionId`, so kept links keep `addedAt`; drawer view updates from the save result; tests for the schema, queries and actions (368 tests); no migration; collection pages and free-tier limits still to come; not checked in the browser yet
 - Collection Pages — `/collections` lists all of the session user's collections (favorites first, then by name) via new `getCollections(userId)`, and `/collections/[id]` shows the collection's name, favorite star, item count and description, then its items as `ItemCard`s that open the drawer (pinned first, then most recently updated) via new `getCollectionDetail(userId, collectionId)` in `src/lib/db/collections.ts` and `getCollectionItems(userId, collectionId)` in `src/lib/db/items.ts` (owner-scoped, reuses `toItemSummary`); unknown or other users' collection ids 404; both pages share a new `collections` layout with `AppShell`, `/collections/:path*` added to the proxy matcher, params and session read inside Suspense, empty messages and skeletons; card grid and skeleton moved from `RecentCollections` into shared `CollectionGrid`/`CollectionGridSkeleton` (`src/components/collections/CollectionGrid.tsx`), used by the dashboard and `/collections`; the sidebar "View all collections", sidebar entries and `CollectionCard` links already pointed at these routes; tests for the three queries (373 tests); checked in the browser with Playwright (list, detail, drawer, 404, signed-out redirect); images and files in a collection use `ItemCard`, not the gallery/file list; the detail tab title is the generic "Collection | DevMind"; name sorting is case-sensitive (lowercase names after capitalized ones)
 - Collection Actions — `/collections/[id]` header has Favorite, Edit and Delete buttons (`CollectionActions` in `src/components/collections/CollectionActions.tsx`), and collection cards on `/collections` and the dashboard have a 3-dots menu with Edit, Favorite and Delete (`CollectionCardMenu`); Favorite shows the current state only (no toggle yet); `CollectionCard` is now a `div` whose title `Link` covers the card via `::after`, with the menu button `relative z-10` above it, so clicking anywhere else opens the collection and buttons aren't nested in a link; Edit opens the new controlled `CollectionDialog` (`src/components/collections/CollectionDialog.tsx`, shared with create, so `NewCollectionDialog` is now just its trigger button; form remounted on each open, can't close mid-save) prefilled with name and description; Delete opens `DeleteCollectionDialog` (AlertDialog naming the collection, says items are kept, can't be dismissed mid-delete), redirecting to `/collections` from the detail page and refreshing in place from a card; `updateCollection(collectionId, data)` and `deleteCollection(collectionId)` server actions in `src/actions/collections.ts` (validation via `collectionSchema` before the session check, `isValidCollectionId`, "Collection not found." result, `DeleteCollectionResult` in `src/types/collections.ts`); owner-scoped `updateCollection` (`updateMany` + `findFirst`) and `deleteCollection` (`deleteMany`, `ItemCollection` links cascade, items stay) queries in `src/lib/db/collections.ts` with a shared `COLLECTION_INFO_SELECT`; the inline star next to the detail page title was removed (the Favorite button shows it); tests for the queries and actions (388 tests); no migration; checked in the browser with Playwright (menu, card navigation, edit, delete from page and card, dashboard menu); delete only tested on empty collections in the browser
+- Global Search / Command Palette — Cmd/Ctrl+K palette (shadcn `command` on `cmdk`, adds `input-group`) opened from the top bar, where `GlobalSearch` (`src/components/search/GlobalSearch.tsx`) replaces the search input with an input-styled button and ⌘K `Kbd`; `SearchPaletteCommand` renders Items (type icon, preview, type label) and Collections (item count) with `shouldFilter={false}`, ranked client-side by `searchPalette` in `src/lib/search-palette.ts` using cmdk's `defaultFilter` (item title, then preview and type; collection name), best-matching group first, 50 results per group (cmdk 1.1.1 doesn't reorder groups); selecting an item opens the drawer (`ItemDrawerProvider` moved up in `AppShell` to wrap the top bar), selecting a collection navigates after the close animation (`onOpenChangeComplete`, since Next keeps the previous page mounted and a palette hidden mid-close stayed open); `getSearchData` server action (`src/actions/search.ts`, `src/types/search.ts`) loads the new `getSearchItems` query (lean select, 120-char `toSearchPreview` in `src/lib/search.ts`, R2 key not selected) and reuses `getCollections`; `useSearchData` (`src/hooks/use-search-data.ts`) pre-fetches on shell mount and refreshes in the background on every open, skipped while a load is running; the shortcut is ignored while another dialog (new item, drawer, alert) is open; query resets on each open; tests for the preview, ranking, query and action (406 tests); checked in the browser with Playwright; no migration; every item's full content is still read on the server to build previews (pagination spec), each `AppShell` layout fetches its own copy, and Enter does nothing until the first load finishes
