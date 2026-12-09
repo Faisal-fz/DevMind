@@ -3,8 +3,9 @@ import { prisma } from "@/lib/prisma";
 import { getCollectionItems, type ItemSummary } from "@/lib/db/items";
 import type { CollectionData } from "@/lib/validations/collections";
 import type { CollectionInfo, CollectionOption } from "@/types/collections";
+import { DASHBOARD_COLLECTIONS_LIMIT } from "@/lib/constants/pagination";
+import { getPageQuery, type PageOptions, type PaginatedResult } from "@/lib/pagination";
 
-const RECENT_COLLECTIONS_LIMIT = 6;
 const SIDEBAR_RECENT_COLLECTIONS_LIMIT = 5;
 
 export interface CollectionItemType {
@@ -80,7 +81,7 @@ export async function getRecentCollections(userId: string): Promise<CollectionSu
   const collections = await prisma.collection.findMany({
     where: { userId },
     orderBy: { createdAt: "desc" },
-    take: RECENT_COLLECTIONS_LIMIT,
+    take: DASHBOARD_COLLECTIONS_LIMIT,
     select: COLLECTION_SUMMARY_SELECT,
   });
 
@@ -108,25 +109,52 @@ export async function getSidebarCollections(userId: string): Promise<SidebarColl
   };
 }
 
-// Every collection for the /collections page: favorites first, then by name
+const COLLECTIONS_ORDER_BY = [
+  { isFavorite: "desc" },
+  { name: "asc" },
+] satisfies Prisma.CollectionOrderByWithRelationInput[];
+
+// Every collection (for the command palette): favorites first, then by name
 export async function getCollections(userId: string): Promise<CollectionSummary[]> {
   const collections = await prisma.collection.findMany({
     where: { userId },
-    orderBy: [{ isFavorite: "desc" }, { name: "asc" }],
+    orderBy: COLLECTIONS_ORDER_BY,
     select: COLLECTION_SUMMARY_SELECT,
   });
 
   return collections.map(toCollectionSummary);
 }
 
-export interface CollectionDetail extends CollectionInfo {
-  items: ItemSummary[];
+// One page of collections for the /collections page, in the same order as getCollections
+export async function getCollectionsPage(
+  userId: string,
+  page: PageOptions,
+): Promise<PaginatedResult<CollectionSummary>> {
+  const [collections, total] = await Promise.all([
+    prisma.collection.findMany({
+      where: { userId },
+      orderBy: COLLECTIONS_ORDER_BY,
+      select: COLLECTION_SUMMARY_SELECT,
+      ...getPageQuery(page),
+    }),
+    prisma.collection.count({ where: { userId } }),
+  ]);
+
+  return { items: collections.map(toCollectionSummary), total };
 }
 
-// One of the user's collections with its items, or null if it's missing or another user's
+export interface CollectionDetail extends CollectionInfo {
+  // One page of the collection's items
+  items: ItemSummary[];
+  // Every item in the collection, across all pages
+  itemCount: number;
+}
+
+// One of the user's collections with a page of its items, or null if it's missing or another user's
 export async function getCollectionDetail(
   userId: string,
   collectionId: string,
+  page: PageOptions,
 ): Promise<CollectionDetail | null> {
   const collection = await prisma.collection.findFirst({
     where: { id: collectionId, userId },
@@ -134,8 +162,8 @@ export async function getCollectionDetail(
   });
   if (!collection) return null;
 
-  const items = await getCollectionItems(userId, collectionId);
-  return { ...collection, items };
+  const { items, total } = await getCollectionItems(userId, collectionId, page);
+  return { ...collection, items, itemCount: total };
 }
 
 export async function getCollectionStats(userId: string): Promise<CollectionStats> {

@@ -4,9 +4,22 @@ import { auth } from "@/auth";
 import ItemCard from "@/components/dashboard/ItemCard";
 import FileRow from "@/components/items/FileRow";
 import ImageCard from "@/components/items/ImageCard";
+import Pagination from "@/components/shared/Pagination";
 import { hasFolders } from "@/lib/db/folders";
-import { getFileItems, getItemsByType, type FileListItem, type ItemSummary } from "@/lib/db/items";
+import {
+  getFileItemsPage,
+  getItemsByTypePage,
+  type FileListItem,
+  type ItemSummary,
+} from "@/lib/db/items";
 import { isFolderItemType } from "@/lib/constants/folders";
+import { ITEMS_PER_PAGE } from "@/lib/constants/pagination";
+import {
+  getPageHref,
+  getTotalPages,
+  parsePageParam,
+  type PageSearchParams,
+} from "@/lib/pagination";
 import { getItemTypeHref, getItemTypeLabel, type ItemTypeName } from "@/lib/constants/item-types";
 
 const SKELETON_COUNT = 6;
@@ -48,39 +61,76 @@ export function FileList({ files, inFolder }: FileListProps) {
 
 interface ItemsListProps {
   typeName: ItemTypeName;
+  searchParams: PageSearchParams;
 }
 
-export default async function ItemsList({ typeName }: ItemsListProps) {
+export default async function ItemsList({ typeName, searchParams }: ItemsListProps) {
+  const pathname = getItemTypeHref(typeName);
+  const pageOptions = { page: parsePageParam((await searchParams).page), perPage: ITEMS_PER_PAGE };
   // auth() uses crypto before reading cookies, so opt into request-time rendering first
   await connection();
   const session = await auth();
   const userId = session?.user?.id;
-  if (!userId) redirect(`/sign-in?callbackUrl=${getItemTypeHref(typeName)}`);
+  if (!userId) redirect(`/sign-in?callbackUrl=${pathname}`);
 
   // Files and images in a folder only show inside that folder
   const filter = isFolderItemType(typeName) ? { folderId: null } : {};
 
+  const paged = { typeName, userId, pathname, page: pageOptions.page };
+
   if (typeName === "file") {
-    const files = await getFileItems(userId, filter);
-    if (files.length === 0) return <EmptyItems typeName={typeName} userId={userId} />;
-    return <FileList files={files} />;
+    const { items, total } = await getFileItemsPage(userId, filter, pageOptions);
+    return (
+      <PagedItems {...paged} total={total}>
+        <FileList files={items} />
+      </PagedItems>
+    );
   }
 
-  const items = await getItemsByType(userId, typeName, filter);
-  if (items.length === 0) return <EmptyItems typeName={typeName} userId={userId} />;
+  const { items, total } = await getItemsByTypePage(userId, typeName, filter, pageOptions);
+  return (
+    <PagedItems {...paged} total={total}>
+      {typeName === "image" ? (
+        <ImageGallery items={items} />
+      ) : (
+        <div className={GRID_CLASS}>
+          {items.map((item) => (
+            <ItemCard key={item.id} item={item} />
+          ))}
+        </div>
+      )}
+    </PagedItems>
+  );
+}
 
-  if (typeName === "image") return <ImageGallery items={items} />;
+interface PagedItemsProps {
+  typeName: ItemTypeName;
+  userId: string;
+  pathname: string;
+  page: number;
+  total: number;
+  children: React.ReactNode;
+}
+
+// The page's list with pagination below, or the empty message when there's nothing at all
+function PagedItems({ typeName, userId, pathname, page, total, children }: PagedItemsProps) {
+  // Past the last page (e.g. after deleting its only item): go to the last one,
+  // which is page 1 when the list is empty
+  const totalPages = getTotalPages(total, ITEMS_PER_PAGE);
+  if (page > totalPages) redirect(getPageHref(pathname, totalPages));
+
+  if (total === 0) return <EmptyItems typeName={typeName} userId={userId} />;
 
   return (
-    <div className={GRID_CLASS}>
-      {items.map((item) => (
-        <ItemCard key={item.id} item={item} />
-      ))}
+    <div className="space-y-4">
+      {children}
+      <Pagination pathname={pathname} page={page} totalPages={totalPages} />
     </div>
   );
 }
 
-interface EmptyItemsProps extends ItemsListProps {
+interface EmptyItemsProps {
+  typeName: ItemTypeName;
   userId: string;
 }
 

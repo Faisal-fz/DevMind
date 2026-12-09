@@ -31,9 +31,11 @@ import {
   deleteItem,
   getCollectionItems,
   getFileItems,
+  getFileItemsPage,
   getItemDetail,
   getItemFile,
   getItemsByType,
+  getItemsByTypePage,
   getSearchItems,
   getUserFileKeys,
   isFileKeyInUse,
@@ -744,17 +746,81 @@ describe("getCollectionItems", () => {
       },
     ]);
 
-    const result = await getCollectionItems("user-1", "col-1");
+    mocks.count.mockResolvedValue(30);
 
+    const result = await getCollectionItems("user-1", "col-1", { page: 2, perPage: 21 });
+
+    const where = { userId: "user-1", collections: { some: { collectionId: "col-1" } } };
     expect(mocks.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { userId: "user-1", collections: { some: { collectionId: "col-1" } } },
+        where,
         orderBy: [{ isPinned: "desc" }, { updatedAt: "desc" }],
+        skip: 21,
+        take: 21,
       }),
     );
-    expect(result).toEqual([
-      expect.objectContaining({ id: "item-1", typeName: "snippet", tags: ["react"], copyText: "code" }),
-    ]);
+    expect(mocks.count).toHaveBeenCalledWith({ where });
+    expect(result).toEqual({
+      items: [
+        expect.objectContaining({ id: "item-1", typeName: "snippet", tags: ["react"], copyText: "code" }),
+      ],
+      total: 30,
+    });
+  });
+});
+
+describe("getItemsByTypePage", () => {
+  it("loads one page of the type's items and counts all of them with the same filter", async () => {
+    mocks.findMany.mockResolvedValue([]);
+    mocks.count.mockResolvedValue(0);
+
+    const result = await getItemsByTypePage("user-1", "image", { folderId: null }, { page: 1, perPage: 21 });
+
+    const where = { userId: "user-1", itemType: { name: "image", isSystem: true }, folderId: null };
+    expect(mocks.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where,
+        orderBy: [{ isPinned: "desc" }, { updatedAt: "desc" }],
+        skip: 0,
+        take: 21,
+      }),
+    );
+    expect(mocks.count).toHaveBeenCalledWith({ where });
+    expect(result).toEqual({ items: [], total: 0 });
+  });
+
+  it("skips the earlier pages", async () => {
+    mocks.findMany.mockResolvedValue([]);
+    mocks.count.mockResolvedValue(50);
+
+    await getItemsByTypePage("user-1", "snippet", {}, { page: 3, perPage: 21 });
+
+    expect(mocks.findMany).toHaveBeenCalledWith(expect.objectContaining({ skip: 42, take: 21 }));
+  });
+});
+
+describe("getFileItemsPage", () => {
+  it("loads one page of file rows without exposing the R2 key", async () => {
+    const fileRow = {
+      id: "item-2",
+      title: "Config",
+      fileName: "config.yaml",
+      fileSize: 2048,
+      isFavorite: false,
+      isPinned: false,
+      createdAt,
+    };
+    mocks.findMany.mockResolvedValue([{ ...fileRow, fileUrl: "users/user-1/abc.yaml" }]);
+    mocks.count.mockResolvedValue(22);
+
+    const result = await getFileItemsPage("user-1", { folderId: null }, { page: 2, perPage: 21 });
+
+    const where = { userId: "user-1", itemType: { name: "file", isSystem: true }, folderId: null };
+    expect(mocks.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where, skip: 21, take: 21 }),
+    );
+    expect(mocks.count).toHaveBeenCalledWith({ where });
+    expect(result).toEqual({ items: [{ ...fileRow, hasFile: true }], total: 22 });
   });
 });
 

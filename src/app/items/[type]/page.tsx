@@ -31,11 +31,12 @@ export async function generateMetadata({
 }
 
 interface ItemsPageContentProps {
+  searchParams: PageProps<"/items/[type]">["searchParams"];
   params: PageProps<"/items/[type]">["params"];
 }
 
 // Reads params inside Suspense so navigating between types stays instant.
-async function ItemsPageContent({ params }: ItemsPageContentProps) {
+async function ItemsPageContent({ params, searchParams }: ItemsPageContentProps) {
   const typeName = getItemTypeNameFromSlug((await params).type);
   if (!typeName) notFound();
 
@@ -64,7 +65,7 @@ async function ItemsPageContent({ params }: ItemsPageContentProps) {
         </Suspense>
       )}
       <Suspense fallback={<ItemsListSkeleton typeName={typeName} />}>
-        <ItemsList typeName={typeName} />
+        <ItemsList typeName={typeName} searchParams={searchParams} />
       </Suspense>
     </>
   );
@@ -88,11 +89,11 @@ function ItemsPageSkeleton() {
   );
 }
 
-export default function ItemsPage({ params }: PageProps<"/items/[type]">) {
+export default function ItemsPage({ params, searchParams }: PageProps<"/items/[type]">) {
   return (
     <div className="mx-auto max-w-7xl space-y-6">
       <Suspense fallback={<ItemsPageSkeleton />}>
-        <ItemsPageContent params={params} />
+        <ItemsPageContent params={params} searchParams={searchParams} />
       </Suspense>
     </div>
   );
