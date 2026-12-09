@@ -20,6 +20,8 @@ model User {
   isPro                Boolean   @default(false)
   stripeCustomerId     String?   @unique
   stripeSubscriptionId String?   @unique
+  // Monaco editor settings; null or invalid fields fall back to the defaults in src/lib/constants/editor-preferences.ts
+  editorPreferences    Json?
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
 

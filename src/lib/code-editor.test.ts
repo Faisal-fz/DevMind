@@ -3,6 +3,7 @@ import {
   CODE_EDITOR_MAX_HEIGHT,
   CODE_EDITOR_MIN_HEIGHT,
   getCodeEditorHeight,
+  getEditorLineHeight,
   getMonacoLanguage,
 } from "./code-editor";
 
@@ -51,5 +52,14 @@ describe("getCodeEditorHeight", () => {
 
   it("uses the min height for invalid values", () => {
     expect(getCodeEditorHeight(Number.NaN)).toBe(CODE_EDITOR_MIN_HEIGHT);
+  });
+});
+
+describe("getEditorLineHeight", () => {
+  it("is 1.5x the font size, rounded", () => {
+    expect(getEditorLineHeight(12)).toBe(18);
+    expect(getEditorLineHeight(13)).toBe(20);
+    expect(getEditorLineHeight(15)).toBe(23);
+    expect(getEditorLineHeight(20)).toBe(30);
   });
 });

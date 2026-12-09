@@ -75,3 +75,8 @@ export function getCodeEditorHeight(contentHeight: number): number {
   if (!Number.isFinite(contentHeight)) return CODE_EDITOR_MIN_HEIGHT;
   return Math.min(CODE_EDITOR_MAX_HEIGHT, Math.max(CODE_EDITOR_MIN_HEIGHT, Math.ceil(contentHeight)));
 }
+
+// 1.5x the font size, rounded, so larger fonts don't overlap their lines
+export function getEditorLineHeight(fontSize: number): number {
+  return Math.round(fontSize * 1.5);
+}
