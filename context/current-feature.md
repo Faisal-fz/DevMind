@@ -1,18 +1,47 @@
-# Current Feature
+# Current Feature: Global Search / Command Palette
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-Completed
+In Progress
 
 ## Goals
 
 <!-- Goals & requirements -->
 
+- Global command palette opens with Cmd+K (Mac) / Ctrl+K (Windows)
+- Fuzzy search across all of the user's items and collections
+- Results grouped into an Items section and a Collections section
+- Keyboard navigation (arrow keys, Enter to select)
+- Items show their type icon; collections show their item count
+- Selecting an item opens the item drawer; selecting a collection navigates to its page
+- Clicking the TopBar search input opens the palette
+- Search input placeholder shows a ⌘K hint
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- Use the shadcn `Command` component (built on `cmdk`)
+- Client-side fuzzy search, no server round-trips while typing
+- Pre-fetch searchable data on app load
+- Search data: items (id, title, type, content preview), collections (id, name, itemCount)
+- Reuse existing data fetching functions
+- Spec: `context/features/global-search-spec.md`
+
+### Implementation
+
+- shadcn `command` added (`cmdk` dependency, `src/components/ui/command.tsx` + `input-group.tsx`)
+- `GlobalSearch` (`src/components/search/GlobalSearch.tsx`) replaces the TopBar input: input-styled button with ⌘K `Kbd`, global Cmd/Ctrl+K toggle, `CommandDialog`
+- `SearchPaletteCommand` renders results with `shouldFilter={false}`; ranking done by `searchPalette` in `src/lib/search-palette.ts` using cmdk's `defaultFilter` (title, then preview and type; collections by name), best group first, 50 results per group (cmdk 1.1.1 doesn't reorder groups itself)
+- `getSearchData` server action (`src/actions/search.ts`) loads `getSearchItems` (new, lean select, `toSearchPreview` in `src/lib/search.ts`, 120 chars) and reuses `getCollections`; `useSearchData` hook loads on shell mount and refreshes in the background on every open (skipped while a load is already running, so opening during the first load sends one request)
+- Cmd/Ctrl+K is ignored while another dialog is open (new item, drawer, alert dialogs: any open `role="dialog"`/`alertdialog` without `[cmdk-root]`), so the palette doesn't stack on top and Ctrl+K reaches the editor there
+- `ItemDrawerProvider` moved up in `AppShell` to wrap the TopBar so the palette can open the drawer
+- Collection navigation waits for the dialog's close animation (`onOpenChangeComplete`), since Next keeps the previous page mounted and a palette hidden mid-close stayed open
+- Tests for `toSearchPreview`, `searchPalette`, `getSearchItems` and `getSearchData` (406 tests)
+- Checked in the browser with Playwright: Ctrl+K and click open, fuzzy search, group order, arrow keys + Enter, item → drawer, collection → page
+- Pressing Enter before the first load finishes (~1s after page load) does nothing; every item's full content is read on the server to build previews
 
 
 ## History
