@@ -1,18 +1,39 @@
-# Current Feature
+# Current Feature: Editor Preferences Settings
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-Completed
+In Progress
 
 ## Goals
 
 <!-- Goals & requirements -->
 
+- "Editor Preferences" section on `/settings`
+- Font size dropdown
+- Tab size dropdown
+- Word wrap toggle (default: on)
+- Minimap toggle (default: off)
+- Theme dropdown: `vs-dark`, `monokai`, `github-dark` (default: `vs-dark`)
+- Preferences stored in a JSON column `editorPreferences` on the `User` model
+- Create and run a Prisma migration (`npx prisma migrate dev`, never `db push`)
+- Server action to update preferences (Zod-validated, session-checked, `{ success, data, error }`)
+- Settings applied to the Monaco `CodeEditor` component
+- Auto-save on change (no save button), success toast on save
+- `EditorPreferencesContext` providing preferences to client components
+- Vitest tests for the new server action and any validation/utility code
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- Spec: `context/features/editor-settings-spec.md`
+- `CodeEditor` (`src/components/shared/CodeEditor.tsx`) currently hardcodes `fontSize: 13`, `tabSize: 2`, minimap off and a custom `devmind-dark` theme whose background comes from `--color-code-editor`
+- `vs-dark` is built into Monaco; `monokai` and `github-dark` aren't, so they need custom `defineTheme` definitions
+- Spec doesn't list font size / tab size options or defaults: keep current values as defaults (13 and 2) unless decided otherwise
+- Missing or invalid stored JSON should fall back to the defaults
+- `add_editor_preferences` migration applied to the dev branch (`migrate dev`) and to production (`migrate deploy`, 2026-12-09, before merging)
 
 
 ## History

@@ -7,13 +7,19 @@ import { Check, Copy } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
+import { useEditorPreferences } from "@/components/shared/EditorPreferencesContext";
 import {
   CODE_EDITOR_MIN_HEIGHT,
   getCodeEditorHeight,
+  getEditorLineHeight,
   getMonacoLanguage,
 } from "@/lib/code-editor";
+import {
+  EDITOR_THEME_BACKGROUND_CLASSES,
+  getMonacoThemeName,
+  getMonacoThemes,
+} from "@/lib/editor-themes";
 
-const THEME_NAME = "devmind-dark";
 const BACKGROUND_VAR = "--color-code-editor";
 
 function EditorSkeleton() {
@@ -36,32 +42,15 @@ interface CodeEditorProps {
   className?: string;
 }
 
-// Background comes from the same CSS variable as the wrapper's bg-code-editor class
-function getEditorBackgroundColors(): Record<string, string> {
-  const background = getComputedStyle(document.documentElement)
+// Every theme is defined up front, so switching themes later only needs the theme prop.
+// vs-dark takes the same CSS variable as the wrapper's bg-code-editor class
+const defineThemes: BeforeMount = (monaco) => {
+  const appBackground = getComputedStyle(document.documentElement)
     .getPropertyValue(BACKGROUND_VAR)
     .trim();
-  if (!background) return {};
-  return { "editor.background": background, "editorGutter.background": background };
-}
-
-const defineTheme: BeforeMount = (monaco) => {
-  monaco.editor.defineTheme(THEME_NAME, {
-    base: "vs-dark",
-    inherit: true,
-    rules: [],
-    colors: {
-      ...getEditorBackgroundColors(),
-      "editor.lineHighlightBackground": "#ffffff08",
-      "editor.lineHighlightBorder": "#00000000",
-      "editorLineNumber.foreground": "#5a5a5a",
-      "editorLineNumber.activeForeground": "#a3a3a3",
-      "scrollbarSlider.background": "#ffffff1a",
-      "scrollbarSlider.hoverBackground": "#ffffff2e",
-      "scrollbarSlider.activeBackground": "#ffffff40",
-      "scrollbar.shadow": "#00000000",
-    },
-  });
+  for (const [name, data] of getMonacoThemes(appBackground || undefined)) {
+    monaco.editor.defineTheme(name, data);
+  }
 };
 
 function WindowDots() {
@@ -85,6 +74,7 @@ export default function CodeEditor({
 }: CodeEditorProps) {
   const [height, setHeight] = useState(CODE_EDITOR_MIN_HEIGHT);
   const { copied, copy } = useCopyToClipboard();
+  const { preferences } = useEditorPreferences();
 
   // Fluid height: follow the content size until the max height, then scroll
   const handleMount: OnMount = (editor) => {
@@ -97,7 +87,8 @@ export default function CodeEditor({
   return (
     <div
       className={cn(
-        "overflow-hidden rounded-lg border bg-code-editor",
+        "overflow-hidden rounded-lg border",
+        EDITOR_THEME_BACKGROUND_CLASSES[preferences.theme],
         invalid && "border-destructive",
         className,
       )}
@@ -126,20 +117,21 @@ export default function CodeEditor({
         value={readOnly ? value : undefined}
         defaultValue={readOnly ? undefined : value}
         language={getMonacoLanguage(language)}
-        theme={THEME_NAME}
+        theme={getMonacoThemeName(preferences.theme)}
         // Same skeleton while Monaco itself downloads, instead of the library's "Loading..." text
         loading={<EditorSkeleton />}
-        beforeMount={defineTheme}
+        beforeMount={defineThemes}
         onMount={handleMount}
         onChange={(next) => onChange?.(next ?? "")}
         options={{
           readOnly,
           domReadOnly: readOnly,
           ariaLabel,
-          fontSize: 13,
-          lineHeight: 20,
+          fontSize: preferences.fontSize,
+          lineHeight: getEditorLineHeight(preferences.fontSize),
           fontFamily: "var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace",
-          minimap: { enabled: false },
+          minimap: { enabled: preferences.minimap },
+          wordWrap: preferences.wordWrap ? "on" : "off",
           scrollBeyondLastLine: false,
           stickyScroll: { enabled: false },
           overviewRulerLanes: 0,
@@ -147,7 +139,7 @@ export default function CodeEditor({
           renderLineHighlight: readOnly ? "none" : "line",
           contextmenu: !readOnly,
           padding: { top: 12, bottom: 12 },
-          tabSize: 2,
+          tabSize: preferences.tabSize,
           scrollbar: {
             verticalScrollbarSize: 8,
             horizontalScrollbarSize: 8,

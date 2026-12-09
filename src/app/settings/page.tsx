@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import { auth } from "@/auth";
 import { getUserProfile } from "@/lib/db/profile";
 import AccountActions from "@/components/settings/AccountActions";
+import EditorPreferencesSection from "@/components/settings/EditorPreferencesSection";
 
 export const metadata: Metadata = {
   title: "Settings | DevMind",
@@ -29,8 +30,9 @@ export default function SettingsPage() {
     <div className="mx-auto max-w-3xl space-y-6">
       <header>
         <h1 className="text-3xl font-bold">Settings</h1>
-        <p className="mt-1 text-muted-foreground">Manage your account</p>
+        <p className="mt-1 text-muted-foreground">Manage your editor and account</p>
       </header>
+      <EditorPreferencesSection />
       <Suspense fallback={<div className="h-48 animate-pulse rounded-xl border bg-card" />}>
         <SettingsContent />
       </Suspense>
