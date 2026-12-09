@@ -6,7 +6,6 @@ import { auth } from "@/auth";
 import { getProfileStats, getUserProfile } from "@/lib/db/profile";
 import ProfileInfo from "@/components/profile/ProfileInfo";
 import ProfileStats from "@/components/profile/ProfileStats";
-import AccountActions from "@/components/profile/AccountActions";
 
 export const metadata: Metadata = {
   title: "Profile | DevMind",
@@ -27,7 +26,6 @@ async function ProfileContent() {
     <>
       <ProfileInfo profile={profile} />
       <ProfileStats stats={stats} />
-      <AccountActions hasPassword={profile.hasPassword} />
     </>
   );
 }
@@ -37,7 +35,6 @@ function ProfileSkeleton() {
     <>
       <div className="h-[152px] animate-pulse rounded-xl border bg-card" />
       <div className="h-80 animate-pulse rounded-xl border bg-card" />
-      <div className="h-48 animate-pulse rounded-xl border bg-card" />
     </>
   );
 }
