@@ -12,17 +12,18 @@ interface AppShellProps {
 export default function AppShell({ children }: AppShellProps) {
   return (
     <SidebarProvider>
-      <div className="flex h-dvh overflow-hidden">
-        <Sidebar>
-          <SidebarContent />
-        </Sidebar>
-        <div className="flex min-w-0 flex-1 flex-col">
-          <TopBar />
-          <main className="flex-1 overflow-y-auto p-6">
-            <ItemDrawerProvider>{children}</ItemDrawerProvider>
-          </main>
+      {/* Wraps the top bar too, so the command palette can open items in the drawer */}
+      <ItemDrawerProvider>
+        <div className="flex h-dvh overflow-hidden">
+          <Sidebar>
+            <SidebarContent />
+          </Sidebar>
+          <div className="flex min-w-0 flex-1 flex-col">
+            <TopBar />
+            <main className="flex-1 overflow-y-auto p-6">{children}</main>
+          </div>
         </div>
-      </div>
+      </ItemDrawerProvider>
     </SidebarProvider>
   );
 }

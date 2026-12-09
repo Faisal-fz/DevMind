@@ -9,6 +9,8 @@ import {
 } from "@/lib/constants/item-types";
 import { FOLDER_ITEM_TYPES, isFolderItemType } from "@/lib/constants/folders";
 import type { CreateItemData, UpdateItemData } from "@/lib/validations/items";
+import { toSearchPreview } from "@/lib/search";
+import type { SearchItem } from "@/types/search";
 
 const RECENT_ITEMS_LIMIT = 10;
 
@@ -159,6 +161,39 @@ export async function getFileItems(
 
   // The R2 key stays on the server; rows only need to know one exists
   return items.map(({ fileUrl, ...item }) => ({ ...item, hasFile: fileUrl !== null }));
+}
+
+function getSearchPreviewSource(
+  contentType: ContentType,
+  item: { content: string | null; url: string | null; fileName: string | null },
+): string | null {
+  if (contentType === "URL") return item.url;
+  if (contentType === "FILE") return item.fileName;
+  return item.content;
+}
+
+// Every item for the command palette, most recently updated first, with a short content preview
+export async function getSearchItems(userId: string): Promise<SearchItem[]> {
+  const items = await prisma.item.findMany({
+    where: { userId },
+    orderBy: { updatedAt: "desc" },
+    select: {
+      id: true,
+      title: true,
+      contentType: true,
+      content: true,
+      url: true,
+      fileName: true,
+      itemType: { select: { name: true } },
+    },
+  });
+
+  return items.map(({ id, title, contentType, itemType, ...item }) => ({
+    id,
+    title,
+    typeName: itemType.name,
+    preview: toSearchPreview(getSearchPreviewSource(contentType, item)),
+  }));
 }
 
 const ITEM_DETAIL_SELECT = {

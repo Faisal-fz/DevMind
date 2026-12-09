@@ -34,6 +34,7 @@ import {
   getItemDetail,
   getItemFile,
   getItemsByType,
+  getSearchItems,
   getUserFileKeys,
   isFileKeyInUse,
   moveItemsToFolder,
@@ -834,5 +835,58 @@ describe("getUserFileKeys", () => {
         where: { userId: "user-1", contentType: "FILE", fileUrl: { not: null } },
       }),
     );
+  });
+});
+
+describe("getSearchItems", () => {
+  const row = { content: null, url: null, fileName: null };
+
+  it("returns every item of the user, most recently updated first, with a preview by content type", async () => {
+    mocks.findMany.mockResolvedValue([
+      {
+        ...row,
+        id: "item-1",
+        title: "useAuth",
+        contentType: "TEXT",
+        content: "export function\n  useAuth() {}",
+        itemType: { name: "snippet" },
+      },
+      {
+        ...row,
+        id: "item-2",
+        title: "Docs",
+        contentType: "URL",
+        url: "https://nextjs.org",
+        content: "ignored",
+        itemType: { name: "link" },
+      },
+      {
+        ...row,
+        id: "item-3",
+        title: "Config",
+        contentType: "FILE",
+        fileName: "config.yaml",
+        itemType: { name: "file" },
+      },
+      { ...row, id: "item-4", title: "Empty", contentType: "TEXT", itemType: { name: "note" } },
+    ]);
+
+    await expect(getSearchItems("user-1")).resolves.toEqual([
+      { id: "item-1", title: "useAuth", typeName: "snippet", preview: "export function useAuth() {}" },
+      { id: "item-2", title: "Docs", typeName: "link", preview: "https://nextjs.org" },
+      { id: "item-3", title: "Config", typeName: "file", preview: "config.yaml" },
+      { id: "item-4", title: "Empty", typeName: "note", preview: null },
+    ]);
+    expect(mocks.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: "user-1" }, orderBy: { updatedAt: "desc" } }),
+    );
+  });
+
+  it("does not select the R2 key", async () => {
+    mocks.findMany.mockResolvedValue([]);
+
+    await getSearchItems("user-1");
+
+    expect(mocks.findMany.mock.calls[0][0].select).not.toHaveProperty("fileUrl");
   });
 });
