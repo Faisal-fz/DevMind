@@ -1,18 +1,32 @@
-# Current Feature
+# Current Feature: Settings Page
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-Completed
+In Progress
 
 ## Goals
 
 <!-- Goals & requirements -->
 
+- New `/settings` page sharing the dashboard shell (`AppShell` layout, like `/profile`)
+- `/settings` is protected: added to the proxy matcher, and the page redirects to `/sign-in?callbackUrl=/settings` when there is no session (or the session's user no longer exists)
+- "Settings" link in the user avatar dropdown at the bottom of the sidebar (`SidebarUserMenu`), alongside Profile and Sign out
+- Move the Account section (change password and delete account) from `/profile` to `/settings`
+- Change password still shows only for accounts with a password (hidden for GitHub-only)
+- `/profile` keeps the user info card and usage stats only
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- The spec says "forgot password", but the profile's Account section holds **Change password** (`ChangePasswordDialog`); forgot password lives on `/sign-in`. Moving Change password is assumed
+- Existing components to reuse: `AccountActions`, `ChangePasswordDialog`, `DeleteAccountDialog`, `ProfileSection` in `src/components/profile/`; `getUserProfile` (`hasPassword`) in `src/lib/db/profile.ts`
+- Account components could move to `src/components/settings/` since they no longer belong to the profile
+- The gear icon next to the user name in the sidebar (`SidebarUser`) currently links to `/profile` with a "Profile" label; pointing it to `/settings` fits the icon
+- `changePassword`/`deleteAccount` server actions in `src/actions/profile.ts` are unchanged, so no new actions or utilities and likely no new tests
+- No migration
 
 
 ## History

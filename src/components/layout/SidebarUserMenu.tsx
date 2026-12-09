@@ -2,7 +2,7 @@
 
 import { useTransition } from "react";
 import Link from "next/link";
-import { LogOut, User } from "lucide-react";
+import { LogOut, Settings, User } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -41,6 +41,10 @@ export default function SidebarUserMenu({ name, email, image }: SidebarUserMenuP
         <DropdownMenuItem render={<Link href="/profile" />}>
           <User />
           Profile
+        </DropdownMenuItem>
+        <DropdownMenuItem render={<Link href="/settings" />}>
+          <Settings />
+          Settings
         </DropdownMenuItem>
         <DropdownMenuItem
           variant="destructive"

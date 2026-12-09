@@ -31,10 +31,10 @@ export default async function SidebarUser() {
       <Button
         variant="ghost"
         size="icon"
-        aria-label="Profile"
-        title="Profile"
+        aria-label="Settings"
+        title="Settings"
         className="in-data-[collapsed]:hidden"
-        render={<Link href="/profile" />}
+        render={<Link href="/settings" />}
         nativeButton={false}
       >
         <Settings />
