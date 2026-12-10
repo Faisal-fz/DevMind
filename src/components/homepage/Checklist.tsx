@@ -1,9 +1,11 @@
 import { cn } from "cn";
-import { Check } from "lucide-react";
+import { Check, X } from "lucide-react";
 
-interface ChecklistItem {
+export interface ChecklistItem {
   title: string;
   description?: string;
+  // False shows a red cross for something that isn't included
+  included?: boolean;
 }
 
 interface ChecklistProps {
@@ -14,11 +16,18 @@ interface ChecklistProps {
 export default function Checklist({ items, className }: ChecklistProps) {
   return (
     <ul className={cn("space-y-3", className)}>
-      {items.map(({ title, description }) => (
+      {items.map(({ title, description, included = true }) => (
         <li key={title} className="flex gap-3">
-          <Check className="mt-1 size-4 shrink-0 text-link" />
+          {included ? (
+            <Check className="mt-1 size-4 shrink-0 text-link" />
+          ) : (
+            <X className="mt-1 size-4 shrink-0 text-destructive" />
+          )}
           <div>
-            <p className={cn(description && "font-medium")}>{title}</p>
+            <p className={cn(description && "font-medium", !included && "text-muted-foreground")}>
+              {!included && <span className="sr-only">Not included: </span>}
+              {title}
+            </p>
             {description && <p className="text-[0.9375rem] text-muted-foreground">{description}</p>}
           </div>
         </li>

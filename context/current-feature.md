@@ -1,14 +1,17 @@
-# Current Feature
+# Current Feature: Free Tier Crosses
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-Completed
+In Progress
 
 ## Goals
 
 <!-- Goals & requirements -->
+
+- The homepage Free plan shows "File and image uploads" and "AI features" with a cross
+- The Free and Pro plans list six features each, with rows lined up
 
 ## Notes
 
