@@ -58,7 +58,7 @@ export default function DeleteItemDialog({ itemId, itemTitle, onDeleted }: Delet
             variant="ghost"
             size="icon"
             aria-label="Delete item"
-            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+            className="text-destructive max-sm:size-10 hover:bg-destructive/10 hover:text-destructive"
           />
         }
       >
