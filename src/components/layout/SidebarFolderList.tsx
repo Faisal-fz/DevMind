@@ -1,14 +1,12 @@
-import Link from "next/link";
 import { connection } from "next/server";
 import { Folder, Star } from "lucide-react";
 import { cn } from "cn";
+import SidebarLink from "@/components/layout/SidebarLink";
 import { auth } from "@/auth";
 import { getSidebarFolders } from "@/lib/db/folders";
 import { getFolderColorClasses, getFolderHref } from "@/lib/constants/folders";
 
 const SKELETON_COUNT = 3;
-const LINK_CLASS =
-  "flex items-center gap-3 rounded-md px-2 py-1.5 text-sm transition-colors duration-150 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground";
 
 // The session user's folders, favorites first
 export default async function SidebarFolderList() {
@@ -27,7 +25,7 @@ export default async function SidebarFolderList() {
     <ul className="space-y-0.5">
       {folders.map((folder) => (
         <li key={folder.id}>
-          <Link href={getFolderHref(folder.id)} className={LINK_CLASS}>
+          <SidebarLink href={getFolderHref(folder.id)}>
             <Folder
               className={cn("size-4 shrink-0", getFolderColorClasses(folder.color).text)}
               aria-hidden
@@ -40,7 +38,7 @@ export default async function SidebarFolderList() {
                 {folder.itemCount}
               </span>
             )}
-          </Link>
+          </SidebarLink>
         </li>
       ))}
     </ul>

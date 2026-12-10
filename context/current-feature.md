@@ -1,14 +1,16 @@
-# Current Feature
+# Current Feature: Sidebar Active Link
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-Completed
+In Progress
 
 ## Goals
 
 <!-- Goals & requirements -->
+
+- The sidebar highlights the type, collection or folder page that is open, with aria-current for screen readers
 
 ## Notes
 
