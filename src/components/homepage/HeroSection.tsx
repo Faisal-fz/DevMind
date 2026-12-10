@@ -27,7 +27,7 @@ export default function HeroSection() {
         <div className="mx-auto max-w-200 text-center">
           <h1 className="text-[clamp(2.375rem,6vw,4rem)] leading-[1.05] font-bold tracking-tighter text-balance">
             Stop Losing Your{" "}
-            <span className="bg-linear-95 from-snippet via-prompt to-image bg-clip-text text-transparent">
+            <span className="text-snippet">
               Developer Knowledge
             </span>
           </h1>
