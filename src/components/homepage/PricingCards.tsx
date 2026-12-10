@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { cn } from "cn";
-import Checklist from "@/components/homepage/Checklist";
+import Checklist, { type ChecklistItem } from "@/components/homepage/Checklist";
 import CtaLink from "@/components/homepage/CtaLink";
 import FadeIn from "@/components/homepage/FadeIn";
 import { Badge } from "@/components/ui/badge";
@@ -29,17 +29,20 @@ const BILLING_PERIODS: readonly { value: BillingPeriod; label: string; saving?: 
   { value: "yearly", label: "Yearly", saving: "Save 25%" },
 ];
 
-const FREE_FEATURES = [
+const FREE_FEATURES: readonly ChecklistItem[] = [
   { title: "50 items" },
   { title: "3 collections" },
   { title: "Snippets, prompts, commands, notes and links" },
   { title: "Basic search" },
-] as const;
+  { title: "File and image uploads", included: false },
+  { title: "AI features", included: false },
+];
 
 const PRO_FEATURES = [
-  { title: "Unlimited items and collections" },
-  { title: "File and image uploads" },
+  { title: "Unlimited items" },
+  { title: "Unlimited collections" },
   { title: "AI tags, summaries, code explanations and prompt optimizer" },
+  { title: "File and image uploads" },
   { title: "Export as JSON or ZIP" },
   { title: "Priority support" },
 ] as const;
@@ -47,7 +50,7 @@ const PRO_FEATURES = [
 interface PriceCardProps {
   name: string;
   price: Price;
-  features: readonly { title: string }[];
+  features: readonly ChecklistItem[];
   highlighted?: boolean;
   children: ReactNode;
 }
