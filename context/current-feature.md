@@ -1,16 +1,14 @@
-# Current Feature: Sidebar Active Link
+# Current Feature
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-In Progress
+Completed
 
 ## Goals
 
 <!-- Goals & requirements -->
-
-- The sidebar highlights the type, collection or folder page that is open, with aria-current for screen readers
 
 ## Notes
 
@@ -73,3 +71,4 @@ In Progress
 - Homepage Blue Branding — the homepage logo (`HomeLogo`, also used in the footer and dashboard preview) uses the app logo's solid blue (`bg-sidebar-primary`) and "Developer Knowledge" in the hero headline is solid `text-snippet` blue, both replacing gradients; the headline uses the lighter blue for readability on black; no new tests (514 tests), no migration; checked in the browser with Playwright at 1280px
 - Mobile Item Drawer Fix — the item drawer's Edit and Delete buttons ran off-screen on phones; the drawer is now full width below `sm` (`SHEET_CLASS` in `ItemDrawer`, up to `max-w-xl` from `sm`), and its action buttons are icon-only 40×40px there with `sr-only` labels (`ACTION_CLASS`/`LABEL_CLASS` in `ItemDrawerActions`, plus `DeleteItemDialog`); from 640 to 767px the drawer is a bit wider so Download fits; desktop unchanged; no new tests (514 tests), no migration; checked in the browser with Playwright from 320 to 1280px; on phones the drawer covers the page, so it closes with the X
 - Free Tier Crosses — the homepage Free plan lists "File and image uploads" and "AI features" with a red cross, muted text and an `sr-only` "Not included" (new optional `included` on `ChecklistItem` in `Checklist`); Pro's "Unlimited items and collections" is split in two and its AI row moved up to third, so both plans have six rows that line up; no new tests (514 tests), no migration; checked in the browser with Playwright; around 640px Pro's AI text wraps to an extra line, so its last three rows sit slightly lower
+- Sidebar Active Link — the sidebar highlights the open page (`bg-sidebar-accent`, medium weight, `aria-current="page"`) via the new client `SidebarLink` (`src/components/layout/SidebarLink.tsx`, exact `usePathname` match), which replaces the duplicated link classes in the type, collection and folder lists; works in the collapsed rail and mobile drawer; no new tests (514 tests), no migration; checked in the browser with Playwright except folder links (no folders in the demo data); Dashboard, Profile, Settings and unlisted collections have no row to highlight
