@@ -1,17 +1,14 @@
-# Current Feature: Mobile Item Drawer
+# Current Feature
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-In Progress
+Completed
 
 ## Goals
 
 <!-- Goals & requirements -->
-
-- Every item drawer action (including Edit, Delete and Download) is visible and tappable on phones
-- Drawer is full width on phones; desktop is unchanged
 
 ## Notes
 
@@ -72,3 +69,4 @@ In Progress
 - Homepage Mockup — standalone marketing homepage in `prototypes/homepage/` (`index.html`, `styles.css`, `script.js`; plain HTML/CSS/JS, no app code changed); fixed nav that gets more opaque on scroll, hero with gradient headline and a "chaos to order" visual (8 icons drifting with `requestAnimationFrame`, bouncing off walls and fleeing the cursor; pulsing arrow; dashboard preview with type-colored cards), 6 feature cards, AI section with an "AI Generated Tags" editor mockup, Free/Pro pricing with a monthly/yearly toggle ($8/month or $72/year), CTA and footer; sections fade in once on scroll, hero stacks and the arrow points down below 56rem, icons and fades are off with reduced motion; uses the name DevMind and the app's item type colors instead of the spec's "DevStash" and palette; Geist from Google Fonts; no new tests (502 tests), no migration; checked in the browser with Playwright at 1440, 768, 375 and 320px; a scroll-linked section zoom was tried and removed at the user's request; Sign In, Get Started, Get Pro, Privacy and Terms are placeholder links, and the AI section describes features the app doesn't have yet
 - Homepage — real marketing homepage at `/` built from the mockup, replacing the placeholder in `src/app/page.tsx`; nav, hero, features, AI, pricing, CTA and footer in `src/components/homepage/`, server components except `HomeNav` (more opaque on scroll via `useSyncExternalStore`), `ChaosIcons`, `PricingCards` (monthly/yearly toggle) and `FadeIn`; page stays public and prerenders as static; `FadeIn` only hides elements below the screen after load (`data-reveal`), so everything shows without JavaScript; hero icons drift, bounce and flee the cursor via `useChaosAnimation` (`src/hooks/use-chaos-animation.ts`, only while on screen) with the movement math in `src/lib/chaos-motion.ts`; with reduced motion icons stay in scattered static positions and the arrow pulse and fade-ins are off; shared link targets in `src/lib/constants/homepage.ts` (section anchors, `/sign-in`, `/register`; Get Pro goes to `/register` until Stripe), Privacy and Terms left out; hero stacks below `lg` (the mockup's 56rem is now 64rem); footer year from a `"use cache"` function with `cacheLife("days")`; `glow-pulse` keyframes in `globals.css`; smooth scrolling set on `<html>` for the whole app, with `data-scroll-behavior` so page changes stay instant; GitHub icon moved from `GitHubSignInButton` to shared `src/components/shared/GitHubIcon.tsx`; tests for `chaos-motion` (514 tests); no migration, no new dependencies; checked in the browser with Playwright (1440, 768, 375 and 320px, links, section anchors, pricing toggle, cursor repel, reduced motion, no JavaScript); signed-in visitors see the same page (no dashboard link), and the AI features and export it advertises aren't built yet
 - Homepage Blue Branding — the homepage logo (`HomeLogo`, also used in the footer and dashboard preview) uses the app logo's solid blue (`bg-sidebar-primary`) and "Developer Knowledge" in the hero headline is solid `text-snippet` blue, both replacing gradients; the headline uses the lighter blue for readability on black; no new tests (514 tests), no migration; checked in the browser with Playwright at 1280px
+- Mobile Item Drawer Fix — the item drawer's Edit and Delete buttons ran off-screen on phones; the drawer is now full width below `sm` (`SHEET_CLASS` in `ItemDrawer`, up to `max-w-xl` from `sm`), and its action buttons are icon-only 40×40px there with `sr-only` labels (`ACTION_CLASS`/`LABEL_CLASS` in `ItemDrawerActions`, plus `DeleteItemDialog`); from 640 to 767px the drawer is a bit wider so Download fits; desktop unchanged; no new tests (514 tests), no migration; checked in the browser with Playwright from 320 to 1280px; on phones the drawer covers the page, so it closes with the X
