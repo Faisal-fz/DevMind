@@ -1,14 +1,17 @@
-# Current Feature
+# Current Feature: Mobile Item Drawer
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-Completed
+In Progress
 
 ## Goals
 
 <!-- Goals & requirements -->
+
+- Every item drawer action (including Edit, Delete and Download) is visible and tappable on phones
+- Drawer is full width on phones; desktop is unchanged
 
 ## Notes
 

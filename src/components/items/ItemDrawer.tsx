@@ -23,7 +23,7 @@ import {
 } from "@/lib/constants/item-types";
 import type { ItemDetailData } from "@/types/items";
 
-const SHEET_CLASS = "gap-0 data-[side=right]:sm:max-w-xl";
+const SHEET_CLASS = "gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-xl";
 
 interface ItemDrawerProps {
   open: boolean;

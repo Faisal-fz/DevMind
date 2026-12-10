@@ -11,6 +11,10 @@ import { usePinToggle } from "@/hooks/use-pin-toggle";
 import { getItemFileUrl } from "@/lib/uploads";
 import type { ItemDetailData } from "@/types/items";
 
+// Icon-only on phones so every action fits; the label stays for screen readers
+const ACTION_CLASS = "max-sm:size-10 max-sm:px-0";
+const LABEL_CLASS = "max-sm:sr-only";
+
 interface ItemDrawerActionsProps {
   item: ItemDetailData;
   onEdit: () => void;
@@ -63,35 +67,42 @@ export default function ItemDrawerActions({
       <Button
         variant="ghost"
         aria-pressed={isFavorite}
-        className={cn(isFavorite && "text-yellow-400 hover:text-yellow-400")}
+        className={cn(ACTION_CLASS, isFavorite && "text-yellow-400 hover:text-yellow-400")}
         onClick={toggleFavorite}
         disabled={isPending}
       >
         <Star className={cn(isFavorite && "fill-yellow-400")} />
-        Favorite
+        <span className={LABEL_CLASS}>Favorite</span>
       </Button>
-      <Button variant="ghost" aria-pressed={isPinned} onClick={togglePin} disabled={isPinPending}>
+      <Button
+        variant="ghost"
+        aria-pressed={isPinned}
+        className={ACTION_CLASS}
+        onClick={togglePin}
+        disabled={isPinPending}
+      >
         <Pin className={cn(isPinned && "fill-current")} />
-        {isPinned ? "Pinned" : "Pin"}
+        <span className={LABEL_CLASS}>{isPinned ? "Pinned" : "Pin"}</span>
       </Button>
-      <Button variant="ghost" onClick={handleCopy} disabled={!canCopy}>
+      <Button variant="ghost" className={ACTION_CLASS} onClick={handleCopy} disabled={!canCopy}>
         <Copy />
-        Copy
+        <span className={LABEL_CLASS}>Copy</span>
       </Button>
       {item.contentType === "FILE" && item.hasFile && (
         <Button
           variant="ghost"
+          className={ACTION_CLASS}
           nativeButton={false}
           render={<a href={getItemFileUrl(item.id, { download: true })} download={item.fileName ?? true} />}
         >
           <Download />
-          Download
+          <span className={LABEL_CLASS}>Download</span>
         </Button>
       )}
       <div className="ml-auto flex items-center gap-1">
-        <Button variant="ghost" onClick={onEdit}>
+        <Button variant="ghost" className={ACTION_CLASS} onClick={onEdit}>
           <Pencil />
-          Edit
+          <span className={LABEL_CLASS}>Edit</span>
         </Button>
         <DeleteItemDialog itemId={item.id} itemTitle={item.title} onDeleted={onDeleted} />
       </div>
