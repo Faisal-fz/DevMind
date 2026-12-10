@@ -1,17 +1,14 @@
-# Current Feature: Free Tier Crosses
+# Current Feature
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-In Progress
+Completed
 
 ## Goals
 
 <!-- Goals & requirements -->
-
-- The homepage Free plan shows "File and image uploads" and "AI features" with a cross
-- The Free and Pro plans list six features each, with rows lined up
 
 ## Notes
 
@@ -73,3 +70,4 @@ In Progress
 - Homepage — real marketing homepage at `/` built from the mockup, replacing the placeholder in `src/app/page.tsx`; nav, hero, features, AI, pricing, CTA and footer in `src/components/homepage/`, server components except `HomeNav` (more opaque on scroll via `useSyncExternalStore`), `ChaosIcons`, `PricingCards` (monthly/yearly toggle) and `FadeIn`; page stays public and prerenders as static; `FadeIn` only hides elements below the screen after load (`data-reveal`), so everything shows without JavaScript; hero icons drift, bounce and flee the cursor via `useChaosAnimation` (`src/hooks/use-chaos-animation.ts`, only while on screen) with the movement math in `src/lib/chaos-motion.ts`; with reduced motion icons stay in scattered static positions and the arrow pulse and fade-ins are off; shared link targets in `src/lib/constants/homepage.ts` (section anchors, `/sign-in`, `/register`; Get Pro goes to `/register` until Stripe), Privacy and Terms left out; hero stacks below `lg` (the mockup's 56rem is now 64rem); footer year from a `"use cache"` function with `cacheLife("days")`; `glow-pulse` keyframes in `globals.css`; smooth scrolling set on `<html>` for the whole app, with `data-scroll-behavior` so page changes stay instant; GitHub icon moved from `GitHubSignInButton` to shared `src/components/shared/GitHubIcon.tsx`; tests for `chaos-motion` (514 tests); no migration, no new dependencies; checked in the browser with Playwright (1440, 768, 375 and 320px, links, section anchors, pricing toggle, cursor repel, reduced motion, no JavaScript); signed-in visitors see the same page (no dashboard link), and the AI features and export it advertises aren't built yet
 - Homepage Blue Branding — the homepage logo (`HomeLogo`, also used in the footer and dashboard preview) uses the app logo's solid blue (`bg-sidebar-primary`) and "Developer Knowledge" in the hero headline is solid `text-snippet` blue, both replacing gradients; the headline uses the lighter blue for readability on black; no new tests (514 tests), no migration; checked in the browser with Playwright at 1280px
 - Mobile Item Drawer Fix — the item drawer's Edit and Delete buttons ran off-screen on phones; the drawer is now full width below `sm` (`SHEET_CLASS` in `ItemDrawer`, up to `max-w-xl` from `sm`), and its action buttons are icon-only 40×40px there with `sr-only` labels (`ACTION_CLASS`/`LABEL_CLASS` in `ItemDrawerActions`, plus `DeleteItemDialog`); from 640 to 767px the drawer is a bit wider so Download fits; desktop unchanged; no new tests (514 tests), no migration; checked in the browser with Playwright from 320 to 1280px; on phones the drawer covers the page, so it closes with the X
+- Free Tier Crosses — the homepage Free plan lists "File and image uploads" and "AI features" with a red cross, muted text and an `sr-only` "Not included" (new optional `included` on `ChecklistItem` in `Checklist`); Pro's "Unlimited items and collections" is split in two and its AI row moved up to third, so both plans have six rows that line up; no new tests (514 tests), no migration; checked in the browser with Playwright; around 640px Pro's AI text wraps to an extra line, so its last three rows sit slightly lower
