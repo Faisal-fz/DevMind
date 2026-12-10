@@ -1,7 +1,7 @@
-import Link from "next/link";
 import { File } from "lucide-react";
 import { connection } from "next/server";
 import { cn } from "cn";
+import SidebarLink from "@/components/layout/SidebarLink";
 import { Badge } from "@/components/ui/badge";
 import { getSystemItemTypes } from "@/lib/db/items";
 import {
@@ -28,10 +28,10 @@ export default async function SidebarTypeList() {
 
         return (
           <li key={type.id}>
-            <Link
+            <SidebarLink
               href={getItemTypeHref(type.name)}
               title={label}
-              className="flex items-center gap-3 rounded-md px-2 py-1.5 text-sm transition-colors duration-150 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground in-data-[collapsed]:justify-center in-data-[collapsed]:py-2"
+              className="in-data-[collapsed]:justify-center in-data-[collapsed]:py-2"
             >
               <Icon className={cn("size-4 shrink-0", colorClass)} />
               <span className="flex-1 truncate in-data-[collapsed]:hidden">{label}</span>
@@ -46,7 +46,7 @@ export default async function SidebarTypeList() {
               <span className="text-xs text-muted-foreground tabular-nums in-data-[collapsed]:hidden">
                 {type.itemCount}
               </span>
-            </Link>
+            </SidebarLink>
           </li>
         );
       })}

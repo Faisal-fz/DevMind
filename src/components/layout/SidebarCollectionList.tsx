@@ -1,14 +1,12 @@
-import Link from "next/link";
 import { ArrowRight, Folder, Star } from "lucide-react";
 import { connection } from "next/server";
 import { cn } from "cn";
+import SidebarLink from "@/components/layout/SidebarLink";
 import { auth } from "@/auth";
 import { getSidebarCollections, type CollectionSummary } from "@/lib/db/collections";
 import { ITEM_TYPE_DOT_COLORS, isItemTypeName } from "@/lib/constants/item-types";
 
 const SKELETON_COUNT = 5;
-const LINK_CLASS =
-  "flex items-center gap-3 rounded-md px-2 py-1.5 text-sm transition-colors duration-150 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground";
 
 interface CollectionGroupProps {
   label: string;
@@ -44,7 +42,7 @@ function CollectionGroup({ label, collections, showFavorite = false }: Collectio
       <ul className="space-y-0.5">
         {collections.map((collection) => (
           <li key={collection.id}>
-            <Link href={`/collections/${collection.id}`} className={LINK_CLASS}>
+            <SidebarLink href={`/collections/${collection.id}`}>
               {showFavorite ? (
                 <Folder className="size-4 shrink-0 text-muted-foreground" />
               ) : (
@@ -58,7 +56,7 @@ function CollectionGroup({ label, collections, showFavorite = false }: Collectio
                   {collection.itemCount}
                 </span>
               )}
-            </Link>
+            </SidebarLink>
           </li>
         ))}
       </ul>
@@ -79,10 +77,10 @@ export default async function SidebarCollectionList() {
     <div className="space-y-2">
       <CollectionGroup label="Favorites" collections={favorites} showFavorite />
       <CollectionGroup label="Recent" collections={recent} />
-      <Link href="/collections" className={cn(LINK_CLASS, "text-muted-foreground")}>
+      <SidebarLink href="/collections" className="text-muted-foreground">
         <ArrowRight className="size-4 shrink-0" />
         <span className="flex-1 truncate">View all collections</span>
-      </Link>
+      </SidebarLink>
     </div>
   );
 }
