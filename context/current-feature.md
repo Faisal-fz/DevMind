@@ -1,19 +1,38 @@
-# Current Feature
+# Current Feature: Homepage
+
+Spec: @context/features/homepage-spec.md
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-Completed
+In Progress
 
 ## Goals
 
 <!-- Goals & requirements -->
 
+- Replace the placeholder at `/` (`src/app/page.tsx`) with the real homepage built from `prototypes/homepage/`
+- All mockup sections, in order: nav, hero, features, AI, pricing, CTA, footer
+- Server components by default; client components only for `HomeNav`, `ChaosIcons`, `PricingCards` and `FadeIn`, all in `src/components/homepage/`
+- Tailwind v4 and shadcn/ui, with existing theme colors and item type constants
+- Clean, DRY code: repeated content in data arrays, shared logo, section heading and checklist
+- Buttons and links go to the correct places: `/`, `#features`, `#ai`, `#pricing`, `/sign-in`, `/register`
+- Responsive as in the mockup; no drifting icons, pulse or fade-ins with reduced motion
+- Page title and description metadata from the mockup
+
 ## Notes
 
 <!-- Any extra notes -->
 
+- Page stays public and static: no session check, no proxy changes
+- Get Pro goes to `/register` until Stripe; leave out the Privacy and Terms links (pages don't exist)
+- `next/link` with `buttonVariants` for button links; scroll margin on anchored sections for the fixed nav
+- `FadeIn` takes server-rendered `children` and content must be visible without JavaScript
+- `ChaosIcons` runs only while on screen and cleans up on unmount
+- Don't port the mockup's CSS or SVG sprite; inline SVGs only for the 4 brand logos; keyframes in `globals.css`; no Monaco in the AI section
+- `cacheComponents`: the footer year needs `"use cache"` instead of a direct `new Date()`
+- No new dependencies; don't change or delete `prototypes/homepage/`
 
 ## History
 
