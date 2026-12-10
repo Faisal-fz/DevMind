@@ -1,19 +1,39 @@
-# Current Feature
+# Current Feature: Homepage Mockup
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-Completed
+In Progress
 
 ## Goals
 
 <!-- Goals & requirements -->
 
+- Standalone marketing homepage mockup in `prototypes/homepage/`: `index.html`, `styles.css`, `script.js`
+- Fixed top nav: logo, Features/Pricing links, Sign In and Get Started buttons; gets more opaque on scroll
+- Hero text above the visual: "Stop Losing Your Developer Knowledge" headline with gradient text, subheadline about scattered knowledge, CTA buttons
+- Hero "chaos to order" visual (main focus), three elements side by side:
+  - Chaos box ("Your knowledge today...") with 8 floating icons: Notion, GitHub, Slack, VS Code, browser tabs, terminal, text file, bookmark
+  - Pulsing arrow pointing from chaos to order
+  - Dashboard preview ("...with DevMind"): sidebar with nav items, grid of item cards with type-colored top borders
+- Chaos icons animate with `requestAnimationFrame`: drift randomly, bounce off walls, subtle rotation and scale pulse, move away from the mouse cursor
+- Features: grid of 6 cards (Code Snippets, AI Prompts, Instant Search, Commands, Files & Docs, Collections), each with its type accent color
+- AI section, two columns: "Pro Feature" badge and checklist of AI capabilities; code editor mockup with an "AI Generated Tags" demo
+- Pricing: Free ($0, 50 items, 3 collections) vs Pro ($8/mo, unlimited, AI features), Pro highlighted with a "Most Popular" badge; toggle for the $72 yearly option
+- CTA: "Ready to Organize Your Knowledge?" with a button
+- Footer: logo, link columns, copyright with the current year
+- Elements fade in when scrolled into view; arrow pulse in CSS
+- Responsive: on mobile the chaos/arrow/dashboard stack vertically, grids become single column, arrow rotates 90° to point down
+
 ## Notes
 
 <!-- Any extra notes -->
 
+- Spec: `context/features/homepage-mockup-spec.md`
+- Dark theme, plain HTML/CSS/JS; no app code, server actions or migrations, so no Vitest tests
+- The spec says "DevStash"; using the project's name, DevMind
+- Item type colors: use the app's (snippet `#3b82f6`, prompt `#8b5cf6`, command `#f97316`, note `#fde047`, file `#6b7280`, image `#ec4899`, link `#10b981`) instead of the spec's
 
 ## History
 
