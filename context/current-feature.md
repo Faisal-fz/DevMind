@@ -1,14 +1,17 @@
-# Current Feature
+# Current Feature: Homepage Blue Branding
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-Completed
+In Progress
 
 ## Goals
 
 <!-- Goals & requirements -->
+
+- Homepage logo uses the same solid blue as the app logo
+- "Developer Knowledge" in the hero headline is solid blue instead of a gradient
 
 ## Notes
 

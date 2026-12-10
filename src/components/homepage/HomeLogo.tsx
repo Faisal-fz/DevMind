@@ -10,7 +10,7 @@ export function LogoMark({ className }: LogoMarkProps) {
   return (
     <span
       className={cn(
-        "flex size-8 shrink-0 items-center justify-center rounded-lg bg-linear-135 from-snippet to-prompt text-white",
+        "flex size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground",
         className,
       )}
     >
