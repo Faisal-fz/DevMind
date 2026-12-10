@@ -1,38 +1,19 @@
-# Current Feature: Homepage
-
-Spec: @context/features/homepage-spec.md
+# Current Feature
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-In Progress
+Completed
 
 ## Goals
 
 <!-- Goals & requirements -->
 
-- Replace the placeholder at `/` (`src/app/page.tsx`) with the real homepage built from `prototypes/homepage/`
-- All mockup sections, in order: nav, hero, features, AI, pricing, CTA, footer
-- Server components by default; client components only for `HomeNav`, `ChaosIcons`, `PricingCards` and `FadeIn`, all in `src/components/homepage/`
-- Tailwind v4 and shadcn/ui, with existing theme colors and item type constants
-- Clean, DRY code: repeated content in data arrays, shared logo, section heading and checklist
-- Buttons and links go to the correct places: `/`, `#features`, `#ai`, `#pricing`, `/sign-in`, `/register`
-- Responsive as in the mockup; no drifting icons, pulse or fade-ins with reduced motion
-- Page title and description metadata from the mockup
-
 ## Notes
 
 <!-- Any extra notes -->
 
-- Page stays public and static: no session check, no proxy changes
-- Get Pro goes to `/register` until Stripe; leave out the Privacy and Terms links (pages don't exist)
-- `next/link` with `buttonVariants` for button links; scroll margin on anchored sections for the fixed nav
-- `FadeIn` takes server-rendered `children` and content must be visible without JavaScript
-- `ChaosIcons` runs only while on screen and cleans up on unmount
-- Don't port the mockup's CSS or SVG sprite; inline SVGs only for the 4 brand logos; keyframes in `globals.css`; no Monaco in the AI section
-- `cacheComponents`: the footer year needs `"use cache"` instead of a direct `new Date()`
-- No new dependencies; don't change or delete `prototypes/homepage/`
 
 ## History
 
@@ -86,3 +67,4 @@ In Progress
 - Favorite Toggle — the Favorite button in the item drawer's action bar, the `/collections/[id]` header (`CollectionActions`) and the Favorite/Unfavorite entry in the collection card 3-dots menu (`CollectionCardMenu`, `/collections` and dashboard) now toggle instead of only showing the state; `toggleItemFavorite(itemId)` and `toggleCollectionFavorite(collectionId)` server actions in `src/actions/items.ts` and `src/actions/collections.ts` (session check, `isValidItemId`/`isValidCollectionId`, "Item not found."/"Collection not found." results, shared `ToggleFavoriteResult` `{ success, data: { isFavorite }, error }` in `src/types/favorites.ts`); owner-scoped `toggleItemFavorite`/`toggleCollectionFavorite` queries in `src/lib/db/items.ts` and `src/lib/db/collections.ts` read the stored value and flip it with `updateMany` (the client's value isn't trusted, a count of 0 → null), keeping `updatedAt` so favoriting doesn't count as an edit or reorder "recent" lists; shared `useFavoriteToggle` hook (`src/hooks/use-favorite-toggle.ts`, `useOptimistic` + `useTransition`) shows the new state right away, reverts on failure, disables the button while pending, toasts "Added to favorites"/"Removed from favorites" or the error, and calls `router.refresh()` inside a nested `startTransition` so the optimistic value holds until fresh data arrives (card stars, sidebar favorites, favorites-first order); the drawer updates its own item via new `onFavoriteChange(itemId, isFavorite)` from `ItemDrawerProvider` (ignored if another item is open), no refetch; header button labels are now "Add to favorites"/"Remove from favorites"; tests for the queries and actions (492 tests); no migration; checked in the browser with Playwright (card menu on `/collections`, collection header incl. pending state, drawer on/off with card star after refresh and unchanged Updated date); dashboard card menu and the failure revert weren't checked in the browser; item cards still only show a star badge (no toggle); `npm run test:run` fails under Git Bash ("Vitest failed to find the runner") but passes from PowerShell
 - Pinned Items — the Pin button in the item drawer's action bar now toggles; `toggleItemPin(itemId)` server action in `src/actions/items.ts` (session check, `isValidItemId`, "Item not found." result, `TogglePinResult` `{ success, data: { isPinned }, error }` in `src/types/items.ts`); owner-scoped `toggleItemPin` query in `src/lib/db/items.ts` reads the stored value and flips it with `updateMany` (client value not trusted, a count of 0 → null), keeping `updatedAt` so pinning doesn't count as an edit; `usePinToggle` hook (`src/hooks/use-pin-toggle.ts`, same `useOptimistic` + `useTransition` pattern as `useFavoriteToggle`) shows Pinned/Pin right away, reverts on failure, disables the button while pending, toasts "Item pinned"/"Item unpinned" or the error, and calls `router.refresh()` in a nested transition; the drawer updates its own item via new `onPinChange(itemId, isPinned)` from `ItemDrawerProvider`; listings already sorted pinned first (`LIST_ORDER_BY`) and the dashboard already had a Pinned section, so no list changes; card pin icons stay static indicators; collections not pinnable; tests for the query and action (502 tests); no migration; checked in the browser with Playwright (pin on `/items/snippets` moves the card to the top with the pin icon and an unchanged date, shows in the dashboard Pinned section, unpin from the dashboard drawer hides the section); the failure revert wasn't checked in the browser; the dashboard Pinned section still uses `DEMO_USER_EMAIL`, so only the demo user sees their pins there (follow-up fix)
 - Homepage Mockup — standalone marketing homepage in `prototypes/homepage/` (`index.html`, `styles.css`, `script.js`; plain HTML/CSS/JS, no app code changed); fixed nav that gets more opaque on scroll, hero with gradient headline and a "chaos to order" visual (8 icons drifting with `requestAnimationFrame`, bouncing off walls and fleeing the cursor; pulsing arrow; dashboard preview with type-colored cards), 6 feature cards, AI section with an "AI Generated Tags" editor mockup, Free/Pro pricing with a monthly/yearly toggle ($8/month or $72/year), CTA and footer; sections fade in once on scroll, hero stacks and the arrow points down below 56rem, icons and fades are off with reduced motion; uses the name DevMind and the app's item type colors instead of the spec's "DevStash" and palette; Geist from Google Fonts; no new tests (502 tests), no migration; checked in the browser with Playwright at 1440, 768, 375 and 320px; a scroll-linked section zoom was tried and removed at the user's request; Sign In, Get Started, Get Pro, Privacy and Terms are placeholder links, and the AI section describes features the app doesn't have yet
+- Homepage — real marketing homepage at `/` built from the mockup, replacing the placeholder in `src/app/page.tsx`; nav, hero, features, AI, pricing, CTA and footer in `src/components/homepage/`, server components except `HomeNav` (more opaque on scroll via `useSyncExternalStore`), `ChaosIcons`, `PricingCards` (monthly/yearly toggle) and `FadeIn`; page stays public and prerenders as static; `FadeIn` only hides elements below the screen after load (`data-reveal`), so everything shows without JavaScript; hero icons drift, bounce and flee the cursor via `useChaosAnimation` (`src/hooks/use-chaos-animation.ts`, only while on screen) with the movement math in `src/lib/chaos-motion.ts`; with reduced motion icons stay in scattered static positions and the arrow pulse and fade-ins are off; shared link targets in `src/lib/constants/homepage.ts` (section anchors, `/sign-in`, `/register`; Get Pro goes to `/register` until Stripe), Privacy and Terms left out; hero stacks below `lg` (the mockup's 56rem is now 64rem); footer year from a `"use cache"` function with `cacheLife("days")`; `glow-pulse` keyframes in `globals.css`; smooth scrolling set on `<html>` for the whole app, with `data-scroll-behavior` so page changes stay instant; GitHub icon moved from `GitHubSignInButton` to shared `src/components/shared/GitHubIcon.tsx`; tests for `chaos-motion` (514 tests); no migration, no new dependencies; checked in the browser with Playwright (1440, 768, 375 and 320px, links, section anchors, pricing toggle, cursor repel, reduced motion, no JavaScript); signed-in visitors see the same page (no dashboard link), and the AI features and export it advertises aren't built yet
