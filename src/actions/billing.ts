@@ -2,6 +2,7 @@
 
 import { auth } from "@/auth";
 import type { BillingPlan, SubscriptionStatus } from "@/generated/prisma/client";
+import { isBillingEnabled } from "@/lib/billing/access";
 import { cancelSubscriptionNow } from "@/lib/billing/cancel";
 import { getBillingPlanId } from "@/lib/billing/plans";
 import { computeIsPro } from "@/lib/billing/status";
@@ -31,6 +32,7 @@ import type {
 } from "@/types/billing";
 
 const INVALID_PLAN_ERROR = "Choose the monthly or yearly plan.";
+const BILLING_UNAVAILABLE_ERROR = "Billing isn't available yet.";
 const ALREADY_PRO_ERROR = "You already have Pro.";
 const PAYMENT_PROCESSING_ERROR =
   "Your last payment is still being processed. Refresh the page in a minute.";
@@ -110,6 +112,7 @@ async function startSubscription(userId: string, plan: BillingPlan): Promise<Cre
 export async function createSubscription(data: unknown): Promise<CreateSubscriptionResult> {
   const parsed = createSubscriptionSchema.safeParse(data);
   if (!parsed.success) return { success: false, error: INVALID_PLAN_ERROR };
+  if (!isBillingEnabled()) return { success: false, error: BILLING_UNAVAILABLE_ERROR };
 
   try {
     const session = await auth();
