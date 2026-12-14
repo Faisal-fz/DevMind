@@ -50,6 +50,24 @@ describe("computeIsPro", () => {
     },
   );
 
+  it.each(["ACTIVE", "PENDING"] as const)(
+    "keeps Pro while %s with a cancellation scheduled only until the period ends",
+    (status) => {
+      expect(computeIsPro(status, future, now, true)).toBe(true);
+      expect(computeIsPro(status, past, now, true)).toBe(false);
+      expect(computeIsPro(status, now, now, true)).toBe(false);
+      expect(computeIsPro(status, null, now, true)).toBe(false);
+    },
+  );
+
+  it.each(["HALTED", "CANCELLED", "COMPLETED"] as const)(
+    "ignores a scheduled cancellation while %s",
+    (status) => {
+      expect(computeIsPro(status, future, now, true)).toBe(true);
+      expect(computeIsPro(status, past, now, true)).toBe(false);
+    },
+  );
+
   it.each(["NONE", "CREATED"] as const)("is never Pro while %s", (status) => {
     expect(computeIsPro(status, future, now)).toBe(false);
     expect(computeIsPro(status, null, now)).toBe(false);

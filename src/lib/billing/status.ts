@@ -27,14 +27,16 @@ export function mapRazorpayStatus(status: string): SubscriptionStatus {
 // Statuses that keep Pro only for the rest of the period already paid for
 const ENDING_STATUSES: ReadonlySet<SubscriptionStatus> = new Set(["HALTED", "CANCELLED", "COMPLETED"]);
 
+// cancelAtPeriodEnd: the user cancelled, so Razorpay reports the subscription as active until the period
+// ends. Pro then stops at the period end even if the subscription.cancelled webhook never arrives.
 export function computeIsPro(
   status: SubscriptionStatus,
   currentPeriodEnd: Date | null,
   now: Date,
+  cancelAtPeriodEnd = false,
 ): boolean {
-  if (status === "ACTIVE" || status === "PENDING") return true;
-  if (ENDING_STATUSES.has(status)) {
-    return currentPeriodEnd !== null && currentPeriodEnd.getTime() > now.getTime();
-  }
+  const periodRunning = currentPeriodEnd !== null && currentPeriodEnd.getTime() > now.getTime();
+  if (status === "ACTIVE" || status === "PENDING") return !cancelAtPeriodEnd || periodRunning;
+  if (ENDING_STATUSES.has(status)) return periodRunning;
   return false;
 }

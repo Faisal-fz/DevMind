@@ -24,6 +24,8 @@ model User {
   subscriptionPlan       BillingPlan?
   // End of the current paid period (Razorpay current_end)
   currentPeriodEnd       DateTime?
+  // Set when the user cancels; Razorpay keeps the subscription active until the period ends
+  cancelAtPeriodEnd      Boolean            @default(false)
   // Monaco editor settings; null or invalid fields fall back to the defaults in src/lib/constants/editor-preferences.ts
   editorPreferences      Json?
   createdAt              DateTime           @default(now())

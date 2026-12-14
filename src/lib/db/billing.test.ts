@@ -3,16 +3,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   userFindUnique: vi.fn(),
   userUpdateMany: vi.fn(),
+  subscriptionFetch: vi.fn(),
 }));
 
 vi.mock("@/lib/prisma", () => ({
   prisma: { user: { findUnique: mocks.userFindUnique, updateMany: mocks.userUpdateMany } },
+}));
+// Razorpay is never called for real
+vi.mock("@/lib/razorpay", () => ({
+  getRazorpay: () => ({ subscriptions: { fetch: mocks.subscriptionFetch } }),
 }));
 
 import type { RazorpaySubscriptionEntity } from "@/types/billing";
 import {
   getBillingSummary,
   getSubscriptionState,
+  markCancelAtPeriodEnd,
   saveCreatedSubscription,
   syncSubscription,
 } from "./billing";
@@ -71,6 +77,28 @@ describe("syncSubscription", () => {
       },
     });
   });
+
+  it.each(["cancelled", "completed"])("clears a scheduled cancellation once %s", async (status) => {
+    mocks.userFindUnique.mockResolvedValueOnce(savedOwner);
+
+    await syncSubscription(entity({ status }), now);
+
+    expect(mocks.userUpdateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ cancelAtPeriodEnd: false }) }),
+    );
+  });
+
+  it.each(["active", "pending", "halted"])(
+    "leaves a scheduled cancellation alone while %s",
+    async (status) => {
+      mocks.userFindUnique.mockResolvedValueOnce(savedOwner);
+
+      await syncSubscription(entity({ status }), now);
+
+      const [{ data }] = mocks.userUpdateMany.mock.calls[0];
+      expect(data).not.toHaveProperty("cancelAtPeriodEnd");
+    },
+  );
 
   it.each([
     ["created", "CREATED", futureEnd, false],
@@ -175,25 +203,66 @@ describe("syncSubscription", () => {
 });
 
 describe("getBillingSummary", () => {
-  it("returns the user's plan details", async () => {
-    const currentPeriodEnd = new Date("2027-01-14T12:00:00Z");
-    mocks.userFindUnique.mockResolvedValueOnce({
+  const currentPeriodEnd = new Date("2027-01-14T12:00:00Z");
+
+  function storedUser(overrides: Record<string, unknown> = {}) {
+    return {
+      razorpaySubscriptionId: "sub_1",
       subscriptionStatus: "ACTIVE",
       subscriptionPlan: "YEARLY",
       currentPeriodEnd,
       isPro: true,
-    });
+      cancelAtPeriodEnd: false,
+      ...overrides,
+    };
+  }
+
+  it("returns the user's plan details without asking Razorpay", async () => {
+    mocks.userFindUnique.mockResolvedValueOnce(storedUser({ cancelAtPeriodEnd: true }));
 
     await expect(getBillingSummary("user-1")).resolves.toEqual({
       status: "ACTIVE",
       plan: "YEARLY",
       currentPeriodEnd,
       isPro: true,
+      cancelAtPeriodEnd: true,
+      shortUrl: null,
     });
     expect(mocks.userFindUnique).toHaveBeenCalledWith({
       where: { id: "user-1" },
-      select: { subscriptionStatus: true, subscriptionPlan: true, currentPeriodEnd: true, isPro: true },
+      select: {
+        razorpaySubscriptionId: true,
+        subscriptionStatus: true,
+        subscriptionPlan: true,
+        currentPeriodEnd: true,
+        isPro: true,
+        cancelAtPeriodEnd: true,
+      },
     });
+    expect(mocks.subscriptionFetch).not.toHaveBeenCalled();
+  });
+
+  it("looks up the payment link for a halted subscription", async () => {
+    mocks.userFindUnique.mockResolvedValueOnce(storedUser({ subscriptionStatus: "HALTED" }));
+    mocks.subscriptionFetch.mockResolvedValueOnce({ id: "sub_1", short_url: "https://rzp.io/i/abc" });
+
+    await expect(getBillingSummary("user-1")).resolves.toMatchObject({
+      status: "HALTED",
+      shortUrl: "https://rzp.io/i/abc",
+    });
+    expect(mocks.subscriptionFetch).toHaveBeenCalledWith("sub_1");
+  });
+
+  it("still returns the summary without a link when Razorpay fails", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.userFindUnique.mockResolvedValueOnce(storedUser({ subscriptionStatus: "HALTED" }));
+    mocks.subscriptionFetch.mockRejectedValueOnce(new Error("network"));
+
+    await expect(getBillingSummary("user-1")).resolves.toMatchObject({
+      status: "HALTED",
+      shortUrl: null,
+    });
+    expect(error).toHaveBeenCalled();
   });
 
   it("returns null for an unknown user", async () => {
@@ -205,14 +274,42 @@ describe("getBillingSummary", () => {
 
 describe("getSubscriptionState", () => {
   it("reads the user's saved subscription", async () => {
-    const state = { razorpaySubscriptionId: "sub_1", subscriptionStatus: "CREATED", currentPeriodEnd: null };
+    const state = {
+      razorpaySubscriptionId: "sub_1",
+      subscriptionStatus: "CREATED",
+      currentPeriodEnd: null,
+      cancelAtPeriodEnd: false,
+    };
     mocks.userFindUnique.mockResolvedValueOnce(state);
 
     await expect(getSubscriptionState("user-1")).resolves.toEqual(state);
     expect(mocks.userFindUnique).toHaveBeenCalledWith({
       where: { id: "user-1" },
-      select: { razorpaySubscriptionId: true, subscriptionStatus: true, currentPeriodEnd: true },
+      select: {
+        razorpaySubscriptionId: true,
+        subscriptionStatus: true,
+        currentPeriodEnd: true,
+        cancelAtPeriodEnd: true,
+      },
     });
+  });
+});
+
+describe("markCancelAtPeriodEnd", () => {
+  it("flags the cancellation only on the subscription that was cancelled", async () => {
+    mocks.userUpdateMany.mockResolvedValueOnce({ count: 1 });
+
+    await expect(markCancelAtPeriodEnd("user-1", "sub_1")).resolves.toBe(true);
+    expect(mocks.userUpdateMany).toHaveBeenCalledWith({
+      where: { id: "user-1", razorpaySubscriptionId: "sub_1" },
+      data: { cancelAtPeriodEnd: true },
+    });
+  });
+
+  it("returns false when the user's subscription changed meanwhile", async () => {
+    mocks.userUpdateMany.mockResolvedValueOnce({ count: 0 });
+
+    await expect(markCancelAtPeriodEnd("user-1", "sub_1")).resolves.toBe(false);
   });
 });
 
@@ -221,6 +318,7 @@ describe("saveCreatedSubscription", () => {
     razorpaySubscriptionId: "sub_old",
     subscriptionStatus: "CREATED" as const,
     currentPeriodEnd: null,
+    cancelAtPeriodEnd: false,
   };
 
   it("saves the new subscription only over the state read before", async () => {
@@ -237,6 +335,7 @@ describe("saveCreatedSubscription", () => {
         subscriptionPlan: "MONTHLY",
         currentPeriodEnd: null,
         isPro: false,
+        cancelAtPeriodEnd: false,
       },
     });
   });
@@ -246,7 +345,12 @@ describe("saveCreatedSubscription", () => {
 
     await saveCreatedSubscription(
       "user-1",
-      { razorpaySubscriptionId: null, subscriptionStatus: "NONE", currentPeriodEnd: null },
+      {
+        razorpaySubscriptionId: null,
+        subscriptionStatus: "NONE",
+        currentPeriodEnd: null,
+        cancelAtPeriodEnd: false,
+      },
       { id: "sub_new", plan: "YEARLY" },
     );
 

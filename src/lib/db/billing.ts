@@ -1,7 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import { getBillingPlanByPlanId } from "@/lib/billing/plans";
 import { computeIsPro, mapRazorpayStatus } from "@/lib/billing/status";
-import type { BillingPlan } from "@/generated/prisma/client";
+import { getRazorpay } from "@/lib/razorpay";
+import type { BillingPlan, SubscriptionStatus } from "@/generated/prisma/client";
 import type {
   BillingSummary,
   RazorpaySubscriptionEntity,
@@ -9,25 +10,66 @@ import type {
   SyncedSubscription,
 } from "@/types/billing";
 
+// A failed lookup only hides the payment link, so the settings page still loads
+async function getSubscriptionShortUrl(subscriptionId: string): Promise<string | null> {
+  try {
+    const subscription = await getRazorpay().subscriptions.fetch(subscriptionId);
+    return subscription.short_url || null;
+  } catch (error) {
+    console.error(`Failed to fetch subscription ${subscriptionId}:`, error);
+    return null;
+  }
+}
+
 export async function getBillingSummary(userId: string): Promise<BillingSummary | null> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { subscriptionStatus: true, subscriptionPlan: true, currentPeriodEnd: true, isPro: true },
+    select: {
+      razorpaySubscriptionId: true,
+      subscriptionStatus: true,
+      subscriptionPlan: true,
+      currentPeriodEnd: true,
+      isPro: true,
+      cancelAtPeriodEnd: true,
+    },
   });
   if (!user) return null;
+
+  const shortUrl =
+    user.subscriptionStatus === "HALTED" && user.razorpaySubscriptionId
+      ? await getSubscriptionShortUrl(user.razorpaySubscriptionId)
+      : null;
+
   return {
     status: user.subscriptionStatus,
     plan: user.subscriptionPlan,
     currentPeriodEnd: user.currentPeriodEnd,
     isPro: user.isPro,
+    cancelAtPeriodEnd: user.cancelAtPeriodEnd,
+    shortUrl,
   };
 }
 
 export async function getSubscriptionState(userId: string): Promise<SubscriptionState | null> {
   return prisma.user.findUnique({
     where: { id: userId },
-    select: { razorpaySubscriptionId: true, subscriptionStatus: true, currentPeriodEnd: true },
+    select: {
+      razorpaySubscriptionId: true,
+      subscriptionStatus: true,
+      currentPeriodEnd: true,
+      cancelAtPeriodEnd: true,
+    },
   });
+}
+
+// Records that the user cancelled at the end of the period, only if the subscription is still theirs.
+// Returns false when another request replaced it first.
+export async function markCancelAtPeriodEnd(userId: string, subscriptionId: string): Promise<boolean> {
+  const { count } = await prisma.user.updateMany({
+    where: { id: userId, razorpaySubscriptionId: subscriptionId },
+    data: { cancelAtPeriodEnd: true },
+  });
+  return count > 0;
 }
 
 // Saves a subscription just created at Razorpay, only if the user's subscription is still the one read
@@ -49,10 +91,13 @@ export async function saveCreatedSubscription(
       subscriptionPlan: subscription.plan,
       currentPeriodEnd: null,
       isPro: false,
+      cancelAtPeriodEnd: false,
     },
   });
   return count > 0;
 }
+
+const ENDED_STATUSES: ReadonlySet<SubscriptionStatus> = new Set(["CANCELLED", "COMPLETED"]);
 
 const OWNER_SELECT = { id: true, razorpaySubscriptionId: true } as const;
 
@@ -109,6 +154,9 @@ export async function syncSubscription(
       subscriptionPlan: plan,
       currentPeriodEnd,
       isPro,
+      // Razorpay's entity doesn't say whether a cancellation is scheduled, so the flag is only cleared
+      // once the subscription has actually ended
+      ...(ENDED_STATUSES.has(status) && { cancelAtPeriodEnd: false }),
     },
   });
   if (count === 0) return null;
