@@ -69,6 +69,6 @@ There's no UI, so there's nothing to check in the browser.
 
 ## References
 
-- @context/features/billing-spec-files/billing-master-spec.md
+- @context/features/billing-master-spec.md
 - @context/project-overview.md
 - @context/coding-standards.md

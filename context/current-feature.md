@@ -1,18 +1,38 @@
-# Current Feature
+# Current Feature: Billing Checkout (Razorpay Phase 2 of 5)
 
 ## Status
 
-<!-- Not Started|In Progress|Completed -->
-
-Completed
+In Progress
 
 ## Goals
 
-<!-- Goals & requirements -->
+- Install `razorpay` and `server-only`
+- Lazy, server-only `getRazorpay()` client in `src/lib/razorpay.ts` (pattern from `src/lib/r2.ts`), clear error when `RAZORPAY_KEY_ID`/`RAZORPAY_KEY_SECRET` is missing
+- `SUBSCRIPTION_TOTAL_COUNT` in `src/lib/constants/billing.ts` (defaults `MONTHLY: 120`, `YEARLY: 10`; check against Razorpay's maximum first)
+- `getBillingPlanId(plan)` in `src/lib/billing/plans.ts` (throws when the plan's env var is missing)
+- `createSubscriptionSchema` (`{ plan: "MONTHLY" | "YEARLY" }`) and `verifySubscriptionPaymentSchema` in `src/lib/validations/billing.ts`
+- `createSubscription({ plan })` server action in `src/actions/billing.ts`: Zod → session → new `billing` rate limit (5/min per user); "You already have Pro." when `computeIsPro` is true; cancel a stale `CREATED` subscription at Razorpay (ignore already cancelled/not found); `subscriptions.create({ plan_id, total_count, customer_notify: true, notes: { userId } })`; save with a conditional `updateMany` on the subscription ID + status read earlier (`CREATED`, plan, `currentPeriodEnd = null`, `isPro = false`); on a lost race cancel the new subscription and return an error; return `{ subscriptionId }`
+- `verifySubscriptionPayment({ paymentId, subscriptionId, signature })` server action: Zod → session → subscription must be the user's saved one; `validatePaymentVerification` with `RAZORPAY_KEY_SECRET`; fetch the subscription from Razorpay and `syncSubscription`; return `{ isPro, status }`
+- `BillingResult` types in `src/types/billing.ts` (`{ success, data, error, rateLimited? }`)
+- Owner-scoped `getBillingSummary(userId)` (status, plan, `currentPeriodEnd`, `isPro`) plus the queries the actions need in `src/lib/db/billing.ts`
+- Server `BillingSection` at the top of `/settings` (above Editor Preferences): free users get a monthly/yearly picker with INR prices from `BILLING_PLANS` and `CheckoutButton`; Pro users see plan, status and "Renews on"/"Pro until"
+- Client `CheckoutButton` (`src/components/billing/CheckoutButton.tsx`): loads `checkout.js` via `next/script`, calls `createSubscription`, opens Checkout with `NEXT_PUBLIC_RAZORPAY_KEY_ID` + `subscription_id`, name/email prefill and app theme color; handler calls `verifySubscriptionPayment`, toasts "Welcome to Pro", `router.refresh()`; toasts for `payment.failed` and `modal.ondismiss`; rate limits via `useRateLimitToast`; disabled while pending (`useTransition`)
+- Homepage `PricingCards` in INR from `BILLING_PLANS` (`₹699/month`, `₹5,999/year`, yearly shows the saving); "Get Pro" still links to `/register`; homepage stays static; remove the Stripe comment
+- Tests (Razorpay always mocked): `createSubscription` (validation, no session, rate limited, already Pro, stale `CREATED` cancelled, lost race, Razorpay error, success), `verifySubscriptionPayment` (validation, no session, other user's subscription, bad signature, fetch error, success), `getBillingPlanId`, `getBillingSummary`, schemas
+- Browser check in Razorpay Test mode: successful subscribe, failed payment, closing Checkout, Billing section after paying, INR prices on the homepage
 
 ## Notes
 
-<!-- Any extra notes -->
+- Spec: `context/features/billing-phase-2-spec.md` (master plan in `billing-master-spec.md`, foundation in `billing-phase-1-spec.md`)
+- Branch: `feature/billing-checkout`
+- Check the current `razorpay` Node SDK API with Context7 before building
+- `validatePaymentVerification` comes from `razorpay/dist/utils/razorpay-utils`
+- Checkout returns `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`
+- Only `NEXT_PUBLIC_RAZORPAY_KEY_ID` may reach the browser; the key secret stays in server-only code
+- Razorpay sends `notes` as an empty array when there are none (`syncSubscription` already handles this)
+- Without the webhook (Phase 3), closing the tab right after paying leaves the user without Pro until Phase 3 ships — acceptable for now
+- Two clicks or two tabs must not create two subscriptions (conditional `updateMany` + cleanup after a lost race)
+- Out of scope: webhook route and `WebhookEvent` (Phase 3); cancelling, `cancelAtPeriodEnd`, halted-payment message, cancelling on account deletion (Phase 4); free limits and Pro gating (Phase 5); plan switching, coupons, GST invoices, refunds
 
 ## History
 
@@ -71,4 +91,4 @@ Completed
 - Mobile Item Drawer Fix — the item drawer's Edit and Delete buttons ran off-screen on phones; the drawer is now full width below `sm` (`SHEET_CLASS` in `ItemDrawer`, up to `max-w-xl` from `sm`), and its action buttons are icon-only 40×40px there with `sr-only` labels (`ACTION_CLASS`/`LABEL_CLASS` in `ItemDrawerActions`, plus `DeleteItemDialog`); from 640 to 767px the drawer is a bit wider so Download fits; desktop unchanged; no new tests (514 tests), no migration; checked in the browser with Playwright from 320 to 1280px; on phones the drawer covers the page, so it closes with the X
 - Free Tier Crosses — the homepage Free plan lists "File and image uploads" and "AI features" with a red cross, muted text and an `sr-only` "Not included" (new optional `included` on `ChecklistItem` in `Checklist`); Pro's "Unlimited items and collections" is split in two and its AI row moved up to third, so both plans have six rows that line up; no new tests (514 tests), no migration; checked in the browser with Playwright; around 640px Pro's AI text wraps to an extra line, so its last three rows sit slightly lower
 - Sidebar Active Link — the sidebar highlights the open page (`bg-sidebar-accent`, medium weight, `aria-current="page"`) via the new client `SidebarLink` (`src/components/layout/SidebarLink.tsx`, exact `usePathname` match), which replaces the duplicated link classes in the type, collection and folder lists; works in the collapsed rail and mobile drawer; no new tests (514 tests), no migration; checked in the browser with Playwright except folder links (no folders in the demo data); Dashboard, Profile, Settings and unlisted collections have no row to highlight
-- Billing Foundation (Razorpay Phase 1 of 5) — Razorpay replaces the planned Stripe billing, in INR (₹699/month, ₹5,999/year); `razorpay_billing` migration (dev and production) drops the unused `stripeCustomerId`/`stripeSubscriptionId` (no data in either branch) and adds `razorpaySubscriptionId` (unique), `subscriptionStatus` (`SubscriptionStatus` enum, default `NONE`), `subscriptionPlan` (`BillingPlan` enum) and `currentPeriodEnd` to `User`; generated with `prisma migrate diff` and applied with `migrate deploy` because `migrate dev` needs an interactive confirmation to drop columns; `BILLING_PLANS` in `src/lib/constants/billing.ts`, `getBillingPlanByPlanId` (plan ID env vars `RAZORPAY_PLAN_ID_MONTHLY`/`RAZORPAY_PLAN_ID_YEARLY`, read lazily) in `src/lib/billing/plans.ts`, `mapRazorpayStatus` (authenticated → `CREATED`, paused → `HALTED`, expired/unknown → `NONE`, unknown logged) and `computeIsPro` (Pro while `ACTIVE`/`PENDING`, and while `HALTED`/`CANCELLED`/`COMPLETED` until `currentPeriodEnd`) in `src/lib/billing/status.ts`; `syncSubscription(entity, now)` in `src/lib/db/billing.ts` is the only writer of `isPro`, finds the user by subscription ID or by `notes.userId` only when they have no subscription saved, and writes with a conditional `updateMany` so a newer subscription isn't overwritten (null for unknown user or lost race); narrowed `RazorpaySubscriptionEntity` in `src/types/billing.ts`; specs in `context/features/billing-spec-files/` (master plan + phase 1); `.env.example` and `project-overview.md` updated for Razorpay; tests for the mapping, `computeIsPro`, plan lookup and sync (558 tests); no UI, no Razorpay packages or API calls yet; `isPro` isn't cleared when a period ends without a webhook, so Phase 5 must check `hasProAccess()`
+- Billing Foundation (Razorpay Phase 1 of 5) — Razorpay replaces the planned Stripe billing, in INR (₹699/month, ₹5,999/year); `razorpay_billing` migration (dev and production) drops the unused `stripeCustomerId`/`stripeSubscriptionId` (no data in either branch) and adds `razorpaySubscriptionId` (unique), `subscriptionStatus` (`SubscriptionStatus` enum, default `NONE`), `subscriptionPlan` (`BillingPlan` enum) and `currentPeriodEnd` to `User`; generated with `prisma migrate diff` and applied with `migrate deploy` because `migrate dev` needs an interactive confirmation to drop columns; `BILLING_PLANS` in `src/lib/constants/billing.ts`, `getBillingPlanByPlanId` (plan ID env vars `RAZORPAY_PLAN_ID_MONTHLY`/`RAZORPAY_PLAN_ID_YEARLY`, read lazily) in `src/lib/billing/plans.ts`, `mapRazorpayStatus` (authenticated → `CREATED`, paused → `HALTED`, expired/unknown → `NONE`, unknown logged) and `computeIsPro` (Pro while `ACTIVE`/`PENDING`, and while `HALTED`/`CANCELLED`/`COMPLETED` until `currentPeriodEnd`) in `src/lib/billing/status.ts`; `syncSubscription(entity, now)` in `src/lib/db/billing.ts` is the only writer of `isPro`, finds the user by subscription ID or by `notes.userId` only when they have no subscription saved, and writes with a conditional `updateMany` so a newer subscription isn't overwritten (null for unknown user or lost race); narrowed `RazorpaySubscriptionEntity` in `src/types/billing.ts`; specs in `context/features/` (`billing-master-spec.md` + `billing-phase-1-spec.md`); `.env.example` and `project-overview.md` updated for Razorpay; tests for the mapping, `computeIsPro`, plan lookup and sync (558 tests); no UI, no Razorpay packages or API calls yet; `isPro` isn't cleared when a period ends without a webhook, so Phase 5 must check `hasProAccess()`

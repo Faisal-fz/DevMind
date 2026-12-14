@@ -10,7 +10,12 @@ vi.mock("@/lib/prisma", () => ({
 }));
 
 import type { RazorpaySubscriptionEntity } from "@/types/billing";
-import { syncSubscription } from "./billing";
+import {
+  getBillingSummary,
+  getSubscriptionState,
+  saveCreatedSubscription,
+  syncSubscription,
+} from "./billing";
 
 const now = new Date("2026-12-14T12:00:00Z");
 const futureEnd = Math.floor(new Date("2027-01-14T12:00:00Z").getTime() / 1000);
@@ -166,5 +171,97 @@ describe("syncSubscription", () => {
       isPro: true,
     });
     expect(error).toHaveBeenCalledWith(expect.stringContaining("plan_other"));
+  });
+});
+
+describe("getBillingSummary", () => {
+  it("returns the user's plan details", async () => {
+    const currentPeriodEnd = new Date("2027-01-14T12:00:00Z");
+    mocks.userFindUnique.mockResolvedValueOnce({
+      subscriptionStatus: "ACTIVE",
+      subscriptionPlan: "YEARLY",
+      currentPeriodEnd,
+      isPro: true,
+    });
+
+    await expect(getBillingSummary("user-1")).resolves.toEqual({
+      status: "ACTIVE",
+      plan: "YEARLY",
+      currentPeriodEnd,
+      isPro: true,
+    });
+    expect(mocks.userFindUnique).toHaveBeenCalledWith({
+      where: { id: "user-1" },
+      select: { subscriptionStatus: true, subscriptionPlan: true, currentPeriodEnd: true, isPro: true },
+    });
+  });
+
+  it("returns null for an unknown user", async () => {
+    mocks.userFindUnique.mockResolvedValueOnce(null);
+
+    await expect(getBillingSummary("missing")).resolves.toBeNull();
+  });
+});
+
+describe("getSubscriptionState", () => {
+  it("reads the user's saved subscription", async () => {
+    const state = { razorpaySubscriptionId: "sub_1", subscriptionStatus: "CREATED", currentPeriodEnd: null };
+    mocks.userFindUnique.mockResolvedValueOnce(state);
+
+    await expect(getSubscriptionState("user-1")).resolves.toEqual(state);
+    expect(mocks.userFindUnique).toHaveBeenCalledWith({
+      where: { id: "user-1" },
+      select: { razorpaySubscriptionId: true, subscriptionStatus: true, currentPeriodEnd: true },
+    });
+  });
+});
+
+describe("saveCreatedSubscription", () => {
+  const previous = {
+    razorpaySubscriptionId: "sub_old",
+    subscriptionStatus: "CREATED" as const,
+    currentPeriodEnd: null,
+  };
+
+  it("saves the new subscription only over the state read before", async () => {
+    mocks.userUpdateMany.mockResolvedValueOnce({ count: 1 });
+
+    await expect(
+      saveCreatedSubscription("user-1", previous, { id: "sub_new", plan: "MONTHLY" }),
+    ).resolves.toBe(true);
+    expect(mocks.userUpdateMany).toHaveBeenCalledWith({
+      where: { id: "user-1", razorpaySubscriptionId: "sub_old", subscriptionStatus: "CREATED" },
+      data: {
+        razorpaySubscriptionId: "sub_new",
+        subscriptionStatus: "CREATED",
+        subscriptionPlan: "MONTHLY",
+        currentPeriodEnd: null,
+        isPro: false,
+      },
+    });
+  });
+
+  it("matches a user with no subscription yet", async () => {
+    mocks.userUpdateMany.mockResolvedValueOnce({ count: 1 });
+
+    await saveCreatedSubscription(
+      "user-1",
+      { razorpaySubscriptionId: null, subscriptionStatus: "NONE", currentPeriodEnd: null },
+      { id: "sub_new", plan: "YEARLY" },
+    );
+
+    expect(mocks.userUpdateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "user-1", razorpaySubscriptionId: null, subscriptionStatus: "NONE" },
+      }),
+    );
+  });
+
+  it("returns false when another request changed the subscription first", async () => {
+    mocks.userUpdateMany.mockResolvedValueOnce({ count: 0 });
+
+    await expect(
+      saveCreatedSubscription("user-1", previous, { id: "sub_new", plan: "MONTHLY" }),
+    ).resolves.toBe(false);
   });
 });

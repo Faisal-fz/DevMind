@@ -1,6 +1,6 @@
 import type { SubscriptionStatus } from "@/generated/prisma/client";
 
-// Razorpay subscription status → our status (see the table in context/features/billing-spec-files/billing-master-spec.md)
+// Razorpay subscription status → our status (see the table in context/features/billing-master-spec.md)
 const RAZORPAY_STATUS_MAP: Record<string, SubscriptionStatus> = {
   created: "CREATED",
   // Payment method authorized, first charge not taken yet

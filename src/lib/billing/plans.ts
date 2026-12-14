@@ -8,3 +8,11 @@ export function getBillingPlanByPlanId(planId: string | null | undefined): Billi
   if (!planId) return null;
   return PLANS.find((plan) => process.env[BILLING_PLANS[plan].planIdEnv] === planId) ?? null;
 }
+
+// The Razorpay plan ID (plan_...) to subscribe a user to
+export function getBillingPlanId(plan: BillingPlan): string {
+  const envName = BILLING_PLANS[plan].planIdEnv;
+  const planId = process.env[envName];
+  if (!planId) throw new Error(`${envName} is not set`);
+  return planId;
+}

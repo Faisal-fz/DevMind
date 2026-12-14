@@ -1,7 +1,58 @@
 import { prisma } from "@/lib/prisma";
 import { getBillingPlanByPlanId } from "@/lib/billing/plans";
 import { computeIsPro, mapRazorpayStatus } from "@/lib/billing/status";
-import type { RazorpaySubscriptionEntity, SyncedSubscription } from "@/types/billing";
+import type { BillingPlan } from "@/generated/prisma/client";
+import type {
+  BillingSummary,
+  RazorpaySubscriptionEntity,
+  SubscriptionState,
+  SyncedSubscription,
+} from "@/types/billing";
+
+export async function getBillingSummary(userId: string): Promise<BillingSummary | null> {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { subscriptionStatus: true, subscriptionPlan: true, currentPeriodEnd: true, isPro: true },
+  });
+  if (!user) return null;
+  return {
+    status: user.subscriptionStatus,
+    plan: user.subscriptionPlan,
+    currentPeriodEnd: user.currentPeriodEnd,
+    isPro: user.isPro,
+  };
+}
+
+export async function getSubscriptionState(userId: string): Promise<SubscriptionState | null> {
+  return prisma.user.findUnique({
+    where: { id: userId },
+    select: { razorpaySubscriptionId: true, subscriptionStatus: true, currentPeriodEnd: true },
+  });
+}
+
+// Saves a subscription just created at Razorpay, only if the user's subscription is still the one read
+// before creating it. Returns false when another request changed it first.
+export async function saveCreatedSubscription(
+  userId: string,
+  previous: SubscriptionState,
+  subscription: { id: string; plan: BillingPlan },
+): Promise<boolean> {
+  const { count } = await prisma.user.updateMany({
+    where: {
+      id: userId,
+      razorpaySubscriptionId: previous.razorpaySubscriptionId,
+      subscriptionStatus: previous.subscriptionStatus,
+    },
+    data: {
+      razorpaySubscriptionId: subscription.id,
+      subscriptionStatus: "CREATED",
+      subscriptionPlan: subscription.plan,
+      currentPeriodEnd: null,
+      isPro: false,
+    },
+  });
+  return count > 0;
+}
 
 const OWNER_SELECT = { id: true, razorpaySubscriptionId: true } as const;
 
@@ -33,7 +84,8 @@ async function findSubscriptionOwner(
   return user?.razorpaySubscriptionId === null ? user : null;
 }
 
-// Copies a Razorpay subscription onto its user and recomputes the cached isPro flag (the only writer of it).
+// Copies a Razorpay subscription onto its user and recomputes the cached isPro flag (the only place it can
+// become true; saveCreatedSubscription only clears it for a new, unpaid subscription).
 // Returns null when no user owns the subscription, or when the user's subscription changed meanwhile.
 export async function syncSubscription(
   entity: RazorpaySubscriptionEntity,
