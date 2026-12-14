@@ -826,9 +826,9 @@ devmind/
 8. [x] Implement collections CRUD
 9. [x] Add search functionality
 10. [x] Set up Cloudflare R2 for file uploads
-11. [ ] Integrate Razorpay for subscriptions (plan: `context/features/billing-master-spec.md`)
+11. [x] Integrate Razorpay for subscriptions (plan: `context/features/billing-master-spec.md`)
 12. [ ] Add AI features (OpenAI integration)
-13. [ ] Implement usage limits for free tier
+13. [x] Implement usage limits for free tier
 14. [ ] Testing & polish
 15. [ ] Deploy to production
 
