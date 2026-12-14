@@ -8,6 +8,7 @@ import PlanPicker from "@/components/billing/PlanPicker";
 import ProfileSection from "@/components/profile/ProfileSection";
 import { buttonVariants } from "@/components/ui/button";
 import type { SubscriptionStatus } from "@/generated/prisma/client";
+import { isBillingEnabled } from "@/lib/billing/access";
 import { computeIsPro } from "@/lib/billing/status";
 import { BILLING_PLANS } from "@/lib/constants/billing";
 import { getBillingSummary } from "@/lib/db/billing";
@@ -92,6 +93,9 @@ function SubscriptionDetails({ summary }: { summary: BillingSummary }) {
 export default async function BillingSection() {
   // auth() uses crypto before reading cookies, so opt into request-time rendering first
   await connection();
+  // Read after connection() so the flag comes from the running server's env, not the build
+  if (!isBillingEnabled()) return null;
+
   const session = await auth();
   const userId = session?.user?.id;
   if (!userId) redirect("/sign-in?callbackUrl=/settings");

@@ -57,6 +57,7 @@ function razorpaySubscription(overrides: Record<string, unknown> = {}) {
 }
 
 beforeEach(() => {
+  vi.stubEnv("BILLING_ENABLED", "true");
   vi.stubEnv("RAZORPAY_PLAN_ID_MONTHLY", "plan_monthly");
   vi.stubEnv("RAZORPAY_PLAN_ID_YEARLY", "plan_yearly");
   mocks.auth.mockResolvedValue({ user: { id: "user-1" } });
@@ -82,6 +83,20 @@ describe("createSubscription", () => {
     expect(mocks.auth).not.toHaveBeenCalled();
     expect(mocks.create).not.toHaveBeenCalled();
   });
+
+  it.each([undefined, "false"])(
+    "refuses to start a checkout while BILLING_ENABLED is %s",
+    async (value) => {
+      vi.stubEnv("BILLING_ENABLED", value);
+
+      await expect(createSubscription({ plan: "MONTHLY" })).resolves.toEqual({
+        success: false,
+        error: "Billing isn't available yet.",
+      });
+      expect(mocks.auth).not.toHaveBeenCalled();
+      expect(mocks.create).not.toHaveBeenCalled();
+    },
+  );
 
   it("returns the signed-out error without a session", async () => {
     mocks.auth.mockResolvedValue(null);
