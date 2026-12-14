@@ -1,18 +1,70 @@
-# Current Feature
+# Current Feature: Billing Phase 4 - Manage Billing (Razorpay Phase 4 of 5)
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-Completed
+In Progress
 
 ## Goals
 
 <!-- Goals & requirements -->
 
+- Migration `add_cancel_at_period_end`: `cancelAtPeriodEnd Boolean @default(false)` on `User`
+  - `cancelSubscription` sets it to true, `createSubscription` sets it to false
+  - `syncSubscription` sets it to false once the status is `CANCELLED` or `COMPLETED`; otherwise left alone, unless the Razorpay subscription entity shows a scheduled cancellation (check this first)
+- `getBillingSummary` also returns `cancelAtPeriodEnd` and the subscription's `shortUrl` (fetched from Razorpay only when the status is `HALTED`)
+- `cancelSubscription()` server action in `src/actions/billing.ts`:
+  1. Session check, then the `billing` rate limit
+  2. Error if there's no `ACTIVE`/`PENDING` subscription, or a cancellation is already scheduled
+  3. `subscriptions.cancel(id, { cancel_at_cycle_end: true })`
+  4. Set `cancelAtPeriodEnd = true`; Pro stays until `currentPeriodEnd`
+  5. Return `{ success, data: { currentPeriodEnd } }`
+- `/settings` Billing section states:
+  - `ACTIVE`: plan, "Renews on <date>" and a "Cancel subscription" button
+  - `ACTIVE` with cancellation scheduled: "Cancels on <date>. You keep Pro until then." (no cancel button, no checkout)
+  - `PENDING`: "Payment is being retried" notice
+  - `HALTED`: "Payment failed, update your payment method" with a link to Razorpay's `short_url` (new tab)
+  - `CANCELLED`/`COMPLETED` with the period still running: "Pro until <date>"
+  - Access ended or no subscription: Phase 2's plan picker and `CheckoutButton`
+  - Status badge via new `BillingStatusBadge` (existing shadcn `Badge`)
+- `CancelSubscriptionDialog` (shadcn AlertDialog): explains Pro lasts until `currentPeriodEnd` and nothing is refunded, can't be dismissed while cancelling, Sonner toast then `router.refresh()`
+- `deleteAccount` in `src/actions/profile.ts`: before deleting, cancel any `CREATED`/`ACTIVE`/`PENDING`/`HALTED` subscription immediately (`cancel_at_cycle_end: false`); if Razorpay fails, stop and return an error so the user is never deleted while still billed
+- Tests (mock Prisma, `@/auth`, the rate limiter, `@/lib/razorpay`):
+  - `cancelSubscription`: no session, rate limited, no subscription, already scheduled, already cancelled, Razorpay error, success
+  - `deleteAccount`: live subscription cancelled first, Razorpay failure stops deletion, no subscription (no Razorpay call), existing cases still pass
+  - `syncSubscription` resets `cancelAtPeriodEnd` for `CANCELLED`/`COMPLETED`
+  - `getBillingSummary` with and without a halted subscription
+- Browser check in Razorpay Test mode: cancel → "Cancels on" notice, Pro stays until period end, halted message (fake via dev DB status), resubscribe after access ends, delete an account with a live subscription
+- Update `context/project-overview.md` schema with `cancelAtPeriodEnd`
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- Spec: `context/features/billing-phase-4-spec.md` (master: `billing-master-spec.md`, refs: phase 2 and 3 specs, `DeleteAccountDialog.tsx`, `src/actions/profile.ts`)
+- Branch: `feature/billing-settings`
+- Files to create: migration `add_cancel_at_period_end`, `src/components/billing/CancelSubscriptionDialog.tsx`, `src/components/billing/BillingStatusBadge.tsx`
+- Files to modify: `prisma/schema.prisma`, `src/actions/billing.ts`, `src/lib/db/billing.ts`, `src/types/billing.ts`, `src/components/settings/BillingSection.tsx`, `src/actions/profile.ts`, `context/project-overview.md`
+- Check the current `razorpay` Node SDK API with Context7 before building
+- With `cancel_at_cycle_end: true` the subscription stays `active` at Razorpay until the cycle ends; only then does a `subscription.cancelled` webhook arrive
+- A user can't resubscribe while a cancellation is scheduled (they still have Pro), so show the "Cancels on" notice instead of a checkout button
+- Account deletion cancels immediately; refunds are out of scope
+- Out of scope: resuming a cancelled subscription, switching plans, refunds, invoice list, GST invoices, Pro gating (Phase 5)
+- Migrations so far applied to dev only where noted (`add_webhook_events` still needs `prisma migrate deploy` in production)
+
+### Implementation notes (2026-12-14)
+
+- `add_cancel_at_period_end` applied to the dev branch only (production needs `prisma migrate deploy`); its timestamp sorts before the hand-named `razorpay_billing` migration (harmless, separate column)
+- The SDK call is `subscriptions.cancel(id, true)` (boolean, not an options object). Razorpay's subscription entity has no scheduled-cancellation field (checked on a real Test-mode subscription: still `active`, `has_scheduled_changes` false), so `syncSubscription` only clears the flag on `CANCELLED`/`COMPLETED`
+- Shared `cancelSubscriptionNow` in `src/lib/billing/cancel.ts` (cancel immediately; an already-ended subscription counts as done) used by checkout's leftover cleanup and `deleteAccount`
+- `markCancelAtPeriodEnd` query; `createSubscription` resets the flag through `saveCreatedSubscription`
+- `HALTED` keeps showing the "Payment failed" notice even after the period ends (the subscription is still live at Razorpay, a second checkout could double-bill); `createSubscription` doesn't block that yet
+- `PENDING` also gets the Cancel button; delete-account dialog now mentions the subscription is cancelled with no refund
+- Tests: 706 passing; `tsc`, lint and build clean
+- Browser check (Razorpay Test mode, dev server): cancel → "Cancels on" + "Cancelling" badge, DB `ACTIVE` + flag true; halted notice + `short_url` link (new tab); `CANCELLED` with time left → "Pro until"; period ended → plan picker → resubscribed (new `sub_UBsPaccUrcJeCW`, flag false); deleting a subscribed account cancelled its subscription at Razorpay then deleted the user, and the `subscription.cancelled` webhook for it arrived via ngrok as "No user to sync". Halted/cancelled/period-end states were set with SQL on the dev branch
+- `next start` loads `.env.production` (production DB), so don't use it for local checks
+- Review fix: `computeIsPro` takes an optional `cancelAtPeriodEnd`; with it, `ACTIVE`/`PENDING` only count as Pro until `currentPeriodEnd`, so a missed `subscription.cancelled` webhook can't give Pro forever or block resubscribing. Used by `BillingSection` and `createSubscription`; `syncSubscription` still computes the cached `isPro` without it (Razorpay reports `cancelled` once the cycle ends, so a re-fetch is already right). Tests: 713
 
 ## History
 

@@ -17,13 +17,17 @@ export interface BillingSummary {
   plan: BillingPlan | null;
   currentPeriodEnd: Date | null;
   isPro: boolean;
+  cancelAtPeriodEnd: boolean;
+  // Razorpay's page for updating the payment method; only looked up while payment has failed (HALTED)
+  shortUrl: string | null;
 }
 
-// The fields createSubscription reads before replacing a user's subscription
+// The fields the billing actions read before changing a user's subscription
 export interface SubscriptionState {
   razorpaySubscriptionId: string | null;
   subscriptionStatus: SubscriptionStatus;
   currentPeriodEnd: Date | null;
+  cancelAtPeriodEnd: boolean;
 }
 
 export interface BillingResult<T> {
@@ -34,6 +38,9 @@ export interface BillingResult<T> {
 }
 
 export type CreateSubscriptionResult = BillingResult<{ subscriptionId: string }>;
+
+// currentPeriodEnd is an ISO date: Pro lasts until then
+export type CancelSubscriptionResult = BillingResult<{ currentPeriodEnd: string | null }>;
 
 export type VerifySubscriptionPaymentResult = BillingResult<{
   isPro: boolean;

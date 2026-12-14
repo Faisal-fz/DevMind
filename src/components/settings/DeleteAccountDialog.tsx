@@ -58,7 +58,7 @@ export default function DeleteAccountDialog() {
           <AlertDialogTitle>Delete your account?</AlertDialogTitle>
           <AlertDialogDescription>
             This permanently deletes your account, items and collections. This can&apos;t be
-            undone.
+            undone. A Pro subscription is cancelled right away, with no refund.
           </AlertDialogDescription>
         </AlertDialogHeader>
         {error && <FormAlert message={error} />}

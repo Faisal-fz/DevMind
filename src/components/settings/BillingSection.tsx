@@ -1,9 +1,12 @@
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
+import { ExternalLink } from "lucide-react";
 import { auth } from "@/auth";
+import BillingStatusBadge from "@/components/billing/BillingStatusBadge";
+import CancelSubscriptionDialog from "@/components/billing/CancelSubscriptionDialog";
 import PlanPicker from "@/components/billing/PlanPicker";
 import ProfileSection from "@/components/profile/ProfileSection";
-import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import type { SubscriptionStatus } from "@/generated/prisma/client";
 import { computeIsPro } from "@/lib/billing/status";
 import { BILLING_PLANS } from "@/lib/constants/billing";
@@ -12,35 +15,76 @@ import type { BillingSummary } from "@/types/billing";
 
 const DATE_FORMAT = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" });
 
-const STATUS_LABELS: Record<SubscriptionStatus, string> = {
-  NONE: "None",
-  CREATED: "Awaiting payment",
-  ACTIVE: "Active",
-  PENDING: "Payment retrying",
-  HALTED: "Payment failed",
-  CANCELLED: "Cancelled",
-  COMPLETED: "Completed",
-};
-
-// Statuses that will charge again at the end of the period
+// Statuses Razorpay will charge again at the end of the period, so the user can cancel them
 const RENEWING_STATUSES: ReadonlySet<SubscriptionStatus> = new Set(["ACTIVE", "PENDING"]);
 
-function ProPlanDetails({ summary }: { summary: BillingSummary }) {
+function Notice({ children }: { children: React.ReactNode }) {
+  return (
+    <div role="status" className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm">
+      {children}
+    </div>
+  );
+}
+
+function PeriodLine({ summary }: { summary: BillingSummary }) {
+  const periodEnd = summary.currentPeriodEnd && DATE_FORMAT.format(summary.currentPeriodEnd);
+  if (!periodEnd) return null;
+  if (summary.cancelAtPeriodEnd) {
+    return <p className="text-sm text-muted-foreground">Cancels on {periodEnd}. You keep Pro until then.</p>;
+  }
+  const label = RENEWING_STATUSES.has(summary.status) ? "Renews on" : "Pro until";
+  return (
+    <p className="text-sm text-muted-foreground">
+      {label} {periodEnd}
+    </p>
+  );
+}
+
+function HaltedNotice({ shortUrl }: { shortUrl: string | null }) {
+  return (
+    <div
+      role="alert"
+      className="flex flex-col gap-3 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm sm:flex-row sm:items-center sm:justify-between"
+    >
+      <p className="text-destructive">
+        Payment failed. Update your payment method to keep Pro.
+        {!shortUrl && " Use the link in Razorpay's email about the failed payment."}
+      </p>
+      {shortUrl && (
+        <a
+          href={shortUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={buttonVariants({ variant: "outline", size: "sm" })}
+        >
+          Update payment method
+          <ExternalLink />
+        </a>
+      )}
+    </div>
+  );
+}
+
+function SubscriptionDetails({ summary }: { summary: BillingSummary }) {
   const planLabel = summary.plan ? BILLING_PLANS[summary.plan].label : null;
-  const periodEnd = summary.currentPeriodEnd;
-  const dateLabel = RENEWING_STATUSES.has(summary.status) ? "Renews on" : "Pro until";
+  const canCancel = RENEWING_STATUSES.has(summary.status) && !summary.cancelAtPeriodEnd;
 
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <div>
-        <p className="text-sm font-medium">Pro{planLabel && `, billed ${planLabel.toLowerCase()}`}</p>
-        {periodEnd && (
-          <p className="text-sm text-muted-foreground">
-            {dateLabel} {DATE_FORMAT.format(periodEnd)}
-          </p>
-        )}
+    <div className="space-y-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="text-sm font-medium">Pro{planLabel && `, billed ${planLabel.toLowerCase()}`}</p>
+          <PeriodLine summary={summary} />
+        </div>
+        <BillingStatusBadge status={summary.status} cancelAtPeriodEnd={summary.cancelAtPeriodEnd} />
       </div>
-      <Badge variant="outline">{STATUS_LABELS[summary.status]}</Badge>
+      {summary.status === "PENDING" && (
+        <Notice>Your last payment failed and Razorpay is retrying it. You keep Pro meanwhile.</Notice>
+      )}
+      {summary.status === "HALTED" && <HaltedNotice shortUrl={summary.shortUrl} />}
+      {canCancel && (
+        <CancelSubscriptionDialog currentPeriodEnd={summary.currentPeriodEnd?.toISOString() ?? null} />
+      )}
     </div>
   );
 }
@@ -57,15 +101,28 @@ export default async function BillingSection() {
   if (!summary) redirect("/sign-in");
 
   // Worked out from the period end rather than the cached isPro, which goes stale if a webhook is missed
-  const hasPro = computeIsPro(summary.status, summary.currentPeriodEnd, new Date());
+  // (and a scheduled cancellation, so Pro still ends on time if subscription.cancelled never arrives)
+  const hasPro = computeIsPro(
+    summary.status,
+    summary.currentPeriodEnd,
+    new Date(),
+    summary.cancelAtPeriodEnd,
+  );
+  // A halted subscription is still live at Razorpay and resumes once the payment method is fixed, so it's
+  // shown even after access ends: a new checkout on top of it could bill the user twice
+  const showSubscription = hasPro || summary.status === "HALTED";
 
   return (
     <ProfileSection
       title="Billing"
-      description={hasPro ? "Your DevMind Pro plan" : "Upgrade to Pro for unlimited items, uploads and AI features"}
+      description={
+        showSubscription
+          ? "Your DevMind Pro plan"
+          : "Upgrade to Pro for unlimited items, uploads and AI features"
+      }
     >
-      {hasPro ? (
-        <ProPlanDetails summary={summary} />
+      {showSubscription ? (
+        <SubscriptionDetails summary={summary} />
       ) : (
         <PlanPicker name={session?.user?.name} email={session?.user?.email} />
       )}

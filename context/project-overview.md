@@ -141,6 +141,7 @@ erDiagram
         enum subscriptionStatus
         enum subscriptionPlan
         datetime currentPeriodEnd
+        boolean cancelAtPeriodEnd
         datetime createdAt
         datetime updatedAt
     }
@@ -242,6 +243,7 @@ model User {
   subscriptionStatus     SubscriptionStatus @default(NONE)
   subscriptionPlan       BillingPlan?
   currentPeriodEnd       DateTime?
+  cancelAtPeriodEnd      Boolean            @default(false)
   createdAt            DateTime     @default(now())
   updatedAt            DateTime     @updatedAt
 

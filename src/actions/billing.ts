@@ -1,7 +1,8 @@
 "use server";
 
 import { auth } from "@/auth";
-import type { BillingPlan } from "@/generated/prisma/client";
+import type { BillingPlan, SubscriptionStatus } from "@/generated/prisma/client";
+import { cancelSubscriptionNow } from "@/lib/billing/cancel";
 import { getBillingPlanId } from "@/lib/billing/plans";
 import { computeIsPro } from "@/lib/billing/status";
 import {
@@ -13,6 +14,7 @@ import { SUBSCRIPTION_TOTAL_COUNT } from "@/lib/constants/billing";
 import { GENERIC_ERROR, SIGNED_OUT_ERROR } from "@/lib/constants/errors";
 import {
   getSubscriptionState,
+  markCancelAtPeriodEnd,
   saveCreatedSubscription,
   syncSubscription,
 } from "@/lib/db/billing";
@@ -23,6 +25,7 @@ import {
   verifySubscriptionPaymentSchema,
 } from "@/lib/validations/billing";
 import type {
+  CancelSubscriptionResult,
   CreateSubscriptionResult,
   VerifySubscriptionPaymentResult,
 } from "@/types/billing";
@@ -34,17 +37,11 @@ const PAYMENT_PROCESSING_ERROR =
 const CHECKOUT_CONFLICT_ERROR = "Checkout was started somewhere else. Please try again.";
 const INVALID_PAYMENT_ERROR = "We couldn't verify your payment.";
 const PAYMENT_MISMATCH_ERROR = "This payment doesn't match your subscription.";
+const NO_SUBSCRIPTION_ERROR = "You don't have an active subscription to cancel.";
+const ALREADY_CANCELLING_ERROR = "Your subscription is already set to cancel.";
 
-// Another request (a second tab) may cancel the same leftover first; that's fine as long as it has ended
-async function cancelLeftover(subscriptionId: string): Promise<void> {
-  const razorpay = getRazorpay();
-  try {
-    await razorpay.subscriptions.cancel(subscriptionId, false);
-  } catch (error) {
-    const latest = await razorpay.subscriptions.fetch(subscriptionId);
-    if (getLeftoverSubscriptionAction(latest.status) !== "ignore") throw error;
-  }
-}
+// Statuses Razorpay will charge again, so the only ones a user can cancel
+const CANCELLABLE_STATUSES: ReadonlySet<SubscriptionStatus> = new Set(["ACTIVE", "PENDING"]);
 
 // Deals with an unpaid subscription left over from an earlier checkout. Returns an error to stop at,
 // or null to go ahead with a new subscription.
@@ -61,7 +58,8 @@ async function clearLeftoverSubscription(subscriptionId: string, now: Date): Pro
   const action = getLeftoverSubscriptionAction(leftover.status);
   if (action === "ignore") return null;
   if (action === "cancel") {
-    await cancelLeftover(subscriptionId);
+    // Another request (a second tab) may cancel the same leftover first; that's fine as it has ended
+    await cancelSubscriptionNow(subscriptionId);
     return null;
   }
 
@@ -83,7 +81,7 @@ async function startSubscription(userId: string, plan: BillingPlan): Promise<Cre
   if (!state) return { success: false, error: SIGNED_OUT_ERROR };
 
   const now = new Date();
-  if (computeIsPro(state.subscriptionStatus, state.currentPeriodEnd, now)) {
+  if (computeIsPro(state.subscriptionStatus, state.currentPeriodEnd, now, state.cancelAtPeriodEnd)) {
     return { success: false, error: ALREADY_PRO_ERROR };
   }
 
@@ -126,6 +124,46 @@ export async function createSubscription(data: unknown): Promise<CreateSubscript
     return await startSubscription(userId, parsed.data.plan);
   } catch (error) {
     console.error("Create subscription failed:", error);
+    return { success: false, error: GENERIC_ERROR };
+  }
+}
+
+async function scheduleCancellation(userId: string): Promise<CancelSubscriptionResult> {
+  const state = await getSubscriptionState(userId);
+  if (!state) return { success: false, error: SIGNED_OUT_ERROR };
+
+  const subscriptionId = state.razorpaySubscriptionId;
+  if (!subscriptionId || !CANCELLABLE_STATUSES.has(state.subscriptionStatus)) {
+    return { success: false, error: NO_SUBSCRIPTION_ERROR };
+  }
+  if (state.cancelAtPeriodEnd) return { success: false, error: ALREADY_CANCELLING_ERROR };
+
+  // Razorpay keeps the subscription active until the cycle ends, then sends subscription.cancelled
+  await getRazorpay().subscriptions.cancel(subscriptionId, true);
+
+  if (!(await markCancelAtPeriodEnd(userId, subscriptionId))) {
+    console.error(`Subscription ${subscriptionId} was cancelled but no longer belongs to user ${userId}`);
+    return { success: false, error: GENERIC_ERROR };
+  }
+
+  return { success: true, data: { currentPeriodEnd: state.currentPeriodEnd?.toISOString() ?? null } };
+}
+
+// Cancels at the end of the current period, so the user keeps Pro until then. Nothing is refunded.
+export async function cancelSubscription(): Promise<CancelSubscriptionResult> {
+  try {
+    const session = await auth();
+    const userId = session?.user?.id;
+    if (!userId) return { success: false, error: SIGNED_OUT_ERROR };
+
+    const limit = await checkRateLimit("billing", userId);
+    if (!limit.success) {
+      return { success: false, error: rateLimitMessage(limit.reset), rateLimited: true };
+    }
+
+    return await scheduleCancellation(userId);
+  } catch (error) {
+    console.error("Cancel subscription failed:", error);
     return { success: false, error: GENERIC_ERROR };
   }
 }
