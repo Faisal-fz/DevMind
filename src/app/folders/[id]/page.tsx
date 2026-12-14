@@ -9,7 +9,7 @@ import DeleteFolderDialog from "@/components/folders/DeleteFolderDialog";
 import FolderDialog from "@/components/folders/FolderDialog";
 import FolderFavoriteButton from "@/components/folders/FolderFavoriteButton";
 import { FileList, ImageGallery, ItemsListSkeleton } from "@/components/items/ItemsList";
-import NewItemDialog from "@/components/items/NewItemDialog";
+import NewItemButton from "@/components/items/NewItemButton";
 import { ItemSelectionProvider } from "@/components/items/ItemSelectionProvider";
 import SelectModeButton from "@/components/items/SelectModeButton";
 import SelectionBar from "@/components/items/SelectionBar";
@@ -76,7 +76,7 @@ async function FolderPageContent({ params }: FolderPageContentProps) {
             itemCount={itemCount}
             redirectTo={redirectTo}
           />
-          <NewItemDialog
+          <NewItemButton
             defaultType="image"
             types={FOLDER_ITEM_TYPES}
             defaultFolder={{ id: folder.id, name: folder.name, color: folder.color }}

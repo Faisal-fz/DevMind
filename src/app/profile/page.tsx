@@ -3,9 +3,12 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { auth } from "@/auth";
+import { isGatingEnabled } from "@/lib/billing/access";
+import { userHasProAccess } from "@/lib/billing/limits";
 import { getProfileStats, getUserProfile } from "@/lib/db/profile";
 import ProfileInfo from "@/components/profile/ProfileInfo";
 import ProfileStats from "@/components/profile/ProfileStats";
+import UsageMeter from "@/components/profile/UsageMeter";
 
 export const metadata: Metadata = {
   title: "Profile | DevMind",
@@ -18,13 +21,21 @@ async function ProfileContent() {
   const userId = session?.user?.id;
   if (!userId) redirect("/sign-in?callbackUrl=/profile");
 
-  const [profile, stats] = await Promise.all([getUserProfile(userId), getProfileStats(userId)]);
+  const [profile, stats, hasPro] = await Promise.all([
+    getUserProfile(userId),
+    getProfileStats(userId),
+    userHasProAccess(userId),
+  ]);
   // A valid JWT for a user that no longer exists (e.g. deleted in another tab)
   if (!profile) redirect("/sign-in");
 
   return (
     <>
       <ProfileInfo profile={profile} />
+      {/* Free users only have limits while gating is on */}
+      {(hasPro || isGatingEnabled()) && (
+        <UsageMeter hasPro={hasPro} items={stats.items} collections={stats.collections} />
+      )}
       <ProfileStats stats={stats} />
     </>
   );

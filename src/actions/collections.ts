@@ -8,6 +8,8 @@ import {
   toggleCollectionFavorite as toggleCollectionFavoriteQuery,
   updateCollection as updateCollectionQuery,
 } from "@/lib/db/collections";
+import { canCreateCollection } from "@/lib/billing/limits";
+import { UPGRADE_MESSAGES } from "@/lib/constants/billing";
 import { GENERIC_ERROR, SIGNED_OUT_ERROR } from "@/lib/constants/errors";
 import { collectionSchema, type CollectionData } from "@/lib/validations/collections";
 import type {
@@ -74,6 +76,9 @@ export async function createCollection(input: unknown): Promise<CollectionResult
   if (!userId) return { success: false, error: SIGNED_OUT_ERROR };
 
   try {
+    if (!(await canCreateCollection(userId)).allowed) {
+      return { success: false, error: UPGRADE_MESSAGES.collections, upgradeRequired: true };
+    }
     const collection = await createCollectionQuery(userId, data);
     return { success: true, data: collection };
   } catch (error) {

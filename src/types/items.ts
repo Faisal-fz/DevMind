@@ -30,6 +30,8 @@ export interface CreateItemResult {
   data?: ItemDetailData;
   error?: string;
   fieldErrors?: Partial<Record<CreateItemField, string>>;
+  // A free-tier limit blocked this (item count or a Pro-only type); the UI offers an upgrade
+  upgradeRequired?: boolean;
 }
 
 export interface MoveItemsResult {

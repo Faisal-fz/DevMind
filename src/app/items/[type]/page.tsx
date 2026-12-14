@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cn } from "cn";
 import ItemsList, { ItemsListSkeleton } from "@/components/items/ItemsList";
-import NewItemDialog from "@/components/items/NewItemDialog";
+import NewItemButton from "@/components/items/NewItemButton";
 import { ItemSelectionProvider } from "@/components/items/ItemSelectionProvider";
 import SelectModeButton from "@/components/items/SelectModeButton";
 import SelectionBar from "@/components/items/SelectionBar";
@@ -52,7 +52,7 @@ async function ItemsPageContent({ params, searchParams }: ItemsPageContentProps)
           {isFolderType && <SelectModeButton />}
           {isFolderType && <FolderDialog />}
           {isCreatableItemType(typeName) && (
-            <NewItemDialog
+            <NewItemButton
               defaultType={typeName}
               label={`New ${getItemTypeSingularLabel(typeName)}`}
             />

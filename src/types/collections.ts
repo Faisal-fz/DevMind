@@ -22,6 +22,8 @@ export interface CollectionResult {
   data?: CollectionInfo;
   error?: string;
   fieldErrors?: Partial<Record<CollectionField, string>>;
+  // The free-tier collection limit blocked this; the UI offers an upgrade
+  upgradeRequired?: boolean;
 }
 
 export interface DeleteCollectionResult {

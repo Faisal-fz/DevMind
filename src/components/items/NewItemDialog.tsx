@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition, type SubmitEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -33,6 +34,7 @@ import {
 } from "@/lib/constants/item-types";
 import { useFolderOptions } from "@/hooks/use-folder-options";
 import { useCollectionOptions } from "@/hooks/use-collection-options";
+import { useUpgradeToast } from "@/hooks/use-upgrade-toast";
 import { UploadError, uploadFile } from "@/lib/upload-file";
 import { isUploadItemType, resolveUploadContentType, validateUpload } from "@/lib/uploads";
 import { parseTagsInput, type CreateItemInput } from "@/lib/validations/items";
@@ -111,6 +113,7 @@ function getSubmitLabel(isPending: boolean, progress: number | null): string {
 interface NewItemFormProps {
   defaultType: CreatableItemType;
   types?: readonly CreatableItemType[];
+  lockedTypes: readonly CreatableItemType[];
   defaultFolder?: FolderOption;
   onCreated: () => void;
   onCancel: () => void;
@@ -120,19 +123,25 @@ interface NewItemFormProps {
 function NewItemForm({
   defaultType,
   types,
+  lockedTypes,
   defaultFolder,
   onCreated,
   onCancel,
   onPendingChange,
 }: NewItemFormProps) {
   const router = useRouter();
+  const showUpgradeToast = useUpgradeToast();
   const [type, setType] = useState<CreatableItemType>(defaultType);
+  // Locked types can't be picked, so this is only true when the dialog opened on one (e.g. "New Image"
+  // for a free user); the form then shows an upgrade notice until another type is chosen
+  const isTypeLocked = lockedTypes.includes(type);
   const [values, setValues] = useState({ ...EMPTY_VALUES, folderId: defaultFolder?.id ?? "" });
   const [file, setFile] = useState<File | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [isPending, startTransition] = useTransition();
-  const uploadType = isUploadItemType(type) ? type : null;
+  // A locked type can't be created, so don't offer a file picker for it
+  const uploadType = isUploadItemType(type) && !isTypeLocked ? type : null;
   // Only files and images go in folders, so load them once one of those is chosen
   const folderOptions = useFolderOptions(uploadType !== null);
   const collectionOptions = useCollectionOptions();
@@ -163,13 +172,18 @@ function NewItemForm({
         const result = await createItem(toPayload(type, values, uploaded));
         if (!result.success) {
           setFieldErrors(result.fieldErrors ?? {});
-          toast.error(result.error ?? "Couldn't create this item.");
+          if (result.upgradeRequired && result.error) showUpgradeToast(result.error);
+          else toast.error(result.error ?? "Couldn't create this item.");
           return;
         }
         toast.success("Item created");
         onCreated();
         router.refresh();
       } catch (error) {
+        if (error instanceof UploadError && error.upgradeRequired) {
+          showUpgradeToast(error.message);
+          return;
+        }
         const message = error instanceof UploadError ? error.message : null;
         if (message) setFieldErrors((current) => ({ ...current, file: message }));
         toast.error(message ?? "Couldn't create this item. Please try again.");
@@ -189,7 +203,17 @@ function NewItemForm({
           onChange={setType}
           error={fieldErrors.type}
           types={types}
+          lockedTypes={lockedTypes}
         />
+
+        {isTypeLocked && (
+          <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
+            File and image uploads are a Pro feature.{" "}
+            <Link href="/settings" className="font-medium text-foreground underline underline-offset-4">
+              Upgrade to Pro
+            </Link>
+          </p>
+        )}
 
         <ItemFormField label="Title" error={fieldErrors.title}>
           {(props) => (
@@ -333,7 +357,10 @@ function NewItemForm({
         <Button type="button" variant="outline" onClick={onCancel} disabled={isPending}>
           Cancel
         </Button>
-        <Button type="submit" disabled={isPending || !canSubmit(type, values, file)}>
+        <Button
+          type="submit"
+          disabled={isPending || isTypeLocked || !canSubmit(type, values, file)}
+        >
           {getSubmitLabel(isPending, progress)}
         </Button>
       </DialogFooter>
@@ -349,13 +376,21 @@ interface NewItemDialogProps {
   // Folder selected when the dialog opens (files and images only)
   defaultFolder?: FolderOption;
   label?: string;
+  // Types shown with a lock that can't be picked; decided on the server (see NewItemButton)
+  lockedTypes?: readonly CreatableItemType[];
+  // Trigger can't be clicked, e.g. while the server is still checking the plan
+  disabled?: boolean;
 }
+
+const NO_LOCKED_TYPES: readonly CreatableItemType[] = [];
 
 export default function NewItemDialog({
   defaultType = "snippet",
   types,
   defaultFolder,
   label = "New Item",
+  lockedTypes = NO_LOCKED_TYPES,
+  disabled = false,
 }: NewItemDialogProps) {
   const [open, setOpen] = useState(false);
   const [isPending, setIsPending] = useState(false);
@@ -371,7 +406,7 @@ export default function NewItemDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogTrigger render={<Button size="lg" aria-label={label} />}>
+      <DialogTrigger render={<Button size="lg" aria-label={label} disabled={disabled} />}>
         <Plus />
         <span className="hidden md:inline">{label}</span>
       </DialogTrigger>
@@ -384,6 +419,7 @@ export default function NewItemDialog({
           key={openCount}
           defaultType={defaultType}
           types={types}
+          lockedTypes={lockedTypes}
           defaultFolder={defaultFolder}
           onCreated={() => setOpen(false)}
           onCancel={() => setOpen(false)}

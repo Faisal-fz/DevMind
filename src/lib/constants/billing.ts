@@ -30,3 +30,16 @@ export const BILLING_PLANS: Record<BillingPlan, BillingPlanInfo> = {
     planIdEnv: "RAZORPAY_PLAN_ID_YEARLY",
   },
 };
+
+// What free users can create while PRO_GATING_ENABLED is on; Pro has no limits
+export const FREE_LIMITS = {
+  items: 50,
+  collections: 3,
+} as const;
+
+// Shown in the upgrade toast when the server blocks something for a free user
+export const UPGRADE_MESSAGES = {
+  items: `You've reached the free plan's limit of ${FREE_LIMITS.items} items. Upgrade to Pro for unlimited items.`,
+  collections: `You've reached the free plan's limit of ${FREE_LIMITS.collections} collections. Upgrade to Pro for unlimited collections.`,
+  uploads: "File and image uploads are a Pro feature. Upgrade to Pro to upload files.",
+} as const;

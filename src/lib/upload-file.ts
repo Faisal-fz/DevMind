@@ -5,7 +5,15 @@ import type { UploadUrlResponse } from "@/types/items";
 
 const UPLOAD_FAILED = "The upload failed. Please try again.";
 
-export class UploadError extends Error {}
+export class UploadError extends Error {
+  // True when the server refused because uploads need Pro (403)
+  constructor(
+    message: string,
+    readonly upgradeRequired = false,
+  ) {
+    super(message);
+  }
+}
 
 async function requestUploadUrl(type: UploadItemType, file: File) {
   const contentType = resolveUploadContentType(type, file.name, file.type) ?? file.type;
@@ -15,7 +23,9 @@ async function requestUploadUrl(type: UploadItemType, file: File) {
     body: JSON.stringify({ type, fileName: file.name, contentType, size: file.size }),
   });
   const result = (await response.json().catch(() => null)) as UploadUrlResponse | null;
-  if (!result?.success || !result.data) throw new UploadError(result?.error ?? UPLOAD_FAILED);
+  if (!result?.success || !result.data) {
+    throw new UploadError(result?.error ?? UPLOAD_FAILED, response.status === 403);
+  }
   return result.data;
 }
 

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   auth: vi.fn(),
@@ -13,9 +13,14 @@ const mocks = vi.hoisted(() => ({
   deleteFilesQuietly: vi.fn(),
   isUserFolder: vi.fn(),
   areUserCollections: vi.fn(),
+  itemCount: vi.fn(),
+  getSubscriptionState: vi.fn(),
 }));
 
 vi.mock("@/auth", () => ({ auth: mocks.auth }));
+// Used by the free-tier limits in @/lib/billing/limits, which run for real
+vi.mock("@/lib/prisma", () => ({ prisma: { item: { count: mocks.itemCount } } }));
+vi.mock("@/lib/db/billing", () => ({ getSubscriptionState: mocks.getSubscriptionState }));
 vi.mock("@/lib/db/items", () => ({
   createItem: mocks.createItemQuery,
   updateItem: mocks.updateItemQuery,
@@ -236,6 +241,110 @@ describe("createItem", () => {
       success: false,
       error: "Something went wrong. Please try again.",
     });
+  });
+});
+
+describe("createItem with Pro gating on", () => {
+  const snippetInput = { ...input, type: "snippet" };
+  const fileInput = {
+    type: "file",
+    title: "Report",
+    tags: [],
+    fileKey: "users/user-1/0b6e1c2a-1d2e-4f5a-9b8c-7d6e5f4a3b2c.pdf",
+    fileName: "Q3 report.pdf",
+  };
+  const freeState = { subscriptionStatus: "NONE", currentPeriodEnd: null, cancelAtPeriodEnd: false };
+  const proState = {
+    subscriptionStatus: "ACTIVE",
+    currentPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+    cancelAtPeriodEnd: false,
+  };
+
+  beforeEach(() => {
+    vi.stubEnv("PRO_GATING_ENABLED", "true");
+    mocks.getSubscriptionState.mockResolvedValue(freeState);
+    mocks.itemCount.mockResolvedValue(10);
+    mocks.createItemQuery.mockResolvedValue(updated);
+    mocks.isFileKeyInUse.mockResolvedValue(false);
+    mocks.getFileInfo.mockResolvedValue({ size: 2048, contentType: "application/pdf" });
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("creates an item for a free user under the limit, counting only their items", async () => {
+    mocks.itemCount.mockResolvedValue(49);
+
+    const result = await createItem(snippetInput);
+
+    expect(result.success).toBe(true);
+    expect(mocks.itemCount).toHaveBeenCalledWith({ where: { userId: "user-1" } });
+    expect(mocks.getSubscriptionState).toHaveBeenCalledWith("user-1");
+  });
+
+  it("blocks a free user at 50 items", async () => {
+    mocks.itemCount.mockResolvedValue(50);
+
+    await expect(createItem(snippetInput)).resolves.toEqual({
+      success: false,
+      error:
+        "You've reached the free plan's limit of 50 items. Upgrade to Pro for unlimited items.",
+      upgradeRequired: true,
+    });
+    expect(mocks.createItemQuery).not.toHaveBeenCalled();
+  });
+
+  it.each(["file", "image"])("blocks a free user from creating a %s before checking the upload", async (type) => {
+    const result = await createItem({ ...fileInput, type });
+
+    expect(result).toEqual({
+      success: false,
+      error: "File and image uploads are a Pro feature. Upgrade to Pro to upload files.",
+      upgradeRequired: true,
+    });
+    expect(mocks.getFileInfo).not.toHaveBeenCalled();
+    expect(mocks.createItemQuery).not.toHaveBeenCalled();
+  });
+
+  it("lets a Pro user past the item limit and create files", async () => {
+    mocks.getSubscriptionState.mockResolvedValue(proState);
+    mocks.itemCount.mockResolvedValue(500);
+
+    await expect(createItem(snippetInput)).resolves.toMatchObject({ success: true });
+    await expect(createItem(fileInput)).resolves.toMatchObject({ success: true });
+    expect(mocks.itemCount).not.toHaveBeenCalled();
+  });
+
+  it("blocks a user whose Pro ended after a scheduled cancellation", async () => {
+    mocks.getSubscriptionState.mockResolvedValue({
+      ...proState,
+      cancelAtPeriodEnd: true,
+      currentPeriodEnd: new Date(Date.now() - 1000),
+    });
+
+    await expect(createItem(fileInput)).resolves.toMatchObject({ upgradeRequired: true });
+  });
+
+  it("allows everything when gating is off", async () => {
+    vi.stubEnv("PRO_GATING_ENABLED", "false");
+    mocks.itemCount.mockResolvedValue(500);
+
+    await expect(createItem(snippetInput)).resolves.toMatchObject({ success: true });
+    await expect(createItem(fileInput)).resolves.toMatchObject({ success: true });
+    expect(mocks.getSubscriptionState).not.toHaveBeenCalled();
+    expect(mocks.itemCount).not.toHaveBeenCalled();
+  });
+
+  it("returns a generic error when the limit check fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.getSubscriptionState.mockRejectedValue(new Error("db down"));
+
+    await expect(createItem(snippetInput)).resolves.toEqual({
+      success: false,
+      error: "Something went wrong. Please try again.",
+    });
+    expect(mocks.createItemQuery).not.toHaveBeenCalled();
   });
 });
 

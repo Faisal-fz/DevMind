@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   auth: vi.fn(),
@@ -7,9 +7,14 @@ const mocks = vi.hoisted(() => ({
   updateCollectionQuery: vi.fn(),
   deleteCollectionQuery: vi.fn(),
   toggleCollectionFavoriteQuery: vi.fn(),
+  collectionCount: vi.fn(),
+  getSubscriptionState: vi.fn(),
 }));
 
 vi.mock("@/auth", () => ({ auth: mocks.auth }));
+// Used by the free-tier limits in @/lib/billing/limits, which run for real
+vi.mock("@/lib/prisma", () => ({ prisma: { collection: { count: mocks.collectionCount } } }));
+vi.mock("@/lib/db/billing", () => ({ getSubscriptionState: mocks.getSubscriptionState }));
 vi.mock("@/lib/db/collections", () => ({
   createCollection: mocks.createCollectionQuery,
   getCollectionOptions: mocks.getCollectionOptionsQuery,
@@ -126,6 +131,76 @@ describe("createCollection", () => {
       success: false,
       error: "Something went wrong. Please try again.",
     });
+  });
+});
+
+describe("createCollection with Pro gating on", () => {
+  const proState = {
+    subscriptionStatus: "ACTIVE",
+    currentPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+    cancelAtPeriodEnd: false,
+  };
+
+  beforeEach(() => {
+    vi.stubEnv("PRO_GATING_ENABLED", "true");
+    mocks.getSubscriptionState.mockResolvedValue({
+      subscriptionStatus: "NONE",
+      currentPeriodEnd: null,
+      cancelAtPeriodEnd: false,
+    });
+    mocks.createCollectionQuery.mockResolvedValue(collection);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("creates a collection for a free user under the limit, counting only theirs", async () => {
+    mocks.collectionCount.mockResolvedValue(2);
+
+    await expect(createCollection({ name: "React" })).resolves.toEqual({
+      success: true,
+      data: collection,
+    });
+    expect(mocks.collectionCount).toHaveBeenCalledWith({ where: { userId: "user-1" } });
+  });
+
+  it("blocks a free user at 3 collections", async () => {
+    mocks.collectionCount.mockResolvedValue(3);
+
+    await expect(createCollection({ name: "React" })).resolves.toEqual({
+      success: false,
+      error:
+        "You've reached the free plan's limit of 3 collections. Upgrade to Pro for unlimited collections.",
+      upgradeRequired: true,
+    });
+    expect(mocks.createCollectionQuery).not.toHaveBeenCalled();
+  });
+
+  it("lets a Pro user past the limit", async () => {
+    mocks.getSubscriptionState.mockResolvedValue(proState);
+    mocks.collectionCount.mockResolvedValue(10);
+
+    await expect(createCollection({ name: "React" })).resolves.toMatchObject({ success: true });
+    expect(mocks.collectionCount).not.toHaveBeenCalled();
+  });
+
+  it("allows creating when gating is off", async () => {
+    vi.stubEnv("PRO_GATING_ENABLED", "false");
+    mocks.collectionCount.mockResolvedValue(10);
+
+    await expect(createCollection({ name: "React" })).resolves.toMatchObject({ success: true });
+    expect(mocks.getSubscriptionState).not.toHaveBeenCalled();
+  });
+
+  it("still lets a free user over the limit edit an existing collection", async () => {
+    mocks.collectionCount.mockResolvedValue(5);
+    mocks.updateCollectionQuery.mockResolvedValue(collection);
+
+    await expect(updateCollection("col-1", { name: "React" })).resolves.toMatchObject({
+      success: true,
+    });
+    expect(mocks.collectionCount).not.toHaveBeenCalled();
   });
 });
 
