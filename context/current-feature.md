@@ -4,33 +4,15 @@
 
 <!-- Not Started|In Progress|Completed -->
 
-In Progress
+Completed
 
 ## Goals
 
 <!-- Goals & requirements -->
 
-Billing Foundation — Phase 1 of 5 of Razorpay billing (spec: `context/features/billing-spec-files/billing-phase-1-spec.md`, full plan: `context/features/billing-spec-files/billing-master-spec.md`)
-
-- Migration `razorpay_billing` on `User`: drop the unused `stripeCustomerId`, replace `stripeSubscriptionId` with `razorpaySubscriptionId String? @unique`, add `subscriptionStatus SubscriptionStatus @default(NONE)`, `subscriptionPlan BillingPlan?` and `currentPeriodEnd DateTime?`; new enums `SubscriptionStatus` (`NONE | CREATED | ACTIVE | PENDING | HALTED | CANCELLED | COMPLETED`) and `BillingPlan` (`MONTHLY | YEARLY`)
-- `isPro` stays as a cached flag written only by `syncSubscription`
-- `BILLING_PLANS` in `src/lib/constants/billing.ts`: label, `priceInr` (699 monthly, 5,999 yearly), interval and the env var holding the Razorpay plan ID (`RAZORPAY_PLAN_ID_MONTHLY`, `RAZORPAY_PLAN_ID_YEARLY`)
-- `getBillingPlanByPlanId(planId)` in `src/lib/billing/plans.ts` (reads the env vars lazily; unknown or unset → null)
-- `mapRazorpayStatus(status)` and `computeIsPro(status, currentPeriodEnd, now)` in `src/lib/billing/status.ts`, following the status table in `context/features/billing-spec-files/billing-master-spec.md` (unknown statuses → `NONE` and logged)
-- `RazorpaySubscriptionEntity` (narrowed, no `any`) and `SyncedSubscription` in `src/types/billing.ts`
-- `syncSubscription(entity, now)` in `src/lib/db/billing.ts`: finds the user by `razorpaySubscriptionId`, or by `notes.userId` only when that user has no subscription saved; writes the subscription ID, status, plan, `currentPeriodEnd` (`current_end` Unix seconds → Date, null when missing) and `isPro` with a conditional `updateMany` so a concurrent change isn't overwritten; returns `null` for an unknown user or a lost race
-- Document the plan ID env vars in `.env.example`; update `context/project-overview.md` for Razorpay (schema, tech stack, prices)
-- Tests next to the code for the status mapping, `computeIsPro`, the plan lookup and `syncSubscription`
-
 ## Notes
 
 <!-- Any extra notes -->
-
-- No UI in this phase, so there's nothing to check in the browser
-- Migration applied to the Neon `development` branch; production needs `prisma migrate deploy` before merging
-- No Razorpay API calls or packages yet (Phase 2 adds `razorpay`, `server-only` and the client)
-- `cancelAtPeriodEnd` moves to Phase 4, `WebhookEvent` to Phase 3, `FREE_LIMITS`/`hasProAccess`/`PRO_GATING_ENABLED` to Phase 5, `getBillingSummary` to Phase 4
-
 
 ## History
 
@@ -89,3 +71,4 @@ Billing Foundation — Phase 1 of 5 of Razorpay billing (spec: `context/features
 - Mobile Item Drawer Fix — the item drawer's Edit and Delete buttons ran off-screen on phones; the drawer is now full width below `sm` (`SHEET_CLASS` in `ItemDrawer`, up to `max-w-xl` from `sm`), and its action buttons are icon-only 40×40px there with `sr-only` labels (`ACTION_CLASS`/`LABEL_CLASS` in `ItemDrawerActions`, plus `DeleteItemDialog`); from 640 to 767px the drawer is a bit wider so Download fits; desktop unchanged; no new tests (514 tests), no migration; checked in the browser with Playwright from 320 to 1280px; on phones the drawer covers the page, so it closes with the X
 - Free Tier Crosses — the homepage Free plan lists "File and image uploads" and "AI features" with a red cross, muted text and an `sr-only` "Not included" (new optional `included` on `ChecklistItem` in `Checklist`); Pro's "Unlimited items and collections" is split in two and its AI row moved up to third, so both plans have six rows that line up; no new tests (514 tests), no migration; checked in the browser with Playwright; around 640px Pro's AI text wraps to an extra line, so its last three rows sit slightly lower
 - Sidebar Active Link — the sidebar highlights the open page (`bg-sidebar-accent`, medium weight, `aria-current="page"`) via the new client `SidebarLink` (`src/components/layout/SidebarLink.tsx`, exact `usePathname` match), which replaces the duplicated link classes in the type, collection and folder lists; works in the collapsed rail and mobile drawer; no new tests (514 tests), no migration; checked in the browser with Playwright except folder links (no folders in the demo data); Dashboard, Profile, Settings and unlisted collections have no row to highlight
+- Billing Foundation (Razorpay Phase 1 of 5) — Razorpay replaces the planned Stripe billing, in INR (₹699/month, ₹5,999/year); `razorpay_billing` migration (dev and production) drops the unused `stripeCustomerId`/`stripeSubscriptionId` (no data in either branch) and adds `razorpaySubscriptionId` (unique), `subscriptionStatus` (`SubscriptionStatus` enum, default `NONE`), `subscriptionPlan` (`BillingPlan` enum) and `currentPeriodEnd` to `User`; generated with `prisma migrate diff` and applied with `migrate deploy` because `migrate dev` needs an interactive confirmation to drop columns; `BILLING_PLANS` in `src/lib/constants/billing.ts`, `getBillingPlanByPlanId` (plan ID env vars `RAZORPAY_PLAN_ID_MONTHLY`/`RAZORPAY_PLAN_ID_YEARLY`, read lazily) in `src/lib/billing/plans.ts`, `mapRazorpayStatus` (authenticated → `CREATED`, paused → `HALTED`, expired/unknown → `NONE`, unknown logged) and `computeIsPro` (Pro while `ACTIVE`/`PENDING`, and while `HALTED`/`CANCELLED`/`COMPLETED` until `currentPeriodEnd`) in `src/lib/billing/status.ts`; `syncSubscription(entity, now)` in `src/lib/db/billing.ts` is the only writer of `isPro`, finds the user by subscription ID or by `notes.userId` only when they have no subscription saved, and writes with a conditional `updateMany` so a newer subscription isn't overwritten (null for unknown user or lost race); narrowed `RazorpaySubscriptionEntity` in `src/types/billing.ts`; specs in `context/features/billing-spec-files/` (master plan + phase 1); `.env.example` and `project-overview.md` updated for Razorpay; tests for the mapping, `computeIsPro`, plan lookup and sync (558 tests); no UI, no Razorpay packages or API calls yet; `isPro` isn't cleared when a period ends without a webhook, so Phase 5 must check `hasProAccess()`
