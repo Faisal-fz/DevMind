@@ -16,6 +16,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import ItemFormField from "@/components/items/ItemFormField";
+import { useUpgradeToast } from "@/hooks/use-upgrade-toast";
 import { COLLECTION_LIMITS } from "@/lib/validations/collections";
 import type { CollectionInfo, CollectionResult } from "@/types/collections";
 
@@ -33,6 +34,7 @@ interface CollectionFormProps {
 
 function CollectionForm({ collection, onSaved, onCancel, onPendingChange }: CollectionFormProps) {
   const router = useRouter();
+  const showUpgradeToast = useUpgradeToast();
   const [name, setName] = useState(collection?.name ?? "");
   const [description, setDescription] = useState(collection?.description ?? "");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -49,7 +51,8 @@ function CollectionForm({ collection, onSaved, onCancel, onPendingChange }: Coll
           : await createCollection(values);
         if (!result.success) {
           setFieldErrors(result.fieldErrors ?? {});
-          toast.error(result.error ?? "Couldn't save this collection.");
+          if (result.upgradeRequired && result.error) showUpgradeToast(result.error);
+          else toast.error(result.error ?? "Couldn't save this collection.");
           return;
         }
         toast.success(collection ? "Collection updated" : "Collection created");

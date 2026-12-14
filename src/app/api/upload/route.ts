@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { errorResponse } from "@/lib/api";
+import { canUploadFiles } from "@/lib/billing/limits";
+import { UPGRADE_MESSAGES } from "@/lib/constants/billing";
 import { GENERIC_ERROR } from "@/lib/constants/errors";
 import { createUploadUrl } from "@/lib/r2";
 import { checkRateLimit, rateLimitMessage, retryAfterSeconds } from "@/lib/rate-limit";
@@ -21,6 +23,14 @@ export async function POST(request: Request) {
   const parsed = uploadRequestSchema.safeParse(body);
   if (!parsed.success) {
     return errorResponse(parsed.error.issues[0]?.message ?? "Invalid upload", 400);
+  }
+
+  // Before the rate limit, so blocked requests don't use it up
+  try {
+    if (!(await canUploadFiles(userId)).allowed) return errorResponse(UPGRADE_MESSAGES.uploads, 403);
+  } catch (error) {
+    console.error("Failed to check upload access:", error);
+    return errorResponse(GENERIC_ERROR, 500);
   }
 
   const limit = await checkRateLimit("upload", userId);

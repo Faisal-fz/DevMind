@@ -1,18 +1,47 @@
-# Current Feature
+# Current Feature: Pro Gating (Razorpay Phase 5 of 5)
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-Completed
+In Progress
 
 ## Goals
 
 <!-- Goals & requirements -->
 
+- `PRO_GATING_ENABLED` env flag, on only when `"true"`, read by `isGatingEnabled()` in `src/lib/billing/access.ts`; documented in `.env.example` (default off)
+- `FREE_LIMITS = { items: 50, collections: 3 }` in `src/lib/constants/billing.ts`
+- `hasProAccess(user)` in `src/lib/billing/access.ts`: `isPro && (currentPeriodEnd === null || currentPeriodEnd > now)`; every access check uses it, never `isPro` alone
+- `canCreateItem(userId)`, `canCreateCollection(userId)`, `canUploadFiles(userId)` in `src/lib/billing/limits.ts`, each returning `{ allowed, used?, limit? }`; everything allowed when gating is off or the user has Pro; counts owner-scoped by `session.user.id` (never `DEMO_USER_EMAIL`)
+- Server enforcement:
+  - `createItem` action: item limit and Pro-only file/image types
+  - `createCollection` action: collection limit
+  - `POST /api/upload`: Pro only, 403 `{ success: false, error }` via `errorResponse`
+  - actions return `{ success: false, error, upgradeRequired: true }` (like `rateLimited`); `upgradeRequired` added to `src/types/items.ts` and `src/types/collections.ts`
+- UI:
+  - `useUpgradeToast` hook (`src/hooks/use-upgrade-toast.ts`, like `useRateLimitToast`) shows a toast with an "Upgrade" action to `/settings` on `upgradeRequired` from `NewItemDialog`, `CollectionDialog` (create) or a 403 from the upload
+  - `UsageMeter` (`src/components/profile/UsageMeter.tsx`) on `/profile`: "32 / 50 items", "2 / 3 collections" for free users while gating is on, "Unlimited" for Pro
+  - `ItemTypeSelector`: File and Image disabled with a lock and "Pro" label for free users while gating is on; Pro status from a server-loaded prop or context, not the client
+  - sidebar PRO badges unchanged
+- After a downgrade, existing items, collections and files stay readable, editable and deletable; only creating over the limit and new uploads are blocked
+- Tests (mock Prisma, `@/auth`, env via `vi.stubEnv`): `isGatingEnabled` (unset, `"true"`, `"false"`, other), `hasProAccess` (future/past/null end, not Pro), limit helpers (under/at/over, Pro bypass, gating off, user-scoped counts), `createItem` (blocked at 50, file/image blocked for free, allowed for Pro and with gating off; existing tests still pass), `createCollection` (blocked at 3, allowed for Pro and with gating off), upload rules via the shared helper
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- Spec: `context/features/billing-phase-5-spec.md` (master: `billing-master-spec.md`). Branch: `feature/pro-gating`
+- Browser check with `PRO_GATING_ENABLED=true` locally: free user at the limits gets the upgrade toast, File/Image locked, usage meter counts right, a Pro test subscription removes the limits, gating off changes nothing
+- Count races (two creates at once going one over) are acceptable for a soft limit, no transaction
+- Some dashboard queries still use `DEMO_USER_EMAIL`; gating must not reuse them
+- Check limits on the server in every path; the locked UI is only a hint
+- Turn on `PRO_GATING_ENABLED=true` in Production only after Phases 2–4 are live
+- Out of scope: AI features and export gating, custom item types, locking existing data after a downgrade
+- Decision: `hasProAccess` wraps `computeIsPro` (status, `currentPeriodEnd`, `cancelAtPeriodEnd`) instead of the spec's `isPro && currentPeriodEnd` formula, so gating matches the Billing section and a late renewal webhook doesn't drop Pro early
+- Lock state comes from the server via `NewItemButton` (Suspense, disabled trigger while loading) in the top bar, `/items/[type]` and `/folders/[id]`; "New Image"/"New File"/folder "Add Item" open on the locked type with an upgrade notice and Create disabled
+- Browser check done (dev server with `PRO_GATING_ENABLED=true`, new free account `gating-test@example.com` in the dev database): meter counts, 4th collection and 51st item blocked with the upgrade toast, Upgrade button and notice link go to `/settings`, File/Image locked, `/api/upload` 403; demo user (Pro) sees "Unlimited", unlocked types, upload 200; with gating off nothing is blocked and the meter is hidden. Pro checked with the already-Pro demo user, not a fresh Test-mode checkout. Toasts render at opacity 0 in this Playwright tab (existing toasts too), so the toast's look wasn't checked in a screenshot
+- Known gap: losing Pro between uploading a file and clicking Create leaves the uploaded file in R2 (same as an abandoned upload)
 
 ## History
 

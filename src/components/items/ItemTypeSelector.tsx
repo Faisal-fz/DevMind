@@ -1,6 +1,7 @@
 "use client";
 
 import { useId } from "react";
+import { Lock } from "lucide-react";
 import { cn } from "cn";
 import {
   CREATABLE_ITEM_TYPES,
@@ -16,6 +17,8 @@ interface ItemTypeSelectorProps {
   error?: string;
   // Types to offer, in order; defaults to every creatable type
   types?: readonly CreatableItemType[];
+  // Shown but not selectable, with a lock and a "Pro" label (Pro-only types for free users)
+  lockedTypes?: readonly CreatableItemType[];
 }
 
 export default function ItemTypeSelector({
@@ -23,6 +26,7 @@ export default function ItemTypeSelector({
   onChange,
   error,
   types = CREATABLE_ITEM_TYPES,
+  lockedTypes = [],
 }: ItemTypeSelectorProps) {
   const isAllTypes = types.length === CREATABLE_ITEM_TYPES.length;
   // Unique name and ids: Next keeps previously visited routes mounted (hidden)
@@ -35,15 +39,19 @@ export default function ItemTypeSelector({
       <div className={cn("grid gap-2", isAllTypes ? "grid-cols-4 sm:grid-cols-7" : "grid-cols-2")}>
         {types.map((type) => {
           const Icon = ITEM_TYPE_ICONS[type];
-          const checked = type === value;
+          const locked = lockedTypes.includes(type);
+          const checked = !locked && type === value;
           return (
             <label
               key={type}
+              title={locked ? "Upgrade to Pro to upload files and images" : undefined}
               className={cn(
-                "flex cursor-pointer flex-col items-center gap-1.5 rounded-lg border px-2 py-2.5 text-xs capitalize transition-colors duration-150 has-focus-visible:ring-2 has-focus-visible:ring-ring/50",
-                checked
-                  ? cn("border-foreground/30 text-foreground", ITEM_TYPE_BG_COLORS[type])
-                  : "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+                "relative flex flex-col items-center gap-1.5 rounded-lg border px-2 py-2.5 text-xs capitalize transition-colors duration-150 has-focus-visible:ring-2 has-focus-visible:ring-ring/50",
+                locked
+                  ? "cursor-not-allowed border-dashed text-muted-foreground/70"
+                  : "cursor-pointer",
+                checked && cn("border-foreground/30 text-foreground", ITEM_TYPE_BG_COLORS[type]),
+                !checked && !locked && "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
               )}
             >
               <input
@@ -51,11 +59,27 @@ export default function ItemTypeSelector({
                 name={`${id}-type`}
                 value={type}
                 checked={checked}
+                disabled={locked}
                 onChange={() => onChange(type)}
                 className="sr-only"
               />
-              <Icon className={cn("size-4", ITEM_TYPE_TEXT_COLORS[type])} aria-hidden />
-              {type}
+              {locked && (
+                <span
+                  aria-hidden
+                  className="absolute -top-2 right-1 rounded-sm border bg-background px-1 text-[10px] leading-3.5 font-medium normal-case text-muted-foreground"
+                >
+                  Pro
+                </span>
+              )}
+              <Icon
+                className={cn("size-4", locked ? "opacity-50" : ITEM_TYPE_TEXT_COLORS[type])}
+                aria-hidden
+              />
+              <span className="flex items-center gap-1">
+                {locked && <Lock className="size-3" aria-hidden />}
+                {type}
+              </span>
+              {locked && <span className="sr-only">(Pro only)</span>}
             </label>
           );
         })}

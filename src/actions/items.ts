@@ -14,6 +14,8 @@ import {
 } from "@/lib/db/items";
 import { isUserFolder } from "@/lib/db/folders";
 import { areUserCollections } from "@/lib/db/collections";
+import { canCreateItem, canUploadFiles } from "@/lib/billing/limits";
+import { UPGRADE_MESSAGES } from "@/lib/constants/billing";
 import { GENERIC_ERROR, SIGNED_OUT_ERROR } from "@/lib/constants/errors";
 import { deleteFilesQuietly, getFileInfo } from "@/lib/r2";
 import {
@@ -117,6 +119,18 @@ async function checkUploadedFile(
   return { file: { key, name: fileName, size: stored.size } };
 }
 
+// Free-tier checks, run before any upload is looked at. Existing items stay editable after a downgrade;
+// only new items over the limit and new files or images are blocked.
+async function getUpgradeError(userId: string, type: string): Promise<CreateItemResult | null> {
+  if (isUploadItemType(type) && !(await canUploadFiles(userId)).allowed) {
+    return { success: false, error: UPGRADE_MESSAGES.uploads, upgradeRequired: true };
+  }
+  if (!(await canCreateItem(userId)).allowed) {
+    return { success: false, error: UPGRADE_MESSAGES.items, upgradeRequired: true };
+  }
+  return null;
+}
+
 // A folder id from the client must be one of the user's folders; no folder is always fine
 async function isAllowedFolder(
   userId: string,
@@ -152,6 +166,9 @@ export async function createItem(data: unknown): Promise<CreateItemResult> {
   let file: ItemFileData | undefined;
 
   try {
+    const upgradeError = await getUpgradeError(userId, type);
+    if (upgradeError) return upgradeError;
+
     if (isUploadItemType(type) && fileKey && fileName) {
       const check = await checkUploadedFile(userId, type, fileKey, fileName);
       if (check.error) return { success: false, error: check.error, fieldErrors: { file: check.error } };
