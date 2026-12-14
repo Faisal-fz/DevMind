@@ -10,21 +10,9 @@ Completed
 
 <!-- Goals & requirements -->
 
-Hide Billing Until Live — deploy to production before Razorpay KYC is approved without showing a Billing section that can't take payments.
-
-- New `BILLING_ENABLED` env flag; only `"true"` turns it on (same pattern as `PRO_GATING_ENABLED`)
-- While off, the Billing section on `/settings` isn't rendered
-- While off, the `createSubscription` server action refuses to start a checkout ("Billing isn't available yet.")
-- Cancelling, verifying payments, the webhook and account deletion are unchanged
-- Document the flag in `.env.example` (turn billing on before Pro gating)
-- Tests for the flag helper and the action
-
 ## Notes
 
 <!-- Any extra notes -->
-
-- The flag is read at request time (inside `BillingSection` after `connection()`), so changing it only needs a restart or redeploy of env vars, not a code change
-- Local `.env` needs `BILLING_ENABLED="true"` to keep testing billing in development
 
 ## History
 
