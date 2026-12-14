@@ -142,6 +142,7 @@ erDiagram
         enum subscriptionPlan
         datetime currentPeriodEnd
         boolean cancelAtPeriodEnd
+        json editorPreferences
         datetime createdAt
         datetime updatedAt
     }
@@ -220,12 +221,12 @@ erDiagram
 // prisma/schema.prisma
 
 generator client {
-  provider = "prisma-client-js"
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
 }
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
 // ============================================
@@ -244,6 +245,7 @@ model User {
   subscriptionPlan       BillingPlan?
   currentPeriodEnd       DateTime?
   cancelAtPeriodEnd      Boolean            @default(false)
+  editorPreferences      Json?
   createdAt            DateTime     @default(now())
   updatedAt            DateTime     @updatedAt
 
@@ -820,9 +822,9 @@ devmind/
 4. [x] Create database migrations for initial schema
 5. [x] Seed system item types
 6. [x] Build core UI components with shadcn/ui
-7. [ ] Implement items CRUD
-8. [ ] Implement collections CRUD
-9. [ ] Add search functionality
+7. [x] Implement items CRUD
+8. [x] Implement collections CRUD
+9. [x] Add search functionality
 10. [x] Set up Cloudflare R2 for file uploads
 11. [ ] Integrate Razorpay for subscriptions (plan: `context/features/billing-master-spec.md`)
 12. [ ] Add AI features (OpenAI integration)
