@@ -1,0 +1,124 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import Script from "next/script";
+import { useRouter } from "next/navigation";
+import { Sparkles } from "lucide-react";
+import { toast } from "sonner";
+import { createSubscription, verifySubscriptionPayment } from "@/actions/billing";
+import { Button } from "@/components/ui/button";
+import type { BillingPlan } from "@/generated/prisma/client";
+import { useRateLimitToast } from "@/hooks/use-rate-limit-toast";
+import { BILLING_PLANS } from "@/lib/constants/billing";
+import { GENERIC_ERROR } from "@/lib/constants/errors";
+import type {
+  RazorpayCheckoutConstructor,
+  RazorpayCheckoutFailure,
+  RazorpayCheckoutSuccess,
+} from "@/types/razorpay-checkout";
+
+declare global {
+  interface Window {
+    Razorpay?: RazorpayCheckoutConstructor;
+  }
+}
+
+const CHECKOUT_SCRIPT_URL = "https://checkout.razorpay.com/v1/checkout.js";
+// The app logo's blue (--sidebar-primary in dark mode); Checkout needs a hex color
+const CHECKOUT_THEME_COLOR = "#1d4ed8";
+const CHECKOUT_UNAVAILABLE_ERROR = "Checkout isn't available right now. Please try again later.";
+
+interface RateLimitState {
+  error?: string;
+  rateLimited?: boolean;
+}
+
+interface CheckoutButtonProps {
+  plan: BillingPlan;
+  name?: string | null;
+  email?: string | null;
+}
+
+// Checkout can report one failure more than once, so failures share a toast
+const PAYMENT_FAILED_TOAST_ID = "razorpay-payment-failed";
+
+// Razorpay's description is a full sentence (or just "Payment failed"), so it's shown on its own
+function paymentFailedMessage(response: RazorpayCheckoutFailure): string {
+  return response.error.description?.trim() || "Payment failed. Please try again.";
+}
+
+export default function CheckoutButton({ plan, name, email }: CheckoutButtonProps) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const [scriptReady, setScriptReady] = useState(false);
+  const [rateLimitState, setRateLimitState] = useState<RateLimitState>({});
+  useRateLimitToast(rateLimitState);
+
+  function verifyPayment(response: RazorpayCheckoutSuccess) {
+    startTransition(async () => {
+      const result = await verifySubscriptionPayment({
+        paymentId: response.razorpay_payment_id,
+        subscriptionId: response.razorpay_subscription_id,
+        signature: response.razorpay_signature,
+      });
+      if (!result.success || !result.data) {
+        toast.error(result.error ?? GENERIC_ERROR);
+        return;
+      }
+      // Razorpay can take a moment to activate a subscription after the first payment
+      if (result.data.isPro) toast.success("Welcome to Pro");
+      else toast.success("Payment received. Pro will switch on in a minute or two.");
+      router.refresh();
+    });
+  }
+
+  function openCheckout(subscriptionId: string) {
+    const keyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
+    if (!keyId || !window.Razorpay) {
+      toast.error(CHECKOUT_UNAVAILABLE_ERROR);
+      return;
+    }
+
+    const checkout = new window.Razorpay({
+      key: keyId,
+      subscription_id: subscriptionId,
+      name: "DevMind",
+      description: `Pro, billed ${BILLING_PLANS[plan].label.toLowerCase()}`,
+      prefill: { name: name ?? undefined, email: email ?? undefined },
+      theme: { color: CHECKOUT_THEME_COLOR },
+      handler: verifyPayment,
+      modal: { ondismiss: () => toast("Checkout closed") },
+    });
+    checkout.on("payment.failed", (response) =>
+      toast.error(paymentFailedMessage(response), { id: PAYMENT_FAILED_TOAST_ID }),
+    );
+    checkout.open();
+  }
+
+  function handleClick() {
+    startTransition(async () => {
+      const result = await createSubscription({ plan });
+      if (!result.success || !result.data) {
+        if (result.rateLimited) setRateLimitState(result);
+        else toast.error(result.error ?? GENERIC_ERROR);
+        return;
+      }
+      openCheckout(result.data.subscriptionId);
+    });
+  }
+
+  return (
+    <>
+      <Script
+        src={CHECKOUT_SCRIPT_URL}
+        strategy="lazyOnload"
+        onReady={() => setScriptReady(true)}
+        onError={() => toast.error(CHECKOUT_UNAVAILABLE_ERROR)}
+      />
+      <Button onClick={handleClick} disabled={!scriptReady || isPending} className="w-full sm:w-auto">
+        <Sparkles aria-hidden />
+        {isPending ? "Please wait..." : "Upgrade to Pro"}
+      </Button>
+    </>
+  );
+}

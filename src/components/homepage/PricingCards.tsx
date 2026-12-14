@@ -7,6 +7,8 @@ import CtaLink from "@/components/homepage/CtaLink";
 import FadeIn from "@/components/homepage/FadeIn";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { formatInr, getYearlyMonthlyEquivalent, getYearlySaving } from "@/lib/billing/pricing";
+import { BILLING_PLANS } from "@/lib/constants/billing";
 import { GET_STARTED_LINK } from "@/lib/constants/homepage";
 
 interface Price {
@@ -15,18 +17,28 @@ interface Price {
   note: string;
 }
 
-const FREE_PRICE: Price = { amount: "$0", note: "Free for as long as you like" };
+const FREE_PRICE: Price = { amount: formatInr(0), note: "Free for as long as you like" };
+
+const YEARLY_SAVING = getYearlySaving();
 
 const PRO_PRICES = {
-  monthly: { amount: "$8", unit: "/month", note: "Billed monthly" },
-  yearly: { amount: "$72", unit: "/year", note: "Works out to $6 a month" },
+  monthly: {
+    amount: formatInr(BILLING_PLANS.MONTHLY.priceInr),
+    unit: "/month",
+    note: "Billed monthly",
+  },
+  yearly: {
+    amount: formatInr(BILLING_PLANS.YEARLY.priceInr),
+    unit: "/year",
+    note: `Works out to ${formatInr(getYearlyMonthlyEquivalent())} a month, saving ${formatInr(YEARLY_SAVING.amount)}`,
+  },
 } satisfies Record<string, Price>;
 
 type BillingPeriod = keyof typeof PRO_PRICES;
 
 const BILLING_PERIODS: readonly { value: BillingPeriod; label: string; saving?: string }[] = [
   { value: "monthly", label: "Monthly" },
-  { value: "yearly", label: "Yearly", saving: "Save 25%" },
+  { value: "yearly", label: "Yearly", saving: `Save ${YEARLY_SAVING.percent}%` },
 ];
 
 const FREE_FEATURES: readonly ChecklistItem[] = [
@@ -133,7 +145,6 @@ export default function PricingCards() {
         </FadeIn>
         <FadeIn>
           <PriceCard name="Pro" price={PRO_PRICES[period]} features={PRO_FEATURES} highlighted>
-            {/* Goes to checkout once Stripe is set up */}
             <CtaLink href={GET_STARTED_LINK.href} className="mt-6 w-full">
               Get Pro
             </CtaLink>

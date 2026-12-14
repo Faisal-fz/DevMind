@@ -250,7 +250,7 @@ model User {
   @@map("users")
 }
 
-// Razorpay subscription states (see context/features/billing-spec-files/billing-master-spec.md)
+// Razorpay subscription states (see context/features/billing-master-spec.md)
 enum SubscriptionStatus {
   NONE
   CREATED
@@ -805,7 +805,7 @@ devmind/
 8. [ ] Implement collections CRUD
 9. [ ] Add search functionality
 10. [x] Set up Cloudflare R2 for file uploads
-11. [ ] Integrate Razorpay for subscriptions (plan: `context/features/billing-spec-files/billing-master-spec.md`)
+11. [ ] Integrate Razorpay for subscriptions (plan: `context/features/billing-master-spec.md`)
 12. [ ] Add AI features (OpenAI integration)
 13. [ ] Implement usage limits for free tier
 14. [ ] Testing & polish

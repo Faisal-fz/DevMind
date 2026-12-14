@@ -1,0 +1,165 @@
+"use server";
+
+import { auth } from "@/auth";
+import type { BillingPlan } from "@/generated/prisma/client";
+import { getBillingPlanId } from "@/lib/billing/plans";
+import { computeIsPro } from "@/lib/billing/status";
+import {
+  getLeftoverSubscriptionAction,
+  isRazorpayNotFoundError,
+  toSubscriptionEntity,
+} from "@/lib/billing/subscriptions";
+import { SUBSCRIPTION_TOTAL_COUNT } from "@/lib/constants/billing";
+import { GENERIC_ERROR, SIGNED_OUT_ERROR } from "@/lib/constants/errors";
+import {
+  getSubscriptionState,
+  saveCreatedSubscription,
+  syncSubscription,
+} from "@/lib/db/billing";
+import { checkRateLimit, rateLimitMessage } from "@/lib/rate-limit";
+import { getRazorpay, verifySubscriptionSignature } from "@/lib/razorpay";
+import {
+  createSubscriptionSchema,
+  verifySubscriptionPaymentSchema,
+} from "@/lib/validations/billing";
+import type {
+  CreateSubscriptionResult,
+  VerifySubscriptionPaymentResult,
+} from "@/types/billing";
+
+const INVALID_PLAN_ERROR = "Choose the monthly or yearly plan.";
+const ALREADY_PRO_ERROR = "You already have Pro.";
+const PAYMENT_PROCESSING_ERROR =
+  "Your last payment is still being processed. Refresh the page in a minute.";
+const CHECKOUT_CONFLICT_ERROR = "Checkout was started somewhere else. Please try again.";
+const INVALID_PAYMENT_ERROR = "We couldn't verify your payment.";
+const PAYMENT_MISMATCH_ERROR = "This payment doesn't match your subscription.";
+
+// Another request (a second tab) may cancel the same leftover first; that's fine as long as it has ended
+async function cancelLeftover(subscriptionId: string): Promise<void> {
+  const razorpay = getRazorpay();
+  try {
+    await razorpay.subscriptions.cancel(subscriptionId, false);
+  } catch (error) {
+    const latest = await razorpay.subscriptions.fetch(subscriptionId);
+    if (getLeftoverSubscriptionAction(latest.status) !== "ignore") throw error;
+  }
+}
+
+// Deals with an unpaid subscription left over from an earlier checkout. Returns an error to stop at,
+// or null to go ahead with a new subscription.
+async function clearLeftoverSubscription(subscriptionId: string, now: Date): Promise<string | null> {
+  const razorpay = getRazorpay();
+  let leftover;
+  try {
+    leftover = toSubscriptionEntity(await razorpay.subscriptions.fetch(subscriptionId));
+  } catch (error) {
+    if (isRazorpayNotFoundError(error)) return null;
+    throw error;
+  }
+
+  const action = getLeftoverSubscriptionAction(leftover.status);
+  if (action === "ignore") return null;
+  if (action === "cancel") {
+    await cancelLeftover(subscriptionId);
+    return null;
+  }
+
+  // Paid for in another tab but not verified yet: save it rather than start a second subscription
+  const synced = await syncSubscription(leftover, now);
+  return synced?.isPro ? ALREADY_PRO_ERROR : PAYMENT_PROCESSING_ERROR;
+}
+
+async function cancelQuietly(subscriptionId: string): Promise<void> {
+  try {
+    await getRazorpay().subscriptions.cancel(subscriptionId, false);
+  } catch (error) {
+    console.error(`Failed to cancel unused subscription ${subscriptionId}:`, error);
+  }
+}
+
+async function startSubscription(userId: string, plan: BillingPlan): Promise<CreateSubscriptionResult> {
+  const state = await getSubscriptionState(userId);
+  if (!state) return { success: false, error: SIGNED_OUT_ERROR };
+
+  const now = new Date();
+  if (computeIsPro(state.subscriptionStatus, state.currentPeriodEnd, now)) {
+    return { success: false, error: ALREADY_PRO_ERROR };
+  }
+
+  if (state.subscriptionStatus === "CREATED" && state.razorpaySubscriptionId) {
+    const stopError = await clearLeftoverSubscription(state.razorpaySubscriptionId, now);
+    if (stopError) return { success: false, error: stopError };
+  }
+
+  const subscription = await getRazorpay().subscriptions.create({
+    plan_id: getBillingPlanId(plan),
+    total_count: SUBSCRIPTION_TOTAL_COUNT[plan],
+    customer_notify: true,
+    notes: { userId },
+  });
+
+  // Matching what was read above means two clicks or two tabs can't both save a subscription
+  const saved = await saveCreatedSubscription(userId, state, { id: subscription.id, plan });
+  if (!saved) {
+    await cancelQuietly(subscription.id);
+    return { success: false, error: CHECKOUT_CONFLICT_ERROR };
+  }
+
+  return { success: true, data: { subscriptionId: subscription.id } };
+}
+
+export async function createSubscription(data: unknown): Promise<CreateSubscriptionResult> {
+  const parsed = createSubscriptionSchema.safeParse(data);
+  if (!parsed.success) return { success: false, error: INVALID_PLAN_ERROR };
+
+  try {
+    const session = await auth();
+    const userId = session?.user?.id;
+    if (!userId) return { success: false, error: SIGNED_OUT_ERROR };
+
+    const limit = await checkRateLimit("billing", userId);
+    if (!limit.success) {
+      return { success: false, error: rateLimitMessage(limit.reset), rateLimited: true };
+    }
+
+    return await startSubscription(userId, parsed.data.plan);
+  } catch (error) {
+    console.error("Create subscription failed:", error);
+    return { success: false, error: GENERIC_ERROR };
+  }
+}
+
+export async function verifySubscriptionPayment(
+  data: unknown,
+): Promise<VerifySubscriptionPaymentResult> {
+  const parsed = verifySubscriptionPaymentSchema.safeParse(data);
+  if (!parsed.success) return { success: false, error: INVALID_PAYMENT_ERROR };
+
+  try {
+    const session = await auth();
+    const userId = session?.user?.id;
+    if (!userId) return { success: false, error: SIGNED_OUT_ERROR };
+
+    const { subscriptionId } = parsed.data;
+    const state = await getSubscriptionState(userId);
+    if (!state) return { success: false, error: SIGNED_OUT_ERROR };
+    if (state.razorpaySubscriptionId !== subscriptionId) {
+      return { success: false, error: PAYMENT_MISMATCH_ERROR };
+    }
+
+    if (!verifySubscriptionSignature(parsed.data)) {
+      return { success: false, error: INVALID_PAYMENT_ERROR };
+    }
+
+    // Razorpay is the source of truth, so save what it reports rather than trust the client
+    const subscription = await getRazorpay().subscriptions.fetch(subscriptionId);
+    const synced = await syncSubscription(toSubscriptionEntity(subscription));
+    if (!synced) return { success: false, error: GENERIC_ERROR };
+
+    return { success: true, data: { isPro: synced.isPro, status: synced.status } };
+  } catch (error) {
+    console.error("Verify subscription payment failed:", error);
+    return { success: false, error: GENERIC_ERROR };
+  }
+}

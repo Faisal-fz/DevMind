@@ -11,6 +11,35 @@ export interface RazorpaySubscriptionEntity {
   notes?: Record<string, unknown> | unknown[] | null;
 }
 
+// What the settings page shows about a user's plan
+export interface BillingSummary {
+  status: SubscriptionStatus;
+  plan: BillingPlan | null;
+  currentPeriodEnd: Date | null;
+  isPro: boolean;
+}
+
+// The fields createSubscription reads before replacing a user's subscription
+export interface SubscriptionState {
+  razorpaySubscriptionId: string | null;
+  subscriptionStatus: SubscriptionStatus;
+  currentPeriodEnd: Date | null;
+}
+
+export interface BillingResult<T> {
+  success: boolean;
+  data?: T;
+  error?: string;
+  rateLimited?: boolean;
+}
+
+export type CreateSubscriptionResult = BillingResult<{ subscriptionId: string }>;
+
+export type VerifySubscriptionPaymentResult = BillingResult<{
+  isPro: boolean;
+  status: SubscriptionStatus;
+}>;
+
 export interface SyncedSubscription {
   userId: string;
   status: SubscriptionStatus;
