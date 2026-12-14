@@ -1,18 +1,58 @@
-# Current Feature
+# Current Feature: Billing Webhook (Razorpay Phase 3 of 5)
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-Completed
+In Progress
 
 ## Goals
 
 <!-- Goals & requirements -->
 
+- Razorpay webhook keeps each user's subscription in step with Razorpay (renewals, failed charges, cancellations, expiry) and grants Pro even if the user closes the tab before `verifySubscriptionPayment` runs
+- Migration `add_webhook_events`: new `WebhookEvent` model (table `webhook_events`) with `id String @id` (Razorpay event ID), `event String`, `processedAt DateTime @default(now())`
+- `verifyWebhookSignature(rawBody, signature)` in `src/lib/billing/webhook.ts` wraps `validateWebhookSignature` with `RAZORPAY_WEBHOOK_SECRET`; returns false (never throws) when the signature or secret is missing
+- `handleRazorpayEvent(eventId, payload)` in `src/lib/billing/webhook.ts`:
+  - already recorded event IDs return `"duplicate"` without doing anything
+  - handles `subscription.authenticated`, `activated`, `charged`, `pending`, `halted`, `cancelled`, `completed`, `updated`, `paused`, `resumed`: take the ID from `payload.subscription.entity.id`, re-fetch the subscription from Razorpay (events can arrive out of order), `syncSubscription`, then record the event ID
+  - unknown subscription (`syncSubscription` returns null) is still recorded and logged so Razorpay stops retrying
+  - other events are logged and return `"ignored"` without being recorded
+  - if the fetch or sync throws, the event is not recorded and the error is rethrown so Razorpay retries
+- `isWebhookEventProcessed` and `recordWebhookEvent` queries in `src/lib/db/webhook-events.ts`; recording an ID twice doesn't throw (unique constraint error = already recorded)
+- `POST /api/webhooks/razorpay` (`src/app/api/webhooks/razorpay/route.ts`, `runtime = "nodejs"`):
+  1. raw body via `req.text()` before any JSON parsing
+  2. verify `x-razorpay-signature`, 400 on failure
+  3. event ID from `x-razorpay-event-id`, falling back to a SHA-256 hash of the raw body
+  4. parse JSON (400 if invalid) and call `handleRazorpayEvent`
+  5. 200 for handled, duplicate and ignored events; 500 when handling throws
+  6. errors via the shared `errorResponse` helper, no internal details
+- Narrowed webhook payload type in `src/types/billing.ts` (no `any`)
+- No `proxy.ts` change (`/api/*` isn't in the proxy matcher)
+- `.env.example`: webhook URL, events to tick in the Razorpay dashboard and ngrok for local testing, next to `RAZORPAY_WEBHOOK_SECRET`
+- `context/project-overview.md`: `WebhookEvent` in the schema
+- Tests (mock Prisma and `@/lib/razorpay`): `verifyWebhookSignature` (valid, invalid, missing signature, missing secret); `handleRazorpayEvent` (each handled event re-fetches, syncs and records; duplicate; unhandled not recorded; unknown subscription recorded and logged; fetch throws and sync throws are not recorded and rethrown); both queries
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- Spec: `context/features/billing-phase-3-spec.md` (master plan in `context/features/billing-master-spec.md`)
+- Branch: `feature/billing-webhook`
+- Check the current `razorpay` Node SDK API with Context7 before building
+- The signature covers the exact raw body; don't parse and re-stringify before verifying
+- Check in the Razorpay dashboard that deliveries include `x-razorpay-event-id`; keep the body-hash fallback either way
+- Razorpay retries non-2xx deliveries and can send an event more than once, so event IDs are recorded only after a successful sync
+- Webhook secrets differ between Test and Live mode and between local (ngrok) and deployed URLs
+- Vercel Preview Deployment Protection blocks Razorpay unless the webhook URL has a bypass
+- Manual check with ngrok + Razorpay Test mode: subscribe and close the tab right after paying (webhook alone grants Pro), resend an event from the dashboard (duplicate), a bad signature (400)
+- Out of scope: cancel button, `cancelAtPeriodEnd`, halted-payment UI, cancelling on account deletion (Phase 4); Pro gating (Phase 5); `payment.*` and `invoice.*` events
+- Deviation: no `runtime = "nodejs"` export, since Next 16 doesn't allow a `runtime` export with `cacheComponents` (Node.js is the default anyway)
+- Deviation: a subscription event with no subscription ID in the body returns "ignored" (logged, not recorded) instead of 500, so a malformed body isn't retried forever
+- Migration `20261214062650_add_webhook_events` applied to the dev branch only; it sorts before the hand-named `20261214120000_razorpay_billing` (harmless, independent table); production needs `prisma migrate deploy` before merging
+- The SDK's `validateWebhookSignature` compares with `===` (not constant-time); kept as the spec asks
+- Local smoke test (signed requests from a script against `npm run dev`, no ngrok): bad/missing signature 400, invalid JSON 400, `payment.captured` 200 ignored, `subscription.charged` 200 handled, same ID resent 200 duplicate, no event ID header handled then duplicate via the body hash, unknown subscription at Razorpay 500 and not recorded; dev DB has the 2 handled rows in `webhook_events`, the subscription unchanged
+- Still to check: ngrok + Razorpay Test mode (close the tab after paying, resend from the dashboard)
 
 ## History
 

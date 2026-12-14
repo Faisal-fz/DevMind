@@ -205,6 +205,12 @@ erDiagram
         string id PK
         string name
     }
+
+    WEBHOOKEVENT {
+        string id PK
+        string event
+        datetime processedAt
+    }
 ```
 
 ### Prisma Schema
@@ -444,6 +450,17 @@ model Tag {
   items Item[] @relation("ItemTags")
 
   @@map("tags")
+}
+
+// ============================================
+// WEBHOOK EVENT (Razorpay events already handled, so retries and resends are skipped)
+// ============================================
+model WebhookEvent {
+  id          String   @id // Razorpay event ID
+  event       String
+  processedAt DateTime @default(now())
+
+  @@map("webhook_events")
 }
 ```
 
