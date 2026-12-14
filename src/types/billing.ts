@@ -40,6 +40,19 @@ export type VerifySubscriptionPaymentResult = BillingResult<{
   status: SubscriptionStatus;
 }>;
 
+// The parts of a Razorpay webhook body the webhook reads; everything below `event` is unchecked JSON
+export interface RazorpayWebhookPayload {
+  event: string;
+  payload?: {
+    subscription?: {
+      entity?: { id?: unknown };
+    };
+  };
+}
+
+// "duplicate": already handled; "ignored": not an event the webhook acts on
+export type WebhookEventResult = "handled" | "duplicate" | "ignored";
+
 export interface SyncedSubscription {
   userId: string;
   status: SubscriptionStatus;
