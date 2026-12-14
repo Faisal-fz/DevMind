@@ -137,8 +137,10 @@ erDiagram
         string email
         string name
         boolean isPro
-        string stripeCustomerId
-        string stripeSubscriptionId
+        string razorpaySubscriptionId
+        enum subscriptionStatus
+        enum subscriptionPlan
+        datetime currentPeriodEnd
         datetime createdAt
         datetime updatedAt
     }
@@ -230,8 +232,10 @@ model User {
   image                String?
   password             String?
   isPro                Boolean      @default(false)
-  stripeCustomerId     String?      @unique
-  stripeSubscriptionId String?      @unique
+  razorpaySubscriptionId String?            @unique
+  subscriptionStatus     SubscriptionStatus @default(NONE)
+  subscriptionPlan       BillingPlan?
+  currentPeriodEnd       DateTime?
   createdAt            DateTime     @default(now())
   updatedAt            DateTime     @updatedAt
 
@@ -244,6 +248,22 @@ model User {
   sessions    Session[]
 
   @@map("users")
+}
+
+// Razorpay subscription states (see context/features/billing-spec-files/billing-master-spec.md)
+enum SubscriptionStatus {
+  NONE
+  CREATED
+  ACTIVE
+  PENDING
+  HALTED
+  CANCELLED
+  COMPLETED
+}
+
+enum BillingPlan {
+  MONTHLY
+  YEARLY
 }
 
 // ============================================
@@ -493,7 +513,7 @@ flowchart TB
         Auth["NextAuth v5"]
         AI["OpenAI gpt-5-nano"]
         Storage["Cloudflare R2"]
-        Payments["Stripe"]
+        Payments["Razorpay"]
     end
 
     subgraph Database["Database Layer"]
@@ -525,7 +545,7 @@ flowchart TB
 | **Authentication** | NextAuth v5                 | Email/password + GitHub OAuth          |
 | **AI**             | OpenAI gpt-5-nano           | Cost-effective for AI features         |
 | **Styling**        | Tailwind CSS v4 + shadcn/ui | Modern, accessible components          |
-| **Payments**       | Stripe                      | Subscriptions & billing                |
+| **Payments**       | Razorpay                    | Subscriptions & billing (INR)          |
 
 ### Important Development Notes
 
@@ -552,7 +572,7 @@ flowchart TB
 - [shadcn/ui Components](https://ui.shadcn.com)
 - [Neon PostgreSQL](https://neon.tech/docs)
 - [Cloudflare R2](https://developers.cloudflare.com/r2)
-- [Stripe Subscriptions](https://stripe.com/docs/billing/subscriptions)
+- [Razorpay Subscriptions](https://razorpay.com/docs/payments/subscriptions/)
 
 ---
 
@@ -571,7 +591,7 @@ flowchart LR
         F6["No AI features"]
     end
 
-    subgraph Pro["Pro Tier - $8/mo or $72/yr"]
+    subgraph Pro["Pro Tier - ₹699/mo or ₹5,999/yr"]
         P1["Unlimited items"]
         P2["Unlimited collections"]
         P3["File & Image uploads"]
@@ -744,7 +764,7 @@ devmind/
 │   │   │   ├── collections/
 │   │   │   ├── ai/
 │   │   │   ├── upload/
-│   │   │   └── webhooks/stripe/
+│   │   │   └── webhooks/razorpay/
 │   │   ├── layout.tsx
 │   │   └── page.tsx
 │   ├── components/
@@ -756,7 +776,7 @@ devmind/
 │   ├── lib/
 │   │   ├── prisma.ts
 │   │   ├── auth.ts
-│   │   ├── stripe.ts
+│   │   ├── razorpay.ts
 │   │   ├── openai.ts
 │   │   ├── r2.ts
 │   │   └── constants/
@@ -785,7 +805,7 @@ devmind/
 8. [ ] Implement collections CRUD
 9. [ ] Add search functionality
 10. [x] Set up Cloudflare R2 for file uploads
-11. [ ] Integrate Stripe for subscriptions
+11. [ ] Integrate Razorpay for subscriptions (plan: `context/features/billing-spec-files/billing-master-spec.md`)
 12. [ ] Add AI features (OpenAI integration)
 13. [ ] Implement usage limits for free tier
 14. [ ] Testing & polish

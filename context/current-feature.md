@@ -4,15 +4,32 @@
 
 <!-- Not Started|In Progress|Completed -->
 
-Completed
+In Progress
 
 ## Goals
 
 <!-- Goals & requirements -->
 
+Billing Foundation — Phase 1 of 5 of Razorpay billing (spec: `context/features/billing-spec-files/billing-phase-1-spec.md`, full plan: `context/features/billing-spec-files/billing-master-spec.md`)
+
+- Migration `razorpay_billing` on `User`: drop the unused `stripeCustomerId`, replace `stripeSubscriptionId` with `razorpaySubscriptionId String? @unique`, add `subscriptionStatus SubscriptionStatus @default(NONE)`, `subscriptionPlan BillingPlan?` and `currentPeriodEnd DateTime?`; new enums `SubscriptionStatus` (`NONE | CREATED | ACTIVE | PENDING | HALTED | CANCELLED | COMPLETED`) and `BillingPlan` (`MONTHLY | YEARLY`)
+- `isPro` stays as a cached flag written only by `syncSubscription`
+- `BILLING_PLANS` in `src/lib/constants/billing.ts`: label, `priceInr` (699 monthly, 5,999 yearly), interval and the env var holding the Razorpay plan ID (`RAZORPAY_PLAN_ID_MONTHLY`, `RAZORPAY_PLAN_ID_YEARLY`)
+- `getBillingPlanByPlanId(planId)` in `src/lib/billing/plans.ts` (reads the env vars lazily; unknown or unset → null)
+- `mapRazorpayStatus(status)` and `computeIsPro(status, currentPeriodEnd, now)` in `src/lib/billing/status.ts`, following the status table in `context/features/billing-spec-files/billing-master-spec.md` (unknown statuses → `NONE` and logged)
+- `RazorpaySubscriptionEntity` (narrowed, no `any`) and `SyncedSubscription` in `src/types/billing.ts`
+- `syncSubscription(entity, now)` in `src/lib/db/billing.ts`: finds the user by `razorpaySubscriptionId`, or by `notes.userId` only when that user has no subscription saved; writes the subscription ID, status, plan, `currentPeriodEnd` (`current_end` Unix seconds → Date, null when missing) and `isPro` with a conditional `updateMany` so a concurrent change isn't overwritten; returns `null` for an unknown user or a lost race
+- Document the plan ID env vars in `.env.example`; update `context/project-overview.md` for Razorpay (schema, tech stack, prices)
+- Tests next to the code for the status mapping, `computeIsPro`, the plan lookup and `syncSubscription`
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- No UI in this phase, so there's nothing to check in the browser
+- Migration applied to the Neon `development` branch; production needs `prisma migrate deploy` before merging
+- No Razorpay API calls or packages yet (Phase 2 adds `razorpay`, `server-only` and the client)
+- `cancelAtPeriodEnd` moves to Phase 4, `WebhookEvent` to Phase 3, `FREE_LIMITS`/`hasProAccess`/`PRO_GATING_ENABLED` to Phase 5, `getBillingSummary` to Phase 4
 
 
 ## History
