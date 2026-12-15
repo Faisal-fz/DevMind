@@ -19,6 +19,7 @@ import {
   canCreateItem,
   canUploadFiles,
   canViewItemType,
+  userCanUpgrade,
   userHasProAccess,
 } from "./limits";
 
@@ -58,6 +59,55 @@ describe("userHasProAccess", () => {
 
     mocks.getSubscriptionState.mockResolvedValue(null);
     await expect(userHasProAccess("user-1")).resolves.toBe(false);
+  });
+});
+
+describe("userCanUpgrade", () => {
+  beforeEach(() => {
+    vi.stubEnv("BILLING_ENABLED", "true");
+  });
+
+  it("is true for a free user, also while gating is off", async () => {
+    await expect(userCanUpgrade("user-1")).resolves.toBe(true);
+    expect(mocks.getSubscriptionState).toHaveBeenCalledWith("user-1");
+
+    vi.stubEnv("PRO_GATING_ENABLED", "false");
+    await expect(userCanUpgrade("user-1")).resolves.toBe(true);
+  });
+
+  it("is true again once a cancelled subscription's period has ended", async () => {
+    mocks.getSubscriptionState.mockResolvedValue({
+      ...proState,
+      subscriptionStatus: "CANCELLED",
+      currentPeriodEnd: new Date(Date.now() - 1000),
+    });
+
+    await expect(userCanUpgrade("user-1")).resolves.toBe(true);
+  });
+
+  it("is false for Pro users and missing users", async () => {
+    mocks.getSubscriptionState.mockResolvedValue(proState);
+    await expect(userCanUpgrade("user-1")).resolves.toBe(false);
+
+    mocks.getSubscriptionState.mockResolvedValue(null);
+    await expect(userCanUpgrade("user-1")).resolves.toBe(false);
+  });
+
+  it("is false for a halted subscription even after its period ended", async () => {
+    mocks.getSubscriptionState.mockResolvedValue({
+      ...proState,
+      subscriptionStatus: "HALTED",
+      currentPeriodEnd: null,
+    });
+
+    await expect(userCanUpgrade("user-1")).resolves.toBe(false);
+  });
+
+  it("is false without reading the subscription while billing is off", async () => {
+    vi.stubEnv("BILLING_ENABLED", "false");
+
+    await expect(userCanUpgrade("user-1")).resolves.toBe(false);
+    expect(mocks.getSubscriptionState).not.toHaveBeenCalled();
   });
 });
 

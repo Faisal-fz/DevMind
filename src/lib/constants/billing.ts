@@ -31,6 +31,9 @@ export const BILLING_PLANS: Record<BillingPlan, BillingPlanInfo> = {
   },
 };
 
+// Where every "Upgrade" link and button goes
+export const UPGRADE_PATH = "/upgrade";
+
 // What free users can create while PRO_GATING_ENABLED is on; Pro has no limits
 export const FREE_LIMITS = {
   items: 50,

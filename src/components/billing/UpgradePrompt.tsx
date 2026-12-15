@@ -3,7 +3,7 @@ import { cn } from "cn";
 import Checklist from "@/components/homepage/Checklist";
 import { buttonVariants } from "@/components/ui/button";
 import { formatInr } from "@/lib/billing/pricing";
-import { BILLING_PLANS } from "@/lib/constants/billing";
+import { BILLING_PLANS, UPGRADE_PATH } from "@/lib/constants/billing";
 import {
   ITEM_TYPE_BG_COLORS,
   ITEM_TYPE_ICONS,
@@ -42,7 +42,7 @@ export default function UpgradePrompt({ typeName }: UpgradePromptProps) {
         {formatInr(MONTHLY.priceInr)}/{MONTHLY.interval} or {formatInr(YEARLY.priceInr)}/
         {YEARLY.interval}
       </p>
-      <Link href="/settings" className={cn(buttonVariants(), "mt-4 w-full")}>
+      <Link href={UPGRADE_PATH} className={cn(buttonVariants(), "mt-4 w-full")}>
         Upgrade to Pro
       </Link>
     </section>

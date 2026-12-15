@@ -25,6 +25,7 @@ import FolderSelect from "@/components/folders/FolderSelect";
 import CollectionSelect from "@/components/collections/CollectionSelect";
 import CodeEditor from "@/components/shared/CodeEditor";
 import MarkdownEditor from "@/components/shared/MarkdownEditor";
+import { UPGRADE_PATH } from "@/lib/constants/billing";
 import {
   hasContentField,
   hasLanguageField,
@@ -209,7 +210,7 @@ function NewItemForm({
         {isTypeLocked && (
           <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
             File and image uploads are a Pro feature.{" "}
-            <Link href="/settings" className="font-medium text-foreground underline underline-offset-4">
+            <Link href={UPGRADE_PATH} className="font-medium text-foreground underline underline-offset-4">
               Upgrade to Pro
             </Link>
           </p>

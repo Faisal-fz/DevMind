@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import Script from "next/script";
 import { useRouter } from "next/navigation";
+import { cn } from "cn";
 import { Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { createSubscription, verifySubscriptionPayment } from "@/actions/billing";
@@ -37,6 +38,7 @@ interface CheckoutButtonProps {
   plan: BillingPlan;
   name?: string | null;
   email?: string | null;
+  className?: string;
 }
 
 // Checkout can report one failure more than once, so failures share a toast
@@ -47,7 +49,7 @@ function paymentFailedMessage(response: RazorpayCheckoutFailure): string {
   return response.error.description?.trim() || "Payment failed. Please try again.";
 }
 
-export default function CheckoutButton({ plan, name, email }: CheckoutButtonProps) {
+export default function CheckoutButton({ plan, name, email, className }: CheckoutButtonProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [scriptReady, setScriptReady] = useState(false);
@@ -115,7 +117,11 @@ export default function CheckoutButton({ plan, name, email }: CheckoutButtonProp
         onReady={() => setScriptReady(true)}
         onError={() => toast.error(CHECKOUT_UNAVAILABLE_ERROR)}
       />
-      <Button onClick={handleClick} disabled={!scriptReady || isPending} className="w-full sm:w-auto">
+      <Button
+        onClick={handleClick}
+        disabled={!scriptReady || isPending}
+        className={cn("w-full sm:w-auto", className)}
+      >
         <Sparkles aria-hidden />
         {isPending ? "Please wait..." : "Upgrade to Pro"}
       </Button>
