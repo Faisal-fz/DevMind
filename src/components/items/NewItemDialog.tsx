@@ -23,6 +23,7 @@ import ItemTypeSelector from "@/components/items/ItemTypeSelector";
 import FileUpload from "@/components/items/FileUpload";
 import FolderSelect from "@/components/folders/FolderSelect";
 import CollectionSelect from "@/components/collections/CollectionSelect";
+import LanguageSelect from "@/components/items/LanguageSelect";
 import CodeEditor from "@/components/shared/CodeEditor";
 import MarkdownEditor from "@/components/shared/MarkdownEditor";
 import { UPGRADE_PATH } from "@/lib/constants/billing";
@@ -288,6 +289,19 @@ function NewItemForm({
           )}
         </ItemFormField>
 
+        {hasLanguageField(type) && (
+          <ItemFormField label="Language" error={fieldErrors.language}>
+            {(props) => (
+              <LanguageSelect
+                {...props}
+                value={values.language}
+                onChange={(language) => setValue("language", language)}
+                disabled={isPending}
+              />
+            )}
+          </ItemFormField>
+        )}
+
         {hasContentField(type) && (
           <ItemFormField label="Content" error={fieldErrors.content}>
             {(props) => isCodeItemType(type) ? (
@@ -306,19 +320,6 @@ function NewItemForm({
                 onChange={(value) => setValue("content", value)}
                 ariaLabel="Content"
                 invalid={props["aria-invalid"]}
-              />
-            )}
-          </ItemFormField>
-        )}
-
-        {hasLanguageField(type) && (
-          <ItemFormField label="Language" error={fieldErrors.language}>
-            {(props) => (
-              <Input
-                {...props}
-                placeholder="e.g. typescript"
-                value={values.language}
-                onChange={(event) => setValue("language", event.target.value)}
               />
             )}
           </ItemFormField>

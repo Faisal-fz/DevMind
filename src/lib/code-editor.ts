@@ -61,6 +61,13 @@ const MONACO_LANGUAGES = new Set([
   "dockerfile",
   "graphql",
   "ini",
+  "dart",
+  "elixir",
+  "hcl",
+  "lua",
+  "perl",
+  "r",
+  "scala",
 ]);
 
 export function getMonacoLanguage(language: string | null | undefined): string {
