@@ -14,7 +14,13 @@ vi.mock("@/lib/prisma", () => ({
 }));
 vi.mock("@/lib/db/billing", () => ({ getSubscriptionState: mocks.getSubscriptionState }));
 
-import { canCreateCollection, canCreateItem, canUploadFiles, userHasProAccess } from "./limits";
+import {
+  canCreateCollection,
+  canCreateItem,
+  canUploadFiles,
+  canViewItemType,
+  userHasProAccess,
+} from "./limits";
 
 const freeState = {
   razorpaySubscriptionId: null,
@@ -152,6 +158,30 @@ describe("canUploadFiles", () => {
     vi.stubEnv("PRO_GATING_ENABLED", "false");
 
     await expect(canUploadFiles("user-1")).resolves.toEqual({ allowed: true });
+    expect(mocks.getSubscriptionState).not.toHaveBeenCalled();
+  });
+});
+
+describe("canViewItemType", () => {
+  it.each(["file", "image"])("blocks free users from the %s page", async (typeName) => {
+    await expect(canViewItemType("user-1", typeName)).resolves.toEqual({ allowed: false });
+  });
+
+  it.each(["file", "image"])("allows Pro users on the %s page", async (typeName) => {
+    mocks.getSubscriptionState.mockResolvedValue(proState);
+
+    await expect(canViewItemType("user-1", typeName)).resolves.toEqual({ allowed: true });
+  });
+
+  it("allows free users on other types without reading their subscription", async () => {
+    await expect(canViewItemType("user-1", "snippet")).resolves.toEqual({ allowed: true });
+    expect(mocks.getSubscriptionState).not.toHaveBeenCalled();
+  });
+
+  it("allows everyone when gating is off", async () => {
+    vi.stubEnv("PRO_GATING_ENABLED", "false");
+
+    await expect(canViewItemType("user-1", "file")).resolves.toEqual({ allowed: true });
     expect(mocks.getSubscriptionState).not.toHaveBeenCalled();
   });
 });
