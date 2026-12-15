@@ -13,10 +13,18 @@ interface ItemFormFieldProps {
   label: string;
   hint?: string;
   error?: string;
+  // Shown at the right of the label, e.g. a button
+  labelAction?: ReactNode;
   children: (props: ItemFormFieldControlProps) => ReactNode;
 }
 
-export default function ItemFormField({ label, hint, error, children }: ItemFormFieldProps) {
+export default function ItemFormField({
+  label,
+  hint,
+  error,
+  labelAction,
+  children,
+}: ItemFormFieldProps) {
   // Unique ids: Next keeps previously visited routes mounted (hidden), so plain ids can collide
   const id = useId();
   const messageId = `${id}-message`;
@@ -24,7 +32,10 @@ export default function ItemFormField({ label, hint, error, children }: ItemForm
 
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={id}>{label}</Label>
+      <div className="flex items-center justify-between gap-2">
+        <Label htmlFor={id}>{label}</Label>
+        {labelAction}
+      </div>
       {children({
         id,
         "aria-invalid": error ? true : undefined,

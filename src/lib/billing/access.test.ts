@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { hasProAccess, isBillingEnabled, isGatingEnabled, type ProAccessFields } from "./access";
+import {
+  hasProAccess,
+  isAiEnabled,
+  isBillingEnabled,
+  isGatingEnabled,
+  type ProAccessFields,
+} from "./access";
 
 const now = new Date("2026-12-14T12:00:00Z");
 const futureEnd = new Date("2027-01-14T12:00:00Z");
@@ -53,6 +59,22 @@ describe("isBillingEnabled", () => {
   it.each(["false", "", "1", "TRUE", "yes", " true"])('is off for "%s"', (value) => {
     vi.stubEnv("BILLING_ENABLED", value);
     expect(isBillingEnabled()).toBe(false);
+  });
+});
+
+describe("isAiEnabled", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('is on only for "true"', () => {
+    vi.stubEnv("AI_ENABLED", "true");
+    expect(isAiEnabled()).toBe(true);
+  });
+
+  it.each([undefined, "false", "", "1", "TRUE"])("is off for %s", (value) => {
+    vi.stubEnv("AI_ENABLED", value);
+    expect(isAiEnabled()).toBe(false);
   });
 });
 

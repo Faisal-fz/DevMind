@@ -19,6 +19,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import ItemFormField from "@/components/items/ItemFormField";
+import ItemTagsField from "@/components/items/ItemTagsField";
 import ItemTypeSelector from "@/components/items/ItemTypeSelector";
 import FileUpload from "@/components/items/FileUpload";
 import FolderSelect from "@/components/folders/FolderSelect";
@@ -325,16 +326,14 @@ function NewItemForm({
           </ItemFormField>
         )}
 
-        <ItemFormField label="Tags" hint="Separate tags with commas" error={fieldErrors.tags}>
-          {(props) => (
-            <Input
-              {...props}
-              placeholder="react, hooks"
-              value={values.tags}
-              onChange={(event) => setValue("tags", event.target.value)}
-            />
-          )}
-        </ItemFormField>
+        <ItemTagsField
+          value={values.tags}
+          onChange={(tags) => setValue("tags", tags)}
+          title={values.title}
+          content={hasContentField(type) ? values.content : ""}
+          error={fieldErrors.tags}
+          disabled={isPending}
+        />
 
         <ItemFormField
           label="Collections"
