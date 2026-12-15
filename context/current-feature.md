@@ -1,37 +1,18 @@
-# Current Feature: AI Auto-Tagging
+# Current Feature
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-In Progress
+Completed
 
 ## Goals
 
 <!-- Goals & requirements -->
 
-- Add the `openai` package and a lazy, server-only client in `src/lib/openai.ts` with an `AI_MODEL` constant (`gpt-6-luna`)
-- Add a `generateAutoTags` server action with Zod validation, session check, Pro gating and rate limiting, returning 3-5 freeform tags from the item's title and content
-- Cut content to 2,000 characters before the API call
-- Add an AI rate limit of 20 requests per hour per user to `src/lib/rate-limit.ts`
-- Add a "Suggest Tags" button (Sparkles icon, ghost variant) near the tags input in the New Item dialog and the drawer's edit mode
-- Show suggestions as badges, each with accept (check) and reject (X) controls; accepting adds the tag to the item's tags field
-- Hide the button for users without Pro access, and enforce the same rule on the server
-- Show Pro, rate limit and AI service errors as toasts
-- Unit tests for the server action and any new utilities, with OpenAI mocked
-
 ## Notes
 
 <!-- Any extra notes -->
-
-- Spec: `context/features/ai-auto-tag-spec.md`. Background: `docs/ai-integration-plan.md` (phase 1). Where they differ, the spec wins except for the model
-- **Model:** the spec says `gpt-5-nano`, but the integration plan records that OpenAI shut it down on 11 December 2026. Use its replacement, `gpt-6-luna`, as already decided in the plan and `project-overview.md`
-- Use the Responses API (`client.responses.create`, read `response.output_text`), not Chat Completions
-- Use the `json_object` format and parse it manually; accept both `{"tags": [...]}` and `[...]`, and lowercase the tags
-- **Pro access:** the spec says `isPro` is in the session, but it isn't. Decide on the server with the helpers in `src/lib/billing/limits.ts` and pass the result to the forms. These allow everyone while `PRO_GATING_ENABLED` is off
-- **`AI_ENABLED`:** from the plan, not the spec. AI is on only when it's `"true"`, so free accounts can't spend OpenAI credit in production before gating is on. Already in `.env.example`, but the check isn't in code and local `.env` doesn't have it yet
-- First AI feature, so it sets up the client, access check and rate limit the later ones reuse
-- Suggestions only change the form; the existing create and update actions save the tags. No migration
 
 ## History
 
@@ -100,3 +81,4 @@ In Progress
 - Files and Images Upgrade Page — free users who open `/items/files` or `/items/images` see `UpgradePrompt` (`src/components/billing/UpgradePrompt.tsx`: type icon, Pro benefits, both prices, button to `/settings`) instead of the list; checked on the server in `src/app/items/[type]/page.tsx` with new `canViewItemType(userId, typeName)` in `src/lib/billing/limits.ts` (non-Pro types skip the check, everyone allowed while `PRO_GATING_ENABLED` is off); tests for the helper (772 tests); no migration; checked in the browser with Playwright as a free user (both pages, snippets unaffected, 375px, link to settings), not as a Pro user; users who drop from Pro to Free can still reach existing files through search, collections and folders; the Billing section still mentions AI features that aren't built
 - Upgrade Page — free users get a ghost "Upgrade" link in the top bar (`UpgradeButton` in `src/components/billing/`, server component in Suspense, icon only below `md`, left out if the check fails) to the new protected `/upgrade` page (`AppShell` layout, `/upgrade/:path*` added to the proxy matcher), which shows the homepage's Free and Pro cards with the monthly/yearly toggle and starts the existing Razorpay checkout (₹699/month or ₹5,999/year; the prompt's Stripe and $8/$72 don't apply); cards and toggle moved from the homepage's `PricingCards` into shared `PricingPlans` (`freeAction` and `renderProAction(plan)` props), used by `PricingCards` and `UpgradePlans`; `CheckoutButton` takes `className`; new `userCanUpgrade(userId)` in `src/lib/billing/limits.ts` (billing on, not Pro, not `HALTED`, since a second checkout could bill twice) decides both the link and the page, which otherwise redirects to `/settings` (also after paying, when the page refreshes); files/images prompt, New Item dialog notice and limit toasts now link to `UPGRADE_PATH` instead of `/settings`; tests for the helper (777 tests); no migration; checked in the browser with Playwright as a free user (320 to 1280px, signed-out redirect, yearly checkout opening at ₹5,999, homepage pricing), not a completed payment or a Pro user; `/settings` keeps its own plan cards and checkout button, and the Pro card still lists AI features and export that aren't built
 - Language Dropdown — the Language field for snippets and commands is now a dropdown directly above Content in `NewItemDialog` and `ItemDrawerEditForm` (`LanguageSelect` in `src/components/items/LanguageSelect.tsx`, native select like `FolderSelect`), replacing the typed field; choosing a language recolors the code right away and while typing, keeping the text; 36 languages plus "Plain text" (default, saved as null) in `src/lib/constants/languages.ts`, where `getLanguageOptions(current)` lists an item's earlier typed language (e.g. `ts`) first so it's kept until another is chosen; `getMonacoLanguage` also highlights Dart, Elixir, HCL, Lua, Perl, R and Scala; the server still accepts any language text; tests for the options (821 tests); no migration; checked in the browser with Playwright (create, switch language, edit, delete, an older `ts` item with a faked response); a language's first use takes a moment while Monaco downloads its highlighter, and TypeScript/JavaScript still show Monaco's red error underlines
+- AI Auto-Tagging — first AI feature: Pro users get a "Suggest Tags" button (Sparkles, ghost) next to the Tags label in `NewItemDialog` and `ItemDrawerEditForm`, both using the new shared `ItemTagsField` (`src/components/items/ItemTagsField.tsx`; `ItemFormField` gained a `labelAction` slot); 3–5 suggestions show as dashed badges with accept (adds to the Tags field) and dismiss buttons, tags the item already has are left out, and nothing is saved until Create/Save; `openai` SDK with a lazy server-only `getOpenAI()` and `AI_MODEL` (`gpt-6-luna`, since the spec's `gpt-5-nano` was shut down) in `src/lib/openai.ts` (15s timeout, 1 retry); `generateAutoTags` server action in `src/actions/ai.ts` (Zod `generateAutoTagsSchema` in `src/lib/validations/ai.ts` → `AI_ENABLED` → session → `canUseAi` → new `ai` rate limit 20/h per user) calls the Responses API in JSON mode with content cut to 2,000 characters, no reasoning and `store: false`; `parseSuggestedTags` in `src/lib/ai/tags.ts` accepts `{"tags": [...]}` or a bare array, lowercases, turns spaces and commas into hyphens, removes duplicates and keeps 5; errors show as toasts and logs leave out the user's content; `isAiEnabled` in `src/lib/billing/access.ts` (on only when `AI_ENABLED` is `"true"`) and `canUseAi` in `src/lib/billing/limits.ts`; the button is hidden without access via `getAiAccess()` (`src/lib/ai/access.ts`), passed un-awaited from `AppShell` through `AiAccessProvider`/`useAiAccess` (`src/components/ai/AiAccessContext.tsx`); tests for the action, parser, schema and access helpers (852 tests); no migration; checked in the browser with Playwright and real OpenAI requests (accept, dismiss, drawer at 375px, hidden for a free user); error toasts and saving an item with suggested tags weren't checked in the browser; links, files and images are tagged from the title only, Save waits for a running suggestion (server actions run one at a time), nothing tells users their content goes to OpenAI yet, and Production needs `OPENAI_API_KEY` and `AI_ENABLED=true` once Pro gating is on
