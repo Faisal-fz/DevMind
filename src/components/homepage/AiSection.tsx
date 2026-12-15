@@ -30,7 +30,7 @@ export default function AiSection() {
         <SectionHeading
           align="left"
           title="Let AI do the filing"
-          description="Paste something in and save it. DevMind adds the tags and summary for you."
+          description="Paste something in and DevMind suggests tags and a summary. You choose what to keep."
         />
         <Checklist items={AI_FEATURES} className="mt-7" />
       </FadeIn>

@@ -532,7 +532,7 @@ flowchart TB
 
     subgraph Services["External Services"]
         Auth["NextAuth v5"]
-        AI["OpenAI gpt-5-nano"]
+        AI["OpenAI gpt-6-luna"]
         Storage["Cloudflare R2"]
         Payments["Razorpay"]
     end
@@ -564,7 +564,7 @@ flowchart TB
 | **ORM**            | Prisma 7                    | Latest version with full type safety   |
 | **File Storage**   | Cloudflare R2               | S3-compatible object storage           |
 | **Authentication** | NextAuth v5                 | Email/password + GitHub OAuth          |
-| **AI**             | OpenAI gpt-5-nano           | Cost-effective for AI features         |
+| **AI**             | OpenAI gpt-6-luna           | Cost-effective for AI features         |
 | **Styling**        | Tailwind CSS v4 + shadcn/ui | Modern, accessible components          |
 | **Payments**       | Razorpay                    | Subscriptions & billing (INR)          |
 
