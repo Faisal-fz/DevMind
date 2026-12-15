@@ -9,6 +9,7 @@
     "lint": "eslint",
     "test": "vitest",
     "test:run": "vitest run",
+    "db:clear-users": "tsx prisma/clear-users.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {
