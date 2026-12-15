@@ -50,6 +50,11 @@ export async function canUploadFiles(userId: string): Promise<LimitCheck> {
   return { allowed: await isUnlimited(userId) };
 }
 
+// AI features are Pro only
+export async function canUseAi(userId: string): Promise<LimitCheck> {
+  return { allowed: await isUnlimited(userId) };
+}
+
 // The files and images pages are Pro only; every other type is open to everyone
 export async function canViewItemType(userId: string, typeName: string): Promise<LimitCheck> {
   return { allowed: !isProItemType(typeName) || (await isUnlimited(userId)) };

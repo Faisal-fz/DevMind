@@ -1,0 +1,139 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import OpenAI from "openai";
+
+const mocks = vi.hoisted(() => ({
+  auth: vi.fn(),
+  canUseAi: vi.fn(),
+  checkRateLimit: vi.fn(),
+  responsesCreate: vi.fn(),
+}));
+
+vi.mock("@/auth", () => ({ auth: mocks.auth }));
+vi.mock("@/lib/billing/limits", () => ({ canUseAi: mocks.canUseAi }));
+// OpenAI is never called for real
+vi.mock("@/lib/openai", () => ({
+  AI_MODEL: "test-model",
+  getOpenAI: () => ({ responses: { create: mocks.responsesCreate } }),
+}));
+vi.mock("@/lib/rate-limit", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/rate-limit")>()),
+  checkRateLimit: mocks.checkRateLimit,
+}));
+
+import { generateAutoTags } from "./ai";
+
+const valid = { title: "useAuth hook", content: "export function useAuth() {}" };
+
+beforeEach(() => {
+  vi.stubEnv("AI_ENABLED", "true");
+  mocks.auth.mockResolvedValue({ user: { id: "user-1" } });
+  mocks.canUseAi.mockResolvedValue({ allowed: true });
+  mocks.checkRateLimit.mockResolvedValue({ success: true, remaining: 19, reset: 0 });
+  mocks.responsesCreate.mockResolvedValue({ output_text: '{"tags": ["React", "hooks", "auth"]}' });
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+describe("generateAutoTags", () => {
+  it("returns cleaned tags for the title and content", async () => {
+    const result = await generateAutoTags(valid);
+
+    expect(result).toEqual({ success: true, data: { tags: ["react", "hooks", "auth"] } });
+    expect(mocks.checkRateLimit).toHaveBeenCalledWith("ai", "user-1");
+    const request = mocks.responsesCreate.mock.calls[0][0];
+    expect(request).toMatchObject({
+      model: "test-model",
+      text: { format: { type: "json_object" } },
+      store: false,
+    });
+    expect(request.input).toContain(JSON.stringify(valid));
+  });
+
+  it("sends at most 2,000 characters of content", async () => {
+    await generateAutoTags({ title: "Long", content: "x".repeat(5000) });
+
+    const { input } = mocks.responsesCreate.mock.calls[0][0];
+    expect(input.match(/x{2,}/)[0]).toHaveLength(2000);
+  });
+
+  it("rejects an empty item before checking the session", async () => {
+    const result = await generateAutoTags({ title: " ", content: "" });
+
+    expect(result).toEqual({ success: false, error: "Add a title or content first" });
+    expect(mocks.auth).not.toHaveBeenCalled();
+  });
+
+  it("is unavailable while AI is switched off", async () => {
+    vi.stubEnv("AI_ENABLED", "false");
+
+    const result = await generateAutoTags(valid);
+
+    expect(result).toEqual({ success: false, error: "AI features aren't available yet." });
+    expect(mocks.responsesCreate).not.toHaveBeenCalled();
+  });
+
+  it("returns the signed-out error without a session", async () => {
+    mocks.auth.mockResolvedValue(null);
+
+    const result = await generateAutoTags(valid);
+
+    expect(result.success).toBe(false);
+    expect(mocks.canUseAi).not.toHaveBeenCalled();
+    expect(mocks.responsesCreate).not.toHaveBeenCalled();
+  });
+
+  it("asks free users to upgrade without using up the rate limit", async () => {
+    mocks.canUseAi.mockResolvedValue({ allowed: false });
+
+    const result = await generateAutoTags(valid);
+
+    expect(result).toMatchObject({ success: false, upgradeRequired: true });
+    expect(mocks.checkRateLimit).not.toHaveBeenCalled();
+    expect(mocks.responsesCreate).not.toHaveBeenCalled();
+  });
+
+  it("stops at the rate limit", async () => {
+    mocks.checkRateLimit.mockResolvedValue({ success: false, remaining: 0, reset: 0 });
+
+    const result = await generateAutoTags(valid);
+
+    expect(result.error).toContain("Too many attempts");
+    expect(mocks.responsesCreate).not.toHaveBeenCalled();
+  });
+
+  it("returns an error when the answer is empty or cut off", async () => {
+    mocks.responsesCreate.mockResolvedValue({ output_text: '{"tags": ["rea' });
+
+    const result = await generateAutoTags(valid);
+
+    expect(result).toEqual({
+      success: false,
+      error: "The AI couldn't suggest tags for this item.",
+    });
+  });
+
+  it("reports an AI service error without logging the user's content", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.responsesCreate.mockRejectedValue(
+      new OpenAI.APIError(503, { message: valid.content }, valid.content, new Headers()),
+    );
+
+    const result = await generateAutoTags(valid);
+
+    expect(result.error).toContain("AI service is unavailable");
+    expect(JSON.stringify(log.mock.calls)).not.toContain("useAuth");
+  });
+
+  it("returns a generic error when something else fails", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.canUseAi.mockRejectedValue(new Error("db down"));
+
+    const result = await generateAutoTags(valid);
+
+    expect(result.success).toBe(false);
+    expect(result.error).not.toContain("db down");
+    expect(log).toHaveBeenCalled();
+  });
+});

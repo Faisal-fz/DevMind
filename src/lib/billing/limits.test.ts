@@ -18,6 +18,7 @@ import {
   canCreateCollection,
   canCreateItem,
   canUploadFiles,
+  canUseAi,
   canViewItemType,
   userCanUpgrade,
   userHasProAccess,
@@ -209,6 +210,21 @@ describe("canUploadFiles", () => {
 
     await expect(canUploadFiles("user-1")).resolves.toEqual({ allowed: true });
     expect(mocks.getSubscriptionState).not.toHaveBeenCalled();
+  });
+});
+
+describe("canUseAi", () => {
+  it("blocks free users and allows Pro users", async () => {
+    await expect(canUseAi("user-1")).resolves.toEqual({ allowed: false });
+
+    mocks.getSubscriptionState.mockResolvedValue(proState);
+    await expect(canUseAi("user-1")).resolves.toEqual({ allowed: true });
+  });
+
+  it("allows everyone when gating is off", async () => {
+    vi.stubEnv("PRO_GATING_ENABLED", "false");
+
+    await expect(canUseAi("user-1")).resolves.toEqual({ allowed: true });
   });
 });
 

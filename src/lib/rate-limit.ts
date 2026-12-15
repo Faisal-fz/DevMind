@@ -10,7 +10,8 @@ export type RateLimitName =
   | "resendVerification"
   | "upload"
   | "changePassword"
-  | "billing";
+  | "billing"
+  | "ai";
 
 export interface RateLimitResult {
   success: boolean;
@@ -33,6 +34,7 @@ const RATE_LIMIT_RULES: Record<RateLimitName, RateLimitRule> = {
   upload: { requests: 20, window: "10 m" },
   changePassword: { requests: 5, window: "15 m" },
   billing: { requests: 5, window: "1 m" },
+  ai: { requests: 20, window: "1 h" },
 };
 
 // Allow the request rather than wait on a slow Upstash response

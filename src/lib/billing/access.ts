@@ -17,6 +17,12 @@ export function isBillingEnabled(): boolean {
   return process.env.BILLING_ENABLED === "true";
 }
 
+// AI features only work when this is exactly "true". Without Pro gating everyone could use them,
+// so production keeps this off until gating is on.
+export function isAiEnabled(): boolean {
+  return process.env.AI_ENABLED === "true";
+}
+
 // Every access check goes through this rather than the cached isPro column, which isn't cleared
 // when a period ends without a webhook. Same rule as the Billing section in settings.
 export function hasProAccess(user: ProAccessFields, now: Date = new Date()): boolean {

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import ItemFormField from "@/components/items/ItemFormField";
+import ItemTagsField from "@/components/items/ItemTagsField";
 import { ItemDrawerMeta } from "@/components/items/ItemDrawerDetails";
 import FolderSelect from "@/components/folders/FolderSelect";
 import CollectionSelect from "@/components/collections/CollectionSelect";
@@ -208,16 +209,14 @@ export default function ItemDrawerEditForm({ item, onCancel, onSaved }: ItemDraw
           </ItemFormField>
         )}
 
-        <ItemFormField label="Tags" hint="Separate tags with commas" error={fieldErrors.tags}>
-          {(props) => (
-            <Input
-              {...props}
-              placeholder="react, hooks"
-              value={values.tags}
-              onChange={(event) => setValue("tags", event.target.value)}
-            />
-          )}
-        </ItemFormField>
+        <ItemTagsField
+          value={values.tags}
+          onChange={(tags) => setValue("tags", tags)}
+          title={values.title}
+          content={hasContentField(item.typeName) ? values.content : ""}
+          error={fieldErrors.tags}
+          disabled={isPending}
+        />
 
         <ItemFormField
           label="Collections"

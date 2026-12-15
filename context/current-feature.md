@@ -1,18 +1,37 @@
-# Current Feature
+# Current Feature: AI Auto-Tagging
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-Completed
+In Progress
 
 ## Goals
 
 <!-- Goals & requirements -->
 
+- Add the `openai` package and a lazy, server-only client in `src/lib/openai.ts` with an `AI_MODEL` constant (`gpt-6-luna`)
+- Add a `generateAutoTags` server action with Zod validation, session check, Pro gating and rate limiting, returning 3-5 freeform tags from the item's title and content
+- Cut content to 2,000 characters before the API call
+- Add an AI rate limit of 20 requests per hour per user to `src/lib/rate-limit.ts`
+- Add a "Suggest Tags" button (Sparkles icon, ghost variant) near the tags input in the New Item dialog and the drawer's edit mode
+- Show suggestions as badges, each with accept (check) and reject (X) controls; accepting adds the tag to the item's tags field
+- Hide the button for users without Pro access, and enforce the same rule on the server
+- Show Pro, rate limit and AI service errors as toasts
+- Unit tests for the server action and any new utilities, with OpenAI mocked
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- Spec: `context/features/ai-auto-tag-spec.md`. Background: `docs/ai-integration-plan.md` (phase 1). Where they differ, the spec wins except for the model
+- **Model:** the spec says `gpt-5-nano`, but the integration plan records that OpenAI shut it down on 11 December 2026. Use its replacement, `gpt-6-luna`, as already decided in the plan and `project-overview.md`
+- Use the Responses API (`client.responses.create`, read `response.output_text`), not Chat Completions
+- Use the `json_object` format and parse it manually; accept both `{"tags": [...]}` and `[...]`, and lowercase the tags
+- **Pro access:** the spec says `isPro` is in the session, but it isn't. Decide on the server with the helpers in `src/lib/billing/limits.ts` and pass the result to the forms. These allow everyone while `PRO_GATING_ENABLED` is off
+- **`AI_ENABLED`:** from the plan, not the spec. AI is on only when it's `"true"`, so free accounts can't spend OpenAI credit in production before gating is on. Already in `.env.example`, but the check isn't in code and local `.env` doesn't have it yet
+- First AI feature, so it sets up the client, access check and rate limit the later ones reuse
+- Suggestions only change the form; the existing create and update actions save the tags. No migration
 
 ## History
 
