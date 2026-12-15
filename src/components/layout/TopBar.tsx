@@ -1,4 +1,5 @@
 import SidebarToggle from "@/components/layout/SidebarToggle";
+import UpgradeButton from "@/components/billing/UpgradeButton";
 import NewCollectionDialog from "@/components/collections/NewCollectionDialog";
 import NewItemButton from "@/components/items/NewItemButton";
 import GlobalSearch from "@/components/search/GlobalSearch";
@@ -11,6 +12,7 @@ export default function TopBar() {
       </div>
       <GlobalSearch />
       <div className="flex flex-1 items-center justify-end gap-2">
+        <UpgradeButton />
         <NewCollectionDialog />
         <NewItemButton />
       </div>

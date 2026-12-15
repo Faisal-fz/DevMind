@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { hasProAccess, isGatingEnabled } from "@/lib/billing/access";
+import { hasProAccess, isBillingEnabled, isGatingEnabled } from "@/lib/billing/access";
 import { FREE_LIMITS } from "@/lib/constants/billing";
 import { isProItemType } from "@/lib/constants/item-types";
 import { getSubscriptionState } from "@/lib/db/billing";
@@ -15,6 +15,14 @@ export interface LimitCheck {
 export async function userHasProAccess(userId: string): Promise<boolean> {
   const state = await getSubscriptionState(userId);
   return state !== null && hasProAccess(state);
+}
+
+// Whether to offer a new checkout. A halted subscription is still live at Razorpay, so those users fix their
+// payment method in settings instead: a second checkout could bill them twice.
+export async function userCanUpgrade(userId: string): Promise<boolean> {
+  if (!isBillingEnabled()) return false;
+  const state = await getSubscriptionState(userId);
+  return state !== null && state.subscriptionStatus !== "HALTED" && !hasProAccess(state);
 }
 
 // Gating off or Pro: nothing to check
