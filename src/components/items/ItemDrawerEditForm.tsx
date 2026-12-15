@@ -12,6 +12,7 @@ import ItemFormField from "@/components/items/ItemFormField";
 import { ItemDrawerMeta } from "@/components/items/ItemDrawerDetails";
 import FolderSelect from "@/components/folders/FolderSelect";
 import CollectionSelect from "@/components/collections/CollectionSelect";
+import LanguageSelect from "@/components/items/LanguageSelect";
 import CodeEditor from "@/components/shared/CodeEditor";
 import MarkdownEditor from "@/components/shared/MarkdownEditor";
 import {
@@ -137,6 +138,20 @@ export default function ItemDrawerEditForm({ item, onCancel, onSaved }: ItemDraw
           )}
         </ItemFormField>
 
+        {hasLanguageField(item.typeName) && (
+          <ItemFormField label="Language" error={fieldErrors.language}>
+            {(props) => (
+              <LanguageSelect
+                {...props}
+                value={values.language}
+                onChange={(language) => setValue("language", language)}
+                current={item.language}
+                disabled={isPending}
+              />
+            )}
+          </ItemFormField>
+        )}
+
         {hasContentField(item.typeName) && (
           <ItemFormField label="Content" error={fieldErrors.content}>
             {(props) => isCodeItemType(item.typeName) ? (
@@ -155,19 +170,6 @@ export default function ItemDrawerEditForm({ item, onCancel, onSaved }: ItemDraw
                 onChange={(value) => setValue("content", value)}
                 ariaLabel="Content"
                 invalid={props["aria-invalid"]}
-              />
-            )}
-          </ItemFormField>
-        )}
-
-        {hasLanguageField(item.typeName) && (
-          <ItemFormField label="Language" error={fieldErrors.language}>
-            {(props) => (
-              <Input
-                {...props}
-                placeholder="e.g. typescript"
-                value={values.language}
-                onChange={(event) => setValue("language", event.target.value)}
               />
             )}
           </ItemFormField>
