@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { hasProAccess, isGatingEnabled } from "@/lib/billing/access";
 import { FREE_LIMITS } from "@/lib/constants/billing";
+import { isProItemType } from "@/lib/constants/item-types";
 import { getSubscriptionState } from "@/lib/db/billing";
 
 export interface LimitCheck {
@@ -39,4 +40,9 @@ export async function canCreateCollection(userId: string): Promise<LimitCheck> {
 // File and image uploads are Pro only
 export async function canUploadFiles(userId: string): Promise<LimitCheck> {
   return { allowed: await isUnlimited(userId) };
+}
+
+// The files and images pages are Pro only; every other type is open to everyone
+export async function canViewItemType(userId: string, typeName: string): Promise<LimitCheck> {
+  return { allowed: !isProItemType(typeName) || (await isUnlimited(userId)) };
 }

@@ -47,7 +47,7 @@ export const SYSTEM_ITEM_TYPES: SeedItemType[] = [
 
 const REACT_PATTERNS: SeedCollection = {
   name: "React Patterns",
-  description: "Reusable React patterns and hooks",
+  description: "Reusable React patterns, hooks and UI resources",
   items: [
     {
       title: "useDebounce and useLocalStorage hooks",
@@ -141,6 +141,30 @@ export function formatRelative(date: Date): string {
   return date.toLocaleDateString("en", { month: "short", day: "numeric", year: "numeric" });
 }`,
     },
+    {
+      title: "Tailwind CSS documentation",
+      type: "link",
+      description: "Utility classes and configuration reference",
+      url: "https://tailwindcss.com/docs",
+    },
+    {
+      title: "shadcn/ui",
+      type: "link",
+      description: "Accessible, customizable components built with Tailwind",
+      url: "https://ui.shadcn.com/",
+    },
+    {
+      title: "Material Design 3",
+      type: "link",
+      description: "Google's open-source design system",
+      url: "https://m3.material.io/",
+    },
+    {
+      title: "Lucide Icons",
+      type: "link",
+      description: "Open-source icon library used across DevMind",
+      url: "https://lucide.dev/icons/",
+    },
   ],
 };
 
@@ -203,7 +227,7 @@ Code:
 
 const DEVOPS: SeedCollection = {
   name: "DevOps",
-  description: "Infrastructure and deployment resources",
+  description: "Infrastructure, deployment and everyday terminal commands",
   isFavorite: true,
   items: [
     {
@@ -250,13 +274,6 @@ jobs:
       description: "Workflows, syntax and runner reference",
       url: "https://docs.github.com/en/actions",
     },
-  ],
-};
-
-const TERMINAL_COMMANDS: SeedCollection = {
-  name: "Terminal Commands",
-  description: "Useful shell commands for everyday development",
-  items: [
     {
       title: "Undo last commit but keep changes",
       type: "command",
@@ -288,41 +305,9 @@ const TERMINAL_COMMANDS: SeedCollection = {
   ],
 };
 
-const DESIGN_RESOURCES: SeedCollection = {
-  name: "Design Resources",
-  description: "UI/UX resources and references",
-  items: [
-    {
-      title: "Tailwind CSS documentation",
-      type: "link",
-      description: "Utility classes and configuration reference",
-      url: "https://tailwindcss.com/docs",
-    },
-    {
-      title: "shadcn/ui",
-      type: "link",
-      description: "Accessible, customizable components built with Tailwind",
-      url: "https://ui.shadcn.com/",
-    },
-    {
-      title: "Material Design 3",
-      type: "link",
-      description: "Google's open-source design system",
-      url: "https://m3.material.io/",
-    },
-    {
-      title: "Lucide Icons",
-      type: "link",
-      description: "Open-source icon library used across DevMind",
-      url: "https://lucide.dev/icons/",
-    },
-  ],
-};
-
+// The demo user is on the free plan, so stay within FREE_LIMITS (3 collections, 50 items)
 export const COLLECTIONS: SeedCollection[] = [
   REACT_PATTERNS,
   AI_WORKFLOWS,
   DEVOPS,
-  TERMINAL_COMMANDS,
-  DESIGN_RESOURCES,
 ];

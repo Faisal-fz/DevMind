@@ -1,7 +1,10 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { connection } from "next/server";
 import { cn } from "cn";
+import { auth } from "@/auth";
+import UpgradePrompt from "@/components/billing/UpgradePrompt";
 import ItemsList, { ItemsListSkeleton } from "@/components/items/ItemsList";
 import NewItemButton from "@/components/items/NewItemButton";
 import { ItemSelectionProvider } from "@/components/items/ItemSelectionProvider";
@@ -9,14 +12,18 @@ import SelectModeButton from "@/components/items/SelectModeButton";
 import SelectionBar from "@/components/items/SelectionBar";
 import FolderDialog from "@/components/folders/FolderDialog";
 import FolderTiles, { FolderTilesSkeleton } from "@/components/folders/FolderTiles";
+import { canViewItemType } from "@/lib/billing/limits";
 import {
   ITEM_TYPE_ICONS,
   ITEM_TYPE_TEXT_COLORS,
+  getItemTypeHref,
   getItemTypeLabel,
   getItemTypeNameFromSlug,
   getItemTypeSingularLabel,
   getItemTypeSlug,
   isCreatableItemType,
+  isProItemType,
+  type ItemTypeName,
 } from "@/lib/constants/item-types";
 
 export function generateStaticParams() {
@@ -35,10 +42,24 @@ interface ItemsPageContentProps {
   params: PageProps<"/items/[type]">["params"];
 }
 
+async function canViewPage(typeName: ItemTypeName): Promise<boolean> {
+  // auth() uses crypto before reading cookies, so opt into request-time rendering first
+  await connection();
+  const session = await auth();
+  const userId = session?.user?.id;
+  if (!userId) redirect(`/sign-in?callbackUrl=${getItemTypeHref(typeName)}`);
+  return (await canViewItemType(userId, typeName)).allowed;
+}
+
 // Reads params inside Suspense so navigating between types stays instant.
 async function ItemsPageContent({ params, searchParams }: ItemsPageContentProps) {
   const typeName = getItemTypeNameFromSlug((await params).type);
   if (!typeName) notFound();
+
+  // Only Pro types need the check, so the other pages keep their prerendered header
+  if (isProItemType(typeName) && !(await canViewPage(typeName))) {
+    return <UpgradePrompt typeName={typeName} />;
+  }
 
   const Icon = ITEM_TYPE_ICONS[typeName];
   const isFolderType = typeName === "image" || typeName === "file";

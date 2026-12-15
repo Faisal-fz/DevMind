@@ -37,6 +37,7 @@ A developer knowledge hub for snippets, commands, prompts, notes, files, images,
 - `npm run build`: production build
 - `npm run start`: serve the production build
 - `npm run lint`: ESLint
+- `npm run db:clear-users`: preview deleting every user except the demo user (development database only); add `-- --confirm` to delete them and reseed the demo user
 - `npm test`: Vitest in watch mode
 - `npm run test:run`: run unit tests once
 
