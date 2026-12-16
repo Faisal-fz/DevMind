@@ -1,61 +1,18 @@
-# Current Feature: Component Refactor
+# Current Feature
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-In Progress (step 4 of 4: `refactor/ai-requests-form-dialogs`; steps 1 to 3 merged)
+Completed
 
 ## Goals
 
 <!-- Goals & requirements -->
 
-Share duplicated code and split large files in `src/components` and `src/hooks` (from the 2026-12-16 duplicate code scan). Work through the steps in order.
-
-### Step 1: Error handling, confirm dialogs and toggles
-
-- A failed request shows an error toast (or the form's own inline error) instead of reaching the error page, in: `ItemDrawerEditForm` (typed edits are kept), `DeleteItemDialog`, `DeleteFolderDialog`, `DeleteAccountDialog`, `CancelSubscriptionDialog`, `FolderFavoriteButton`, `CheckoutButton` (both requests), `ResendVerificationButton`, `useFavoriteToggle` and `usePinToggle`
-- One `ConfirmDialog` in `src/components/shared/` for deleting an item, folder or collection and cancelling a subscription
-- One `useOptimisticToggle` hook behind `useFavoriteToggle` and `usePinToggle`, whose call sites don't change
-- One `FavoriteButton` for the collection and folder headers; folders gain the instant update and toast that items and collections have
-
-### Step 2: Native select and small shared pieces
-
-- One `NativeSelect` in `src/components/shared/` for `FolderSelect`, `LanguageSelect` and `EditorPreferencesSection`
-- `formatLongDate` in `src/lib/format.ts` replaces the long date formatters in `ItemDrawerDetails`, `CancelSubscriptionDialog`, `BillingSection` and `ProfileInfo`; the join date on `/profile` is then in UTC like the others
-- `formatFolderCount` becomes a general `formatCount`, also used for "1 item / 2 items" in `CollectionCard`, `SearchPaletteCommand` and `/collections/[id]`
-- `ItemDrawerActions` copies with `useCopyToClipboard`
-- Server components that only need the user's id use `getUserId()`: `RecentCollections`, `StatsCards`, `FolderTiles`, `ItemsList`, `NewItemButton`, `SidebarCollectionList`, `SidebarFolderList` and `UpgradeButton`
-- Shared components for the yellow favorite star, the pin and star pair, the sidebar list skeleton, the stat card and the editor window dots
-
-### Step 3: Item forms
-
-- `NewItemDialog` and `ItemDrawerEditForm` share their content, URL, folder and collections fields, the form values type and the payload fields they have in common
-- `NewItemForm` moves out of `NewItemDialog` into its own file
-
-### Step 4: AI requests, form dialogs and file splits
-
-- One `useAiRequest` hook for `CodeExplainer`, `PromptOptimizer`, `ItemDescriptionField` and `ItemTagsField`; a tag suggestion that arrives after the form is closed is ignored
-- `AiActionButton` also covers "Suggest Tags" and "Generate Description", which stay hidden for free users
-- One `useFormDialog` hook (form resets on open, dialog can't close while saving) for the new item, folder, collection, move to folder and change password dialogs
-- `ItemContent` and `ItemDrawerMeta` move out of `ItemDrawerDetails`
-- The image gallery, file list and skeletons move out of `ItemsList`, with a new `ItemGrid` that `/collections/[id]` also uses
-
 ## Notes
 
 <!-- Any extra notes -->
-
-- Apart from the changes named in the goals, everything looks and works as before: same texts, `aria-*` attributes, `sr-only` text, responsive classes and order of fields in each form
-- The missing error handling was found by reading the code (there is no `error.tsx` in `src/app`); reproduce it in the browser first, e.g. by going offline before saving
-- Share the item form fields, not the whole form: the two forms order their fields differently. `useFolderOptions` stays in the forms, so switching between types doesn't load the folders again
-- `DeleteAccountDialog` gets the error handling but not `ConfirmDialog`, because of its typed confirmation and inline errors
-- `connection()` must still run before the session is read, and both stay inside Suspense; server components stay server components
-- Keep the nested `startTransition` in the toggle hooks, so the new value holds until fresh data arrives
-- Change password stays open while saving, like the other dialogs
-- Left alone on purpose: `CodeEditor`, `PricingPlans` and the `BillingSection` layout (long, but one job each), the auth forms, and `FormField` / `ItemFormField`
-- Vitest tests for new or changed helpers in `src/lib`; components and hooks are checked in the browser
-- One branch and commit per step, with `npm run test:run` and `npm run build` passing each time
-- No migration and no new dependencies
 
 ## History
 
@@ -134,3 +91,4 @@ Share duplicated code and split large files in `src/components` and `src/hooks` 
 - Empty States and Dashboard Link — empty `/items/[type]` pages show the type's icon, a short hint and a "New <Type>" button (`ItemsEmptyState` in `src/components/items/ItemsEmptyState.tsx`) instead of one line of text; the page header's own "New <Type>" button is hidden while the empty state shows, in CSS only (`data-empty-state` + `group-has-*/items:hidden` on the page wrapper, no extra query), so there is only one; "No images outside folders." stays a plain line with the header button; "Dashboard" link at the top of the sidebar (`SidebarLink` in its own Suspense because it reads the pathname), highlighted on `/dashboard` and shown in the collapsed rail; no new tests (907 tests), no migration; checked in the browser with Playwright at 1280 and 375px (which button shows on empty and filled pages, creating the first note and deleting it again); the header button can show for a moment while an empty page loads, "Select" still shows on empty images and files pages, the folders case and the Dashboard link in the mobile drawer weren't checked in the browser, and a new item takes about 5 seconds to appear in the list on the dev server (same from either button)
 - Phone Cards, Upgrade Page and Search Fixes — fixes from the 2026-12-16 Playwright UI review; `ItemCard` is laid out by its own width (Tailwind `@container`, `@md` = 448px), so narrow cards (phones, and two columns at 768 and 1024px) wrap the title and description to two lines with the date and copy button underneath, while wide cards keep the one-line layout; `ItemCardButton` takes an optional `titleClassName` (default `truncate`, so image cards and file rows are unchanged); loading placeholders in `ItemsList` and `RecentItems` are taller to match; `/upgrade` shows Pro above Free while the cards are stacked (`proFirstOnPhones` on `PricingPlans`, the homepage order is unchanged); `searchPalette` only returns results containing every typed word (any order, parts of words count, across title, preview and type), with cmdk's scorer now only ranking them, so typos and skipped letters no longer match; the top bar's Upgrade link uses a crown instead of the sparkle used for prompts and AI; tests for the search matching (910 tests); no migration; checked in the browser with Playwright from 320 to 1280px, except the loading placeholders and image cards and file rows (none in the demo data); very long titles are still cut off after two lines at 320px; the review's other findings (clipped dashboard and search labels, collections listed twice in edit mode, folder icons for collections, dashboard order, language or domain on cards, duplicate create buttons, repeated plan cards in settings, homepage social proof) are not done
 - Shared Helpers for Server Actions — refactor from a duplicate code scan of `src/actions`; `getFieldErrors(error, fields)` in `src/lib/validations/field-errors.ts` (first message per listed field, typed field lists) replaces 7 copies in the actions and the one in `RegisterForm`; `getUserId()` in `src/lib/session.ts` replaces the 17 session lookups in the actions, each still checked at the same point (API routes, pages and components keep their own); `isValidId` in `src/lib/validations/id.ts` replaces the item, collection and folder copies; private `askAi` in `src/actions/ai.ts` sets the model, no reasoning and `store: false` for all four AI features and returns an empty string for cut-off answers, so tag suggestions now reject those too; `INVALID_FIELDS_ERROR` added to `src/lib/constants/errors.ts`, and `auth.ts` and `RegisterForm` use `GENERIC_ERROR`; `createItem` now returns "Choose a file to upload" on the `file` field, which was dropped before; tests for the helpers and the file error (926 tests); no migration; checked in the browser with Playwright (sign-in and register errors, signing in, favorite on and off, Explain and Suggest Tags with real OpenAI requests); billing, folders, password change and reset, Generate Description and Optimize weren't checked in the browser; toggle and delete actions, rate limit results and the AI actions' outer steps were left as they are on purpose, since a wrapper would hide the order of the checks
+- Component Refactor — duplicated code in `src/components` and `src/hooks` shared and large files split, in four branches; a failed request now shows an error toast or inline error instead of replacing the page ("This page couldn't load", there is no `error.tsx`) in the item edit form, the delete item, folder and account dialogs, cancel subscription, checkout, resend verification, change password and the favorite and pin toggles; shared `ConfirmDialog`, `FavoriteButton`, `NativeSelect`, `FavoriteStar`, `StatCard` and `WindowDots` in `src/components/shared/`, `ItemStatusIcons` and `SidebarListSkeleton`; `useOptimisticToggle` behind `useFavoriteToggle` and `usePinToggle`, and folders gain the instant favorite update and toast; `formatLongDate` and `formatCount` in `src/lib/format.ts` (the `/profile` join date is now in UTC); `getUserId()` in 8 server components; `NewItemDialog` and `ItemDrawerEditForm` share their content, URL, folder and collections fields and the payload helpers in `src/lib/item-form.ts`, with `NewItemForm` in its own file; `useAiRequest` (`src/hooks/use-ai-request.ts`) behind all four AI features, with `AiActionButton` also used for Suggest Tags (which now shows a spinner) and Generate Description, and tag suggestions that arrive after closing ignored; `useFormDialog` (`src/hooks/use-form-dialog.ts`: form resets on open, dialog can't close while saving) for the new item, folder, collection, move to folder and change password dialogs; `ItemContent`, `ItemDrawerMeta` and `ItemDetailSection` split out of `ItemDrawerDetails`, and `ItemGrid`, `ImageGallery`, `FileList` and `ItemsListSkeleton` out of `ItemsList`; tests for the formatters and form helpers (943 tests); no migration, no new dependencies; checked in the browser with Playwright (markup compared before and after each step, offline errors, dialog locking and reset, real AI requests, create, edit and delete, password change, the free user's Crown and hidden AI buttons); image cards, file rows, uploads, the move to folder dialog, cancelling a subscription, a failed payment confirmation and deleting a folder with its items weren't checked in the browser
