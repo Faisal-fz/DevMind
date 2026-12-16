@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState, useTransition } from "react";
+import { unstable_rethrow } from "next/navigation";
 import { Trash2, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +21,7 @@ import {
 import FormAlert from "@/components/auth/FormAlert";
 import { deleteAccount } from "@/actions/profile";
 import { DELETE_ACCOUNT_CONFIRMATION } from "@/lib/constants/auth";
+import { GENERIC_ERROR } from "@/lib/constants/errors";
 
 export default function DeleteAccountDialog() {
   const inputId = useId();
@@ -38,9 +40,15 @@ export default function DeleteAccountDialog() {
     if (!isConfirmed) return;
     setError(undefined);
     startTransition(async () => {
-      // On success the action signs out and redirects, so only failures come back
-      const result = await deleteAccount(confirmation);
-      if (!result.success) setError(result.error);
+      try {
+        // On success the action signs out and redirects, so only failures come back
+        const result = await deleteAccount(confirmation);
+        if (!result.success) setError(result.error);
+      } catch (error) {
+        // The redirect after a successful delete arrives as a thrown error
+        unstable_rethrow(error);
+        setError(GENERIC_ERROR);
+      }
     });
   }
 

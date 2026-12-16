@@ -27,6 +27,9 @@ declare global {
 const CHECKOUT_SCRIPT_URL = "https://checkout.razorpay.com/v1/checkout.js";
 // The app logo's blue (--sidebar-primary in dark mode); Checkout needs a hex color
 const CHECKOUT_THEME_COLOR = "#1d4ed8";
+// The payment already went through, so this mustn't invite a second one; the webhook turns Pro on
+const VERIFY_REQUEST_ERROR =
+  "Couldn't confirm your payment. If you were charged, Pro will switch on in a few minutes.";
 const CHECKOUT_UNAVAILABLE_ERROR = "Checkout isn't available right now. Please try again later.";
 
 interface RateLimitState {
@@ -58,19 +61,23 @@ export default function CheckoutButton({ plan, name, email, className }: Checkou
 
   function verifyPayment(response: RazorpayCheckoutSuccess) {
     startTransition(async () => {
-      const result = await verifySubscriptionPayment({
-        paymentId: response.razorpay_payment_id,
-        subscriptionId: response.razorpay_subscription_id,
-        signature: response.razorpay_signature,
-      });
-      if (!result.success || !result.data) {
-        toast.error(result.error ?? GENERIC_ERROR);
-        return;
+      try {
+        const result = await verifySubscriptionPayment({
+          paymentId: response.razorpay_payment_id,
+          subscriptionId: response.razorpay_subscription_id,
+          signature: response.razorpay_signature,
+        });
+        if (!result.success || !result.data) {
+          toast.error(result.error ?? GENERIC_ERROR);
+          return;
+        }
+        // Razorpay can take a moment to activate a subscription after the first payment
+        if (result.data.isPro) toast.success("Welcome to Pro");
+        else toast.success("Payment received. Pro will switch on in a minute or two.");
+        router.refresh();
+      } catch {
+        toast.error(VERIFY_REQUEST_ERROR);
       }
-      // Razorpay can take a moment to activate a subscription after the first payment
-      if (result.data.isPro) toast.success("Welcome to Pro");
-      else toast.success("Payment received. Pro will switch on in a minute or two.");
-      router.refresh();
     });
   }
 
@@ -99,13 +106,17 @@ export default function CheckoutButton({ plan, name, email, className }: Checkou
 
   function handleClick() {
     startTransition(async () => {
-      const result = await createSubscription({ plan });
-      if (!result.success || !result.data) {
-        if (result.rateLimited) setRateLimitState(result);
-        else toast.error(result.error ?? GENERIC_ERROR);
-        return;
+      try {
+        const result = await createSubscription({ plan });
+        if (!result.success || !result.data) {
+          if (result.rateLimited) setRateLimitState(result);
+          else toast.error(result.error ?? GENERIC_ERROR);
+          return;
+        }
+        openCheckout(result.data.subscriptionId);
+      } catch {
+        toast.error(GENERIC_ERROR);
       }
-      openCheckout(result.data.subscriptionId);
     });
   }
 

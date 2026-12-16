@@ -1,25 +1,15 @@
 "use client";
 
-import { useId, useState, useTransition } from "react";
+import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Trash2, TriangleAlert } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
 import { deleteFolder } from "@/actions/folders";
+import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import { Button } from "@/components/ui/button";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogMedia,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
 import { formatFolderCount } from "@/lib/constants/folders";
+import type { DeleteFolderResult } from "@/types/folders";
 
 interface DeleteFolderDialogProps {
   folderId: string;
@@ -89,64 +79,55 @@ export default function DeleteFolderDialog({
   const choiceName = useId();
   const [open, setOpen] = useState(false);
   const [deleteItems, setDeleteItems] = useState(false);
-  const [isPending, startTransition] = useTransition();
   const items = formatFolderCount(itemCount, "item");
 
   function handleOpenChange(nextOpen: boolean) {
-    // Keep the dialog open while the delete is in flight
-    if (isPending) return;
     setOpen(nextOpen);
     // Always start from the safe choice
     if (nextOpen) setDeleteItems(false);
   }
 
-  function handleDelete() {
-    startTransition(async () => {
-      const result = await deleteFolder(folderId, { deleteItems });
-      if (!result.success) {
-        toast.error(result.error ?? "Couldn't delete this folder.");
-        return;
-      }
-      setOpen(false);
-      const deleted = result.data?.deletedItems ?? 0;
-      toast.success(
-        deleted > 0 ? `Folder and ${formatFolderCount(deleted, "item")} deleted` : "Folder deleted",
-      );
-      router.replace(redirectTo);
-      router.refresh();
-    });
+  function handleSuccess(result: DeleteFolderResult) {
+    const deleted = result.data?.deletedItems ?? 0;
+    toast.success(
+      deleted > 0 ? `Folder and ${formatFolderCount(deleted, "item")} deleted` : "Folder deleted",
+    );
+    router.replace(redirectTo);
+    router.refresh();
   }
 
   return (
-    <AlertDialog open={open} onOpenChange={handleOpenChange}>
-      <AlertDialogTrigger
-        render={
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Delete folder"
-            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-          />
-        }
-      >
-        <Trash2 />
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogMedia className="bg-destructive/10 text-destructive">
-            <TriangleAlert />
-          </AlertDialogMedia>
-          <AlertDialogTitle>Delete this folder?</AlertDialogTitle>
-          <AlertDialogDescription>
-            <span className="font-medium break-words text-foreground">{folderName}</span> will be
-            deleted.
-            {itemCount === 0
-              ? " It's empty, so no items are affected."
-              : ` It has ${items}. Choose what happens to them.`}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-
-        {itemCount > 0 && (
+    <ConfirmDialog
+      open={open}
+      onOpenChange={handleOpenChange}
+      trigger={
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Delete folder"
+          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+        >
+          <Trash2 />
+        </Button>
+      }
+      title="Delete this folder?"
+      description={
+        <>
+          <span className="font-medium break-words text-foreground">{folderName}</span> will be
+          deleted.
+          {itemCount === 0
+            ? " It's empty, so no items are affected."
+            : ` It has ${items}. Choose what happens to them.`}
+        </>
+      }
+      confirmLabel={deleteItems ? `Delete folder and ${items}` : "Delete folder"}
+      pendingLabel="Deleting..."
+      action={() => deleteFolder(folderId, { deleteItems })}
+      onSuccess={handleSuccess}
+      errorMessage="Couldn't delete this folder. Please try again."
+    >
+      {(isPending) =>
+        itemCount > 0 && (
           <fieldset className="space-y-2">
             <legend className="sr-only">What happens to the folder&apos;s items</legend>
             <DeleteChoice
@@ -167,15 +148,8 @@ export default function DeleteFolderDialog({
               description="The items and their files are deleted for good."
             />
           </fieldset>
-        )}
-
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={isPending}>Cancel</AlertDialogCancel>
-          <AlertDialogAction variant="destructive" onClick={handleDelete} disabled={isPending}>
-            {isPending ? "Deleting..." : deleteItems ? `Delete folder and ${items}` : "Delete folder"}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+        )
+      }
+    </ConfirmDialog>
   );
 }

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import FormAlert from "@/components/auth/FormAlert";
 import { resendVerificationEmail } from "@/actions/auth";
 import { RESEND_COOLDOWN_SECONDS } from "@/lib/constants/auth";
+import { GENERIC_ERROR } from "@/lib/constants/errors";
 
 interface ResendVerificationButtonProps {
   email: string;
@@ -29,15 +30,19 @@ export default function ResendVerificationButton({
 
   function handleResend() {
     startTransition(async () => {
-      const response = await resendVerificationEmail(email);
-      if (response.success && response.data) {
-        setResult({ message: response.data.message, isError: false });
-        setSecondsLeft(RESEND_COOLDOWN_SECONDS);
-      } else if (response.rateLimited && response.error) {
-        setResult(undefined);
-        toast.error(response.error);
-      } else {
-        setResult({ message: response.error ?? "Something went wrong.", isError: true });
+      try {
+        const response = await resendVerificationEmail(email);
+        if (response.success && response.data) {
+          setResult({ message: response.data.message, isError: false });
+          setSecondsLeft(RESEND_COOLDOWN_SECONDS);
+        } else if (response.rateLimited && response.error) {
+          setResult(undefined);
+          toast.error(response.error);
+        } else {
+          setResult({ message: response.error ?? GENERIC_ERROR, isError: true });
+        }
+      } catch {
+        setResult({ message: GENERIC_ERROR, isError: true });
       }
     });
   }

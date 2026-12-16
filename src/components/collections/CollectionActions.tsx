@@ -1,13 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { Pencil, Star, Trash2 } from "lucide-react";
-import { cn } from "cn";
+import { Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import CollectionDialog from "@/components/collections/CollectionDialog";
 import DeleteCollectionDialog from "@/components/collections/DeleteCollectionDialog";
+import FavoriteButton from "@/components/shared/FavoriteButton";
 import { toggleCollectionFavorite } from "@/actions/collections";
-import { useFavoriteToggle } from "@/hooks/use-favorite-toggle";
 import type { CollectionInfo } from "@/types/collections";
 
 interface CollectionActionsProps {
@@ -18,25 +17,13 @@ interface CollectionActionsProps {
 export default function CollectionActions({ collection }: CollectionActionsProps) {
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const { isFavorite, isPending, toggleFavorite } = useFavoriteToggle({
-    isFavorite: collection.isFavorite,
-    toggle: () => toggleCollectionFavorite(collection.id),
-  });
-  const favoriteLabel = isFavorite ? "Remove from favorites" : "Add to favorites";
 
   return (
     <div className="flex shrink-0 items-center gap-1">
-      <Button
-        variant="ghost"
-        size="icon"
-        aria-label={favoriteLabel}
-        aria-pressed={isFavorite}
-        title={favoriteLabel}
-        onClick={toggleFavorite}
-        disabled={isPending}
-      >
-        <Star className={cn(isFavorite && "fill-yellow-400 text-yellow-400")} />
-      </Button>
+      <FavoriteButton
+        isFavorite={collection.isFavorite}
+        toggle={() => toggleCollectionFavorite(collection.id)}
+      />
       <Button
         variant="ghost"
         size="icon"
