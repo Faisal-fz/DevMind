@@ -1,18 +1,42 @@
-# Current Feature
+# Current Feature: AI Description Generator
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-Completed
+In Progress
 
 ## Goals
 
 <!-- Goals & requirements -->
 
+- A "Generate Description" button (sparkle icon and text) next to the Description label generates a concise 2-3 sentence summary and puts it in the description input
+- Available in both the New Item dialog and the item drawer's edit mode
+- Works on what is currently in the form, so the item doesn't have to be saved first
+- Works for all 7 item types, using whatever is filled in:
+  - All types: title and tags
+  - Snippet, command: content and language
+  - Prompt, note: content
+  - Link: URL
+  - File, image: file name
+- The generated text stays editable and is only stored when the user clicks Create or Save
+- Button is disabled while there is nothing to summarize or a request is running, and shows a loading state
+- Errors and rate limits show as toasts and leave the current description unchanged
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- Follow the AI auto-tagging feature: new `generateDescription` server action in `src/actions/ai.ts`, Zod schema in `src/lib/validations/ai.ts`, result type in `src/types/ai.ts`, `getOpenAI()` and `AI_MODEL`, `store: false`
+- Same access rules as tags: Pro only, `AI_ENABLED`, button hidden without access (`useAiAccess`), checked again in the action
+- Shares the existing `ai` rate limit (20 per hour per user) with tag suggestions
+- Shared `ItemDescriptionField` component for both forms, using the `labelAction` slot on `ItemFormField`
+- Button has text like "Suggest Tags", since an icon alone between Title and Description looked like it could belong to either
+- Only send the fields the selected type shows, so hidden values from switching types aren't used
+- Links use the URL text only (the page isn't fetched), and files and images use the file name only (the contents aren't read), so the prompt must tell the AI not to invent details
+- Generating replaces an existing description; the success toast offers Undo so typed text isn't lost
+- Result must fit the 2,000 character description limit
+- Unit tests for the action, schema and any helper; no migration
 
 ## History
 

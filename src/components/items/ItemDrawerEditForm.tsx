@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { updateItem } from "@/actions/items";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import ItemDescriptionField from "@/components/items/ItemDescriptionField";
 import ItemFormField from "@/components/items/ItemFormField";
 import ItemTagsField from "@/components/items/ItemTagsField";
 import { ItemDrawerMeta } from "@/components/items/ItemDrawerDetails";
@@ -80,6 +80,8 @@ export default function ItemDrawerEditForm({ item, onCancel, onSaved }: ItemDraw
   const [values, setValues] = useState(() => toFormValues(item));
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [isPending, startTransition] = useTransition();
+  // Saving waits for a running request, so the item isn't saved without the new description
+  const [isGenerating, setIsGenerating] = useState(false);
   const canHaveFolder = isFolderItemType(item.typeName);
   const folderOptions = useFolderOptions(canHaveFolder);
   const collectionOptions = useCollectionOptions();
@@ -110,7 +112,7 @@ export default function ItemDrawerEditForm({ item, onCancel, onSaved }: ItemDraw
           <X />
           Cancel
         </Button>
-        <Button type="submit" disabled={isPending || values.title.trim() === ""}>
+        <Button type="submit" disabled={isPending || isGenerating || values.title.trim() === ""}>
           <Check />
           {isPending ? "Saving..." : "Save"}
         </Button>
@@ -128,16 +130,24 @@ export default function ItemDrawerEditForm({ item, onCancel, onSaved }: ItemDraw
           )}
         </ItemFormField>
 
-        <ItemFormField label="Description" error={fieldErrors.description}>
-          {(props) => (
-            <Textarea
-              {...props}
-              rows={3}
-              value={values.description}
-              onChange={(event) => setValue("description", event.target.value)}
-            />
-          )}
-        </ItemFormField>
+        <ItemDescriptionField
+          value={values.description}
+          onChange={(description) => setValue("description", description)}
+          source={{
+            type: item.typeName,
+            title: values.title,
+            content: hasContentField(item.typeName) ? values.content : undefined,
+            language: hasLanguageField(item.typeName) ? values.language : undefined,
+            url: hasUrlField(item.typeName) ? values.url : undefined,
+            fileName: item.fileName ?? undefined,
+            tags: parseTagsInput(values.tags),
+          }}
+          rows={3}
+          error={fieldErrors.description}
+          disabled={isPending}
+          isGenerating={isGenerating}
+          onGeneratingChange={setIsGenerating}
+        />
 
         {hasLanguageField(item.typeName) && (
           <ItemFormField label="Language" error={fieldErrors.language}>
