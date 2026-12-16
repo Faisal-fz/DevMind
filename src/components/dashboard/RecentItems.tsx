@@ -1,12 +1,18 @@
+import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import ItemCard from "@/components/dashboard/ItemCard";
 import { getRecentItems } from "@/lib/db/items";
+import { getUserId } from "@/lib/session";
 
 const SKELETON_COUNT = 5;
 
 export default async function RecentItems() {
+  // auth() uses crypto before reading cookies, so opt into request-time rendering first
   await connection();
-  const items = await getRecentItems();
+  const userId = await getUserId();
+  if (!userId) redirect("/sign-in?callbackUrl=/dashboard");
+
+  const items = await getRecentItems(userId);
 
   if (items.length === 0) {
     return <p className="text-sm text-muted-foreground">No items yet.</p>;

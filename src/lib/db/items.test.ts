@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   count: vi.fn(),
   findMany: vi.fn(),
   findFirstType: vi.fn(),
+  findManyTypes: vi.fn(),
 }));
 
 vi.mock("@/lib/prisma", () => ({
@@ -22,7 +23,7 @@ vi.mock("@/lib/prisma", () => ({
       count: mocks.count,
       findMany: mocks.findMany,
     },
-    itemType: { findFirst: mocks.findFirstType },
+    itemType: { findFirst: mocks.findFirstType, findMany: mocks.findManyTypes },
   },
 }));
 
@@ -36,7 +37,11 @@ import {
   getItemFile,
   getItemsByType,
   getItemsByTypePage,
+  getItemStats,
+  getPinnedItems,
+  getRecentItems,
   getSearchItems,
+  getSystemItemTypes,
   getUserFileKeys,
   isFileKeyInUse,
   moveItemsToFolder,
@@ -45,6 +50,7 @@ import {
   toItemSummary,
   updateItem,
 } from "./items";
+import { DASHBOARD_RECENT_ITEMS_LIMIT } from "@/lib/constants/pagination";
 
 const createdAt = new Date("2026-01-15T10:00:00Z");
 const updatedAt = new Date("2026-02-01T10:00:00Z");
@@ -890,6 +896,56 @@ describe("toItemSummary", () => {
     expect(
       toItemSummary({ ...summaryRow, contentType: "FILE", content: null, itemType: { name: "file" } }),
     ).toMatchObject({ copyText: null, hasFile: false });
+  });
+});
+
+describe("dashboard and sidebar queries", () => {
+  it("loads only the user's own pinned items", async () => {
+    mocks.findMany.mockResolvedValue([]);
+
+    await expect(getPinnedItems("user-1")).resolves.toEqual([]);
+    expect(mocks.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: "user-1", isPinned: true } }),
+    );
+  });
+
+  it("loads only the user's own recent items, up to the dashboard limit", async () => {
+    mocks.findMany.mockResolvedValue([]);
+
+    await expect(getRecentItems("user-1")).resolves.toEqual([]);
+    expect(mocks.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: "user-1" }, take: DASHBOARD_RECENT_ITEMS_LIMIT }),
+    );
+  });
+
+  it("counts only the user's own items", async () => {
+    mocks.count.mockResolvedValueOnce(7).mockResolvedValueOnce(2);
+
+    await expect(getItemStats("user-1")).resolves.toEqual({ items: 7, favoriteItems: 2 });
+    expect(mocks.count).toHaveBeenNthCalledWith(1, { where: { userId: "user-1" } });
+    expect(mocks.count).toHaveBeenNthCalledWith(2, {
+      where: { userId: "user-1", isFavorite: true },
+    });
+  });
+
+  it("counts only the user's own items per system type, in sidebar order", async () => {
+    mocks.findManyTypes.mockResolvedValue([
+      { id: "type-2", name: "prompt", _count: { items: 0 } },
+      { id: "type-1", name: "snippet", _count: { items: 3 } },
+    ]);
+
+    await expect(getSystemItemTypes("user-1")).resolves.toEqual([
+      { id: "type-1", name: "snippet", itemCount: 3 },
+      { id: "type-2", name: "prompt", itemCount: 0 },
+    ]);
+    expect(mocks.findManyTypes).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { isSystem: true },
+        select: expect.objectContaining({
+          _count: { select: { items: { where: { userId: "user-1" } } } },
+        }),
+      }),
+    );
   });
 });
 

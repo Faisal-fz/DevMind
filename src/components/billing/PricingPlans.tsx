@@ -52,8 +52,6 @@ const PRO_FEATURES = [
   { title: "Unlimited collections" },
   { title: "AI tags, summaries, code explanations and prompt optimizer" },
   { title: "File and image uploads" },
-  { title: "Export as JSON or ZIP" },
-  { title: "Priority support" },
 ] as const;
 
 interface PriceCardProps {
