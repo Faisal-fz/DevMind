@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState } from "react";
 import { KeyRound } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -15,30 +15,46 @@ import {
 import FormField from "@/components/auth/FormField";
 import FormAlert from "@/components/auth/FormAlert";
 import { changePassword, type ChangePasswordState } from "@/actions/profile";
+import { useFormDialog } from "@/hooks/use-form-dialog";
 import { useRateLimitToast } from "@/hooks/use-rate-limit-toast";
+import { GENERIC_ERROR } from "@/lib/constants/errors";
 
 const INITIAL_STATE: ChangePasswordState = { success: false };
 
 interface ChangePasswordFormProps {
   onSuccess: () => void;
+  onPendingChange: (pending: boolean) => void;
 }
 
-function ChangePasswordForm({ onSuccess }: ChangePasswordFormProps) {
+function ChangePasswordForm({ onSuccess, onPendingChange }: ChangePasswordFormProps) {
   const [state, formAction, isPending] = useActionState(
     async (prevState: ChangePasswordState, formData: FormData) => {
-      const result = await changePassword(prevState, formData);
-      if (result.success) {
-        toast.success(result.data?.message ?? "Password updated.");
-        onSuccess();
+      try {
+        const result = await changePassword(prevState, formData);
+        if (result.success) {
+          toast.success(result.data?.message ?? "Password updated.");
+          onSuccess();
+        }
+        return result;
+      } catch {
+        return { success: false, error: GENERIC_ERROR };
+      } finally {
+        // Always release the close lock, even if the request itself failed
+        onPendingChange(false);
       }
-      return result;
     },
     INITIAL_STATE,
   );
   useRateLimitToast(state);
 
   return (
-    <form action={formAction} className="space-y-4" noValidate>
+    // Locks the dialog from onSubmit: state set inside the action only shows once it's done
+    <form
+      action={formAction}
+      onSubmit={() => onPendingChange(true)}
+      className="space-y-4"
+      noValidate
+    >
       {state.error && !state.rateLimited && <FormAlert message={state.error} />}
       <FormField
         name="currentPassword"
@@ -72,14 +88,7 @@ function ChangePasswordForm({ onSuccess }: ChangePasswordFormProps) {
 }
 
 export default function ChangePasswordDialog() {
-  const [open, setOpen] = useState(false);
-  // Remount the form on every open so old errors don't linger
-  const [openCount, setOpenCount] = useState(0);
-
-  function handleOpenChange(nextOpen: boolean) {
-    setOpen(nextOpen);
-    if (nextOpen) setOpenCount((count) => count + 1);
-  }
+  const { open, formKey, handleOpenChange, close, onPendingChange } = useFormDialog();
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -92,7 +101,7 @@ export default function ChangePasswordDialog() {
           <DialogTitle>Change password</DialogTitle>
           <DialogDescription>Enter your current password, then choose a new one.</DialogDescription>
         </DialogHeader>
-        <ChangePasswordForm key={openCount} onSuccess={() => setOpen(false)} />
+        <ChangePasswordForm key={formKey} onSuccess={close} onPendingChange={onPendingChange} />
       </DialogContent>
     </Dialog>
   );

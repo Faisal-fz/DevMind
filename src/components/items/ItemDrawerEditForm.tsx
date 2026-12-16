@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import ItemCollectionsField from "@/components/items/ItemCollectionsField";
 import ItemContentField from "@/components/items/ItemContentField";
 import ItemDescriptionField from "@/components/items/ItemDescriptionField";
-import { ItemDrawerMeta } from "@/components/items/ItemDrawerDetails";
+import ItemDrawerMeta from "@/components/items/ItemDrawerMeta";
 import ItemFolderField from "@/components/items/ItemFolderField";
 import ItemFormField from "@/components/items/ItemFormField";
 import ItemTagsField from "@/components/items/ItemTagsField";
@@ -124,7 +124,6 @@ export default function ItemDrawerEditForm({
           rows={3}
           error={fieldErrors.description}
           disabled={isPending}
-          isGenerating={isGenerating}
           onGeneratingChange={setIsGenerating}
         />
 

@@ -4,7 +4,7 @@
 
 <!-- Not Started|In Progress|Completed -->
 
-In Progress (step 3 of 4: `refactor/item-form-fields`; steps 1 and 2 merged)
+In Progress (step 4 of 4: `refactor/ai-requests-form-dialogs`; steps 1 to 3 merged)
 
 ## Goals
 
@@ -51,7 +51,7 @@ Share duplicated code and split large files in `src/components` and `src/hooks` 
 - `DeleteAccountDialog` gets the error handling but not `ConfirmDialog`, because of its typed confirmation and inline errors
 - `connection()` must still run before the session is read, and both stay inside Suspense; server components stay server components
 - Keep the nested `startTransition` in the toggle hooks, so the new value holds until fresh data arrives
-- Change password can currently be closed while saving; decide in step 4 whether it should be locked like the other dialogs
+- Change password stays open while saving, like the other dialogs
 - Left alone on purpose: `CodeEditor`, `PricingPlans` and the `BillingSection` layout (long, but one job each), the auth forms, and `FormField` / `ItemFormField`
 - Vitest tests for new or changed helpers in `src/lib`; components and hooks are checked in the browser
 - One branch and commit per step, with `npm run test:run` and `npm run build` passing each time

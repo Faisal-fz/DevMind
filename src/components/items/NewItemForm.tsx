@@ -233,7 +233,6 @@ export default function NewItemForm({
           rows={2}
           error={fieldErrors.description}
           disabled={isPending}
-          isGenerating={isGenerating}
           onGeneratingChange={setIsGenerating}
         />
 

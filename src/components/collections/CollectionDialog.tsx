@@ -16,6 +16,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import ItemFormField from "@/components/items/ItemFormField";
+import { useFormDialog } from "@/hooks/use-form-dialog";
 import { useUpgradeToast } from "@/hooks/use-upgrade-toast";
 import { COLLECTION_LIMITS } from "@/lib/validations/collections";
 import type { CollectionInfo, CollectionResult } from "@/types/collections";
@@ -117,20 +118,7 @@ interface CollectionDialogProps {
 
 // Controlled create/edit dialog, opened by a button or a card's menu
 export default function CollectionDialog({ collection, open, onOpenChange }: CollectionDialogProps) {
-  const [isPending, setIsPending] = useState(false);
-  // Remount the form on every open so the previous values and errors are cleared
-  const [formKey, setFormKey] = useState(0);
-  const [wasOpen, setWasOpen] = useState(open);
-  if (open !== wasOpen) {
-    setWasOpen(open);
-    if (open) setFormKey((key) => key + 1);
-  }
-
-  function handleOpenChange(nextOpen: boolean) {
-    // Don't let the dialog close mid-save
-    if (!nextOpen && isPending) return;
-    onOpenChange(nextOpen);
-  }
+  const { formKey, handleOpenChange, close, onPendingChange } = useFormDialog({ open, onOpenChange });
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -146,9 +134,9 @@ export default function CollectionDialog({ collection, open, onOpenChange }: Col
         <CollectionForm
           key={formKey}
           collection={collection}
-          onSaved={() => onOpenChange(false)}
-          onCancel={() => onOpenChange(false)}
-          onPendingChange={setIsPending}
+          onSaved={close}
+          onCancel={close}
+          onPendingChange={onPendingChange}
         />
       </DialogContent>
     </Dialog>

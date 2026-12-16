@@ -4,8 +4,8 @@ import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { auth } from "@/auth";
 import CollectionActions from "@/components/collections/CollectionActions";
-import ItemCard from "@/components/dashboard/ItemCard";
-import { ItemsListSkeleton } from "@/components/items/ItemsList";
+import ItemGrid from "@/components/items/ItemGrid";
+import ItemsListSkeleton from "@/components/items/ItemsListSkeleton";
 import Pagination from "@/components/shared/Pagination";
 import { ITEMS_PER_PAGE } from "@/lib/constants/pagination";
 import { getCollectionDetail } from "@/lib/db/collections";
@@ -64,11 +64,7 @@ async function CollectionPageContent({ params, searchParams }: CollectionPageCon
         <p className="text-sm text-muted-foreground">This collection is empty.</p>
       ) : (
         <div className="space-y-4">
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            {collection.items.map((item) => (
-              <ItemCard key={item.id} item={item} />
-            ))}
-          </div>
+          <ItemGrid items={collection.items} />
           <Pagination pathname={pathname} page={page} totalPages={totalPages} />
         </div>
       )}
