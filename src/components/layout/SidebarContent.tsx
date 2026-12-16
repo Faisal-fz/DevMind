@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { Layers } from "lucide-react";
+import { Layers, LayoutDashboard } from "lucide-react";
+import SidebarLink from "@/components/layout/SidebarLink";
 import SidebarSection from "@/components/layout/SidebarSection";
 import SidebarTypeList, { SidebarTypeListSkeleton } from "@/components/layout/SidebarTypeList";
 import SidebarCollectionList, {
@@ -24,6 +25,17 @@ export default function SidebarContent() {
       </div>
 
       <nav aria-label="Main navigation" className="flex-1 space-y-4 overflow-x-hidden overflow-y-auto px-2 py-3">
+        {/* SidebarLink reads the pathname, which isn't known when pages like /collections/[id] are prerendered */}
+        <Suspense fallback={<div className="h-8 animate-pulse rounded-md bg-sidebar-accent/50" />}>
+          <SidebarLink
+            href="/dashboard"
+            title="Dashboard"
+            className="in-data-[collapsed]:justify-center in-data-[collapsed]:py-2"
+          >
+            <LayoutDashboard className="size-4 shrink-0 text-muted-foreground" />
+            <span className="truncate in-data-[collapsed]:hidden">Dashboard</span>
+          </SidebarLink>
+        </Suspense>
         <SidebarSection title="Types">
           <Suspense fallback={<SidebarTypeListSkeleton />}>
             <SidebarTypeList />

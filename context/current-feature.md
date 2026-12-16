@@ -1,18 +1,25 @@
-# Current Feature
+# Current Feature: Empty States and Dashboard Link
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-Completed
+In Progress
 
 ## Goals
 
 <!-- Goals & requirements -->
 
+- Empty `/items/[type]` pages show the type's icon, a short hint and a "New <Type>" button instead of one line of text
+- The header's "New <Type>" button is hidden while the empty state shows, so there is only one
+- "Dashboard" link at the top of the sidebar, highlighted on `/dashboard`, also in the collapsed rail and mobile drawer
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- From the 2026-12-16 UI review (items 7 and 8)
+- The "No images outside folders." line stays as it is, since those pages aren't really empty
 
 ## History
 

@@ -4,6 +4,7 @@ import { auth } from "@/auth";
 import ItemCard from "@/components/dashboard/ItemCard";
 import FileRow from "@/components/items/FileRow";
 import ImageCard from "@/components/items/ImageCard";
+import ItemsEmptyState from "@/components/items/ItemsEmptyState";
 import Pagination from "@/components/shared/Pagination";
 import { hasFolders } from "@/lib/db/folders";
 import {
@@ -135,13 +136,13 @@ interface EmptyItemsProps {
 }
 
 async function EmptyItems({ typeName, userId }: EmptyItemsProps) {
-  const label = getItemTypeLabel(typeName).toLowerCase();
   // With folders, an empty list may just mean everything is filed away
   const filed = isFolderItemType(typeName) && (await hasFolders(userId));
+  if (!filed) return <ItemsEmptyState typeName={typeName} />;
 
   return (
     <p className="text-sm text-muted-foreground">
-      {filed ? `No ${label} outside folders.` : `No ${label} yet.`}
+      No {getItemTypeLabel(typeName).toLowerCase()} outside folders.
     </p>
   );
 }
