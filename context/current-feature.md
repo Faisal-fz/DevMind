@@ -1,37 +1,18 @@
-# Current Feature: AI Prompt Optimizer
+# Current Feature
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-In Progress
+Completed
 
 ## Goals
 
 <!-- Goals & requirements -->
 
-- Pro users can improve a saved prompt with AI from the item drawer
-- "Optimize" button (Sparkles icon, Loader2 spinner while running) next to Copy in the content header, for prompt items in the drawer's read view only
-- After generating, Original/Optimized tabs in the header switch between the two versions in the same box; Copy copies the version being shown
-- "Use this" opens the drawer's edit mode with the optimized text in Content, so nothing is saved until the user clicks Save; "Discard" goes back to the original
-- The optimized prompt keeps the original's intent, language, placeholders (e.g. `{{name}}`) and Markdown, and adds no invented requirements
-- `optimizePrompt` server action with Zod validation, `AI_ENABLED`, session, Pro check and the shared `ai` rate limit (20/h per user)
-- Prompts over 8,000 characters are refused with a clear message, and cut-off answers are rejected, so half a prompt never replaces a whole one
-- Free users see the Crown button with the "AI features require Pro subscription" tooltip and the upgrade toast; nothing shows while AI is off
-- Errors show as toasts and leave the prompt unchanged
-- Unit tests for the server action and schema
-
 ## Notes
 
 <!-- Any extra notes -->
-
-- Loaded from an inline description ("prompt optimizer for prompts in the item drawer"), so the details above are proposals based on Explain Code and `docs/ai-integration-plan.md`
-- Differs from the plan: it put the optimizer in the New Item dialog and the edit form, with a streaming API route. This uses the drawer's read view and a server action, like the other AI features
-- Reuse `getAiDenial`/`toAiFailure` in `src/actions/ai.ts`, `AI_MODEL` (`gpt-6-luna`), `useAiAccess`, `EditorTabButton` and `MarkdownPreview`; the Crown button is currently private to `CodeExplainer` and needs sharing
-- The prompt is data to rewrite, not instructions to follow: the model must not answer it
-- The answer is about as long as the prompt, so it needs a higher output token limit and a longer timeout than Explain Code (30s)
-- The result isn't stored: closing the drawer or opening another item drops it, and late results are ignored
-- No migration; notes and the New Item dialog are out of scope
 
 ## History
 
@@ -105,3 +86,4 @@ In Progress
 - AI Explain Code — Pro users get an "Explain" button (Sparkles, Loader2 spinner while running) next to Copy in the code editor header when viewing a snippet or command in the item drawer, not in the create or edit forms; it generates a markdown explanation of about 200–300 words (shorter for simple commands), then Code/Explain tabs replace the button and switch views in the same box; not saved, so closing and reopening the item (or editing it) starts fresh, and there's no regenerate button; new `CodeExplainer` (`src/components/ai/CodeExplainer.tsx`, keyed by item id, results that arrive after closing are ignored) wraps `CodeEditor`, which gained `headerTabs`, `headerAction` and `explanation` props; Monaco stays mounted but invisible behind the explanation so switching back is instant, Copy copies whichever view is open, and the language label is hidden below `sm` once the tabs show; `MarkdownPreview` and `EditorTabButton` moved out of `MarkdownEditor` into `src/components/shared/` and shared by both editors; free users see a Crown button with the tooltip "AI features require Pro subscription" (shadcn `tooltip` added) that shows the upgrade toast when clicked, since touch screens never show tooltips; `getAiAccess`/`useAiAccess` now return `AiAccess` (`available`, `locked` or `unavailable`) instead of a boolean, so nothing shows while `AI_ENABLED` is off, and "Suggest Tags" and "Generate Description" stay hidden unless `available`; `explainCode` server action in `src/actions/ai.ts` (`explainCodeSchema` in `src/lib/validations/ai.ts`, snippet and command only) shares `getAiDenial` and the `ai` rate limit (20/h per user) with the other AI actions, uses `AI_MODEL` (`gpt-6-luna`, the spec's `gpt-5-nano` was shut down), sends up to 8,000 characters (`AI_EXPLAIN_CONTENT_LIMIT`, with `isCutOff` so the answer says it only saw the beginning), has a 30s timeout instead of 15s and rejects cut-off answers; tests for the action and schema (885 tests); no migration; checked in the browser with Playwright and real OpenAI requests (snippet, command at 320px, tabs, failed request, closing mid-request, prompts and edit mode without the button; the Crown with a forced free-user state, not a real free account); the rate limit toast and the server's Pro check weren't checked in the browser; Favorite, Pin and Save wait while an explanation is generating (about 8 seconds), and keyboard focus isn't moved to the new tabs
 
 - Fix AI Rate Limit Wait — after a refusal, users can try again as soon as the sliding window frees a request; `@upstash/ratelimit` kept refused users in an in-memory cache until the window ended (up to an hour for AI), so `ephemeralCache: false` in `getLimiter` (`src/lib/rate-limit.ts`) turns it off for every limit, with the request limits unchanged; the AI limit message is now "You've reached the limit of 20 AI requests per hour. Please try again later." (`aiRateLimitMessage`, number read from the rule) instead of a wait that was often too long; tests for both (887 tests); no migration; the lockout and the fix were confirmed against real Upstash with a small throwaway limit, the new message wasn't checked in the browser; other limits still show the time until the window ends, so people may get back in sooner, and refused requests now use Upstash commands
+- AI Prompt Optimizer — Pro users get an "Optimize" button (Sparkles, Loader2 spinner while running) next to Copy when viewing a prompt in the item drawer, not in the create or edit forms; Original/Optimized tabs then switch between the two versions in the same box, with Discard and "Use this" below; "Use this" opens the drawer's edit mode with the rewrite in Content (`initialContent` on `ItemDrawerEditForm`, `draftContent` in `ItemDrawer`), so nothing is saved until Save, and Cancel keeps the original but drops the rewrite; a rewrite identical to the original shows an "already clear" toast instead of tabs; new `PromptOptimizer` (`src/components/ai/PromptOptimizer.tsx`, keyed by item id, results that arrive after closing are ignored) wraps `MarkdownEditor`, which gained `headerTabs` and `headerAction` props; the access-aware button and the free user's Crown moved out of `CodeExplainer` into shared `AiActionButton` (`src/components/ai/AiActionButton.tsx`); `optimizePrompt` server action in `src/actions/ai.ts` (`optimizePromptSchema` in `src/lib/validations/ai.ts`) shares `getAiDenial` and the `ai` rate limit (20/h per user) with the other AI actions, uses `AI_MODEL` (`gpt-6-luna`), keeps intent, language and placeholders like `{{name}}`, refuses prompts over 8,000 characters (`AI_OPTIMIZE_CONTENT_LIMIT`) instead of cutting them, rejects cut-off answers (4,000 output tokens) and has a 60s timeout without retries; a server action rather than the integration plan's streaming route; tests for the action and schema (900 tests); no migration; checked in the browser with Playwright and real OpenAI requests (tabs, Discard, Use this with Cancel and Save, failed request, too-long prompt, 375 and 320px, Explain button still there; the Crown with a forced free-user state, not a real free account); the rate limit message and the time a prompt near 8,000 characters takes weren't checked
