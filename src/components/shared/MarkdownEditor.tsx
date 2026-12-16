@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Check, Copy } from "lucide-react";
 import { cn } from "cn";
 import EditorTabButton from "@/components/shared/EditorTabButton";
@@ -19,6 +19,10 @@ interface MarkdownEditorProps {
   "aria-describedby"?: string;
   invalid?: boolean;
   className?: string;
+  // Replaces the Write/Preview tabs
+  headerTabs?: ReactNode;
+  // Shown next to the copy button
+  headerAction?: ReactNode;
 }
 
 export default function MarkdownEditor({
@@ -30,6 +34,8 @@ export default function MarkdownEditor({
   "aria-describedby": ariaDescribedBy,
   invalid = false,
   className,
+  headerTabs,
+  headerAction,
 }: MarkdownEditorProps) {
   const [tab, setTab] = useState<Tab>(readOnly ? "preview" : "write");
   const { copied, copy } = useCopyToClipboard();
@@ -45,30 +51,36 @@ export default function MarkdownEditor({
     >
       <div className="flex items-center gap-3 border-b bg-white/[0.03] px-3 py-1.5">
         <div role="tablist" aria-label={`${ariaLabel} view`} className="flex items-center gap-1">
-          {!readOnly && (
-            <EditorTabButton
-              label="Write"
-              selected={activeTab === "write"}
-              onSelect={() => setTab("write")}
-            />
+          {headerTabs || (
+            <>
+              {!readOnly && (
+                <EditorTabButton
+                  label="Write"
+                  selected={activeTab === "write"}
+                  onSelect={() => setTab("write")}
+                />
+              )}
+              <EditorTabButton
+                label="Preview"
+                selected={activeTab === "preview"}
+                onSelect={readOnly ? undefined : () => setTab("preview")}
+              />
+            </>
           )}
-          <EditorTabButton
-            label="Preview"
-            selected={activeTab === "preview"}
-            onSelect={readOnly ? undefined : () => setTab("preview")}
-          />
         </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          className="ml-auto"
-          onClick={() => copy(value)}
-          disabled={value === ""}
-          aria-label="Copy content"
-        >
-          {copied ? <Check /> : <Copy />}
-        </Button>
+        <div className="ml-auto flex items-center gap-1">
+          {headerAction}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            onClick={() => copy(value)}
+            disabled={value === ""}
+            aria-label="Copy content"
+          >
+            {copied ? <Check /> : <Copy />}
+          </Button>
+        </div>
       </div>
 
       {activeTab === "write" ? (

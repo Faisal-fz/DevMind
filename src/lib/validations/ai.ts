@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { AI_CONTENT_LIMIT, AI_EXPLAIN_CONTENT_LIMIT } from "@/lib/constants/ai";
+import {
+  AI_CONTENT_LIMIT,
+  AI_EXPLAIN_CONTENT_LIMIT,
+  AI_OPTIMIZE_CONTENT_LIMIT,
+} from "@/lib/constants/ai";
 import { CREATABLE_ITEM_TYPES } from "@/lib/constants/item-types";
 import { ITEM_LIMITS } from "@/lib/validations/items";
 
@@ -58,3 +62,16 @@ export const explainCodeSchema = z
   }));
 
 export type ExplainCodeData = z.output<typeof explainCodeSchema>;
+
+export const optimizePromptSchema = z.object({
+  content: z
+    .string()
+    .trim()
+    .min(1, "There's no prompt to optimize")
+    .max(
+      AI_OPTIMIZE_CONTENT_LIMIT,
+      `This prompt is too long to optimize. The limit is ${AI_OPTIMIZE_CONTENT_LIMIT.toLocaleString("en-US")} characters.`,
+    ),
+});
+
+export type OptimizePromptData = z.output<typeof optimizePromptSchema>;

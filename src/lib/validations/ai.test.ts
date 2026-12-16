@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { AI_CONTENT_LIMIT, AI_EXPLAIN_CONTENT_LIMIT } from "@/lib/constants/ai";
-import { explainCodeSchema, generateAutoTagsSchema, generateDescriptionSchema } from "./ai";
+import {
+  AI_CONTENT_LIMIT,
+  AI_EXPLAIN_CONTENT_LIMIT,
+  AI_OPTIMIZE_CONTENT_LIMIT,
+} from "@/lib/constants/ai";
+import {
+  explainCodeSchema,
+  generateAutoTagsSchema,
+  generateDescriptionSchema,
+  optimizePromptSchema,
+} from "./ai";
 
 describe("generateAutoTagsSchema", () => {
   it("trims the title and cuts content to the AI limit", () => {
@@ -117,5 +126,28 @@ describe("explainCodeSchema", () => {
       expect(explainCodeSchema.safeParse({ ...base, ...fields }).success).toBe(false);
     }
     expect(explainCodeSchema.safeParse(null).success).toBe(false);
+  });
+});
+
+describe("optimizePromptSchema", () => {
+  it("trims the prompt and accepts it up to the limit", () => {
+    const content = "a".repeat(AI_OPTIMIZE_CONTENT_LIMIT);
+
+    expect(optimizePromptSchema.parse({ content: ` ${content}\n` })).toEqual({ content });
+  });
+
+  it("refuses a longer prompt instead of cutting it", () => {
+    const result = optimizePromptSchema.safeParse({
+      content: "a".repeat(AI_OPTIMIZE_CONTENT_LIMIT + 1),
+    });
+
+    expect(result.error?.issues[0]?.message).toContain("too long to optimize");
+    expect(result.error?.issues[0]?.message).toContain("8,000");
+  });
+
+  it("rejects blank and missing prompts", () => {
+    for (const data of [{ content: " \n" }, { content: null }, {}, null]) {
+      expect(optimizePromptSchema.safeParse(data).success).toBe(false);
+    }
   });
 });
