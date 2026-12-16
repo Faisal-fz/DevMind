@@ -16,6 +16,7 @@ In Progress
 - The webhook logs and ignores subscriptions Razorpay doesn't know, instead of answering 500
 - Razorpay requests time out (10 seconds, 3 seconds in the webhook)
 - Cancelling while a failed payment is being retried ends the subscription right away
+- `HALTED` subscriptions can be cancelled in settings too, so a card updated from Razorpay's email can't start charges the user doesn't want
 
 ## Notes
 
@@ -24,6 +25,7 @@ In Progress
 - Found in the 2026-12-16 billing review; Razorpay's `current_end` already covers the unpaid period once a renewal fails
 - Failed renewals tested with a real Test mode subscription on 2026-12-16: Razorpay moved `current_end` to February while the January invoice was unpaid, also after reactivating it
 - Razorpay's "Update payment method" page refused the test card ("Please login"), so the settings page no longer links to it
+- "Subscribe again" tested with a real Test mode payment: the old subscription was cancelled and the new one is active, with its invoice paid
 - No migration
 - Not included: a daily check for missed webhooks, refunds and disputes, legal pages, Live keys
 

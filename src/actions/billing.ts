@@ -43,8 +43,8 @@ const PAYMENT_MISMATCH_ERROR = "This payment doesn't match your subscription.";
 const NO_SUBSCRIPTION_ERROR = "You don't have an active subscription to cancel.";
 const ALREADY_CANCELLING_ERROR = "Your subscription is already set to cancel.";
 
-// Statuses Razorpay will charge again, so the only ones a user can cancel
-const CANCELLABLE_STATUSES: ReadonlySet<SubscriptionStatus> = new Set(["ACTIVE", "PENDING"]);
+// Statuses Razorpay can charge again, so the only ones a user can cancel
+const CANCELLABLE_STATUSES: ReadonlySet<SubscriptionStatus> = new Set(["ACTIVE", "PENDING", "HALTED"]);
 
 // Deals with an unpaid subscription left over from an earlier checkout. Returns an error to stop at,
 // or null to go ahead with a new subscription.
@@ -184,12 +184,13 @@ async function scheduleCancellation(userId: string): Promise<CancelSubscriptionR
   if (state.cancelAtPeriodEnd) return { success: false, error: ALREADY_CANCELLING_ERROR };
   let { currentPeriodEnd } = state;
 
-  if (state.subscriptionStatus === "PENDING") {
+  if (state.subscriptionStatus !== "ACTIVE") {
     const latest = toSubscriptionEntity(await getRazorpay().subscriptions.fetch(subscriptionId));
-    if (latest.status !== "active") return cancelUnpaidRenewal(latest);
-    // A retry has just gone through, so there is a paid period to finish
     const synced = await syncSubscription(latest);
-    if (synced) currentPeriodEnd = synced.currentPeriodEnd;
+    if (!synced) return { success: false, error: GENERIC_ERROR };
+    if (synced.status !== "ACTIVE") return cancelUnpaidRenewal(latest);
+    // A later charge has gone through, so there is a paid period to finish
+    currentPeriodEnd = synced.currentPeriodEnd;
   }
 
   // Razorpay keeps the subscription active until the cycle ends, then sends subscription.cancelled

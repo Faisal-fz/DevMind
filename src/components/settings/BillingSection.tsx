@@ -13,8 +13,9 @@ import { getBillingSummary } from "@/lib/db/billing";
 import { formatLongDate } from "@/lib/format";
 import type { BillingSummary } from "@/types/billing";
 
-// Statuses Razorpay will charge again at the end of the period, so the user can cancel them
-const RENEWING_STATUSES: ReadonlySet<SubscriptionStatus> = new Set(["ACTIVE", "PENDING"]);
+// Statuses Razorpay can charge again, so the user can cancel them. That includes a halted subscription:
+// it starts charging again if the card is updated from Razorpay's email.
+const CANCELLABLE_STATUSES: ReadonlySet<SubscriptionStatus> = new Set(["ACTIVE", "PENDING", "HALTED"]);
 
 // After a failed payment the saved date is the end of the last paid period, usually in the past
 const PERIOD_LABELS: Partial<Record<SubscriptionStatus, string>> = {
@@ -65,7 +66,7 @@ interface SubscriptionDetailsProps {
 
 function SubscriptionDetails({ summary, hasPro }: SubscriptionDetailsProps) {
   const planLabel = summary.plan ? BILLING_PLANS[summary.plan].label : null;
-  const canCancel = RENEWING_STATUSES.has(summary.status) && !summary.cancelAtPeriodEnd;
+  const canCancel = CANCELLABLE_STATUSES.has(summary.status) && !summary.cancelAtPeriodEnd;
 
   return (
     <div className="space-y-4">
@@ -83,7 +84,7 @@ function SubscriptionDetails({ summary, hasPro }: SubscriptionDetailsProps) {
       {canCancel && (
         <CancelSubscriptionDialog
           currentPeriodEnd={summary.currentPeriodEnd?.toISOString() ?? null}
-          isPaymentPending={summary.status === "PENDING"}
+          status={summary.status}
         />
       )}
     </div>

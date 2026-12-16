@@ -6,19 +6,22 @@ import { toast } from "sonner";
 import { cancelSubscription } from "@/actions/billing";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import { Button } from "@/components/ui/button";
+import type { SubscriptionStatus } from "@/generated/prisma/client";
 import { GENERIC_ERROR } from "@/lib/constants/errors";
 import { formatLongDate } from "@/lib/format";
 
 interface CancelSubscriptionDialogProps {
   // ISO date the current paid period ends
   currentPeriodEnd: string | null;
-  // The last payment failed and is being retried, so cancelling ends Pro right away
-  isPaymentPending: boolean;
+  status: SubscriptionStatus;
 }
 
-function getDescription(periodEnd: string | null, isPaymentPending: boolean): string {
-  if (isPaymentPending) {
+function getDescription(periodEnd: string | null, status: SubscriptionStatus): string {
+  if (status === "PENDING") {
     return "Your last payment failed, so Pro ends right away. Razorpay stops retrying the payment.";
+  }
+  if (status === "HALTED") {
+    return "Your last payment failed. After cancelling, this subscription can't charge you again, even if you update your card.";
   }
   const keepPro = periodEnd
     ? `You keep Pro until ${periodEnd}, and you won't be charged again.`
@@ -28,7 +31,7 @@ function getDescription(periodEnd: string | null, isPaymentPending: boolean): st
 
 export default function CancelSubscriptionDialog({
   currentPeriodEnd,
-  isPaymentPending,
+  status,
 }: CancelSubscriptionDialogProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -36,7 +39,7 @@ export default function CancelSubscriptionDialog({
 
   function handleSuccess() {
     toast.success("Subscription cancelled", {
-      description: periodEnd && !isPaymentPending ? `You keep Pro until ${periodEnd}.` : undefined,
+      description: periodEnd && status === "ACTIVE" ? `You keep Pro until ${periodEnd}.` : undefined,
     });
     router.refresh();
   }
@@ -47,10 +50,10 @@ export default function CancelSubscriptionDialog({
       onOpenChange={setOpen}
       trigger={<Button variant="outline">Cancel subscription</Button>}
       title="Cancel your Pro subscription?"
-      description={getDescription(periodEnd, isPaymentPending)}
+      description={getDescription(periodEnd, status)}
       confirmLabel="Cancel subscription"
       pendingLabel="Cancelling..."
-      cancelLabel="Keep Pro"
+      cancelLabel={status === "HALTED" ? "Keep subscription" : "Keep Pro"}
       action={cancelSubscription}
       onSuccess={handleSuccess}
       errorMessage={GENERIC_ERROR}
