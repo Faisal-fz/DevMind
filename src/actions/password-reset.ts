@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { GENERIC_ERROR } from "@/lib/constants/errors";
 import { checkRateLimit, getClientIp, rateLimitMessage } from "@/lib/rate-limit";
 import { BCRYPT_SALT_ROUNDS, emailSchema, resetPasswordSchema } from "@/lib/validations/auth";
+import { getFieldErrors } from "@/lib/validations/field-errors";
 import { sendPasswordResetEmail } from "@/lib/email/password-reset-email";
 import {
   isInPasswordResetCooldown,
@@ -16,6 +17,8 @@ import {
 } from "@/lib/email/password-reset-token";
 
 type ResetField = "password" | "confirmPassword";
+
+const RESET_FIELDS: readonly ResetField[] = ["password", "confirmPassword"];
 
 export interface ForgotPasswordState {
   success: boolean;
@@ -89,15 +92,10 @@ export async function resetPassword(
   });
 
   if (!parsed.success) {
-    const fieldErrors: ResetPasswordState["fieldErrors"] = {};
-    for (const issue of parsed.error.issues) {
-      const field = issue.path[0];
-      if (field === "token") return { success: false, tokenInvalid: true, error: issue.message };
-      if ((field === "password" || field === "confirmPassword") && !fieldErrors[field]) {
-        fieldErrors[field] = issue.message;
-      }
-    }
-    return { success: false, fieldErrors };
+    // A bad link can't be fixed in the form, so it comes before any field errors
+    const { token } = getFieldErrors(parsed.error, ["token"]);
+    if (token) return { success: false, tokenInvalid: true, error: token };
+    return { success: false, fieldErrors: getFieldErrors(parsed.error, RESET_FIELDS) };
   }
 
   const limit = await checkRateLimit("resetPassword", getClientIp(await headers()));

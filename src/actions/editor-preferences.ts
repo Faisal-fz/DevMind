@@ -1,11 +1,11 @@
 "use server";
 
-import { auth } from "@/auth";
 import {
   getEditorPreferences as getEditorPreferencesQuery,
   updateEditorPreferences as updateEditorPreferencesQuery,
 } from "@/lib/db/editor-preferences";
 import { GENERIC_ERROR, SIGNED_OUT_ERROR } from "@/lib/constants/errors";
+import { getUserId } from "@/lib/session";
 import { editorPreferencesSchema } from "@/lib/validations/editor-preferences";
 import type { EditorPreferencesResult } from "@/types/editor-preferences";
 
@@ -13,8 +13,7 @@ const INVALID_ERROR = "Those editor settings aren't valid.";
 
 export async function getEditorPreferences(): Promise<EditorPreferencesResult> {
   try {
-    const session = await auth();
-    const userId = session?.user?.id;
+    const userId = await getUserId();
     if (!userId) return { success: false, error: SIGNED_OUT_ERROR };
 
     const preferences = await getEditorPreferencesQuery(userId);
@@ -31,8 +30,7 @@ export async function updateEditorPreferences(data: unknown): Promise<EditorPref
   if (!parsed.success) return { success: false, error: INVALID_ERROR };
 
   try {
-    const session = await auth();
-    const userId = session?.user?.id;
+    const userId = await getUserId();
     if (!userId) return { success: false, error: SIGNED_OUT_ERROR };
 
     const updated = await updateEditorPreferencesQuery(userId, parsed.data);

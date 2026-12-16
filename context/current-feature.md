@@ -4,11 +4,20 @@
 
 <!-- Not Started|In Progress|Completed -->
 
-Completed
+In Progress
 
 ## Goals
 
 <!-- Goals & requirements -->
+
+Shared Helpers for Server Actions (refactor from the duplicate code scan of `src/actions`)
+
+- One `getFieldErrors` helper turns Zod issues into `fieldErrors`, replacing 7 copies in the actions and 1 in `RegisterForm`
+- `createItem` returns "Choose a file to upload" on the `file` field, which was dropped before
+- One `getUserId` helper reads the signed-in user's id in every action that needs it
+- One `askAi` function in `src/actions/ai.ts` holds the settings all OpenAI requests share (model, no reasoning, `store: false`, cut-off answers rejected)
+- One `isValidId` helper replaces the item, collection and folder copies
+- Repeated error texts come from `src/lib/constants/errors.ts`
 
 ## Notes
 
