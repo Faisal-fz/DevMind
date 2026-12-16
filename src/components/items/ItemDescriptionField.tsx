@@ -123,7 +123,7 @@ interface GenerateDescriptionButtonProps {
 
 // Hidden for users without AI access; the action checks again
 function GenerateDescriptionButton({ onClick, isGenerating, disabled }: GenerateDescriptionButtonProps) {
-  if (!useAiAccess()) return null;
+  if (useAiAccess() !== "available") return null;
 
   return (
     <Button type="button" variant="ghost" size="xs" onClick={onClick} disabled={disabled || isGenerating}>

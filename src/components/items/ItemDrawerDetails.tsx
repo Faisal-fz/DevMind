@@ -10,8 +10,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "cn";
+import CodeExplainer from "@/components/ai/CodeExplainer";
 import { Badge } from "@/components/ui/badge";
-import CodeEditor from "@/components/shared/CodeEditor";
 import MarkdownEditor from "@/components/shared/MarkdownEditor";
 import { isCodeItemType, isMarkdownItemType } from "@/lib/constants/item-types";
 import { getFolderColorClasses, getFolderHref } from "@/lib/constants/folders";
@@ -101,7 +101,14 @@ function ItemContent({ item }: ItemDrawerDetailsProps) {
   if (!item.content) return <p className="text-muted-foreground">No content.</p>;
 
   if (isCodeItemType(item.typeName)) {
-    return <CodeEditor value={item.content} language={item.language} readOnly ariaLabel="Content" />;
+    return (
+      <CodeExplainer
+        key={item.id}
+        type={item.typeName}
+        content={item.content}
+        language={item.language}
+      />
+    );
   }
 
   if (isMarkdownItemType(item.typeName)) {

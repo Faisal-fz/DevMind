@@ -1,13 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import Markdown, { type Components } from "react-markdown";
-import remarkGfm from "remark-gfm";
 import { Check, Copy } from "lucide-react";
 import { cn } from "cn";
+import EditorTabButton from "@/components/shared/EditorTabButton";
+import MarkdownPreview from "@/components/shared/MarkdownPreview";
 import { Button } from "@/components/ui/button";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
-import { transformMarkdownUrl } from "@/lib/markdown";
 
 type Tab = "write" | "preview";
 
@@ -20,60 +19,6 @@ interface MarkdownEditorProps {
   "aria-describedby"?: string;
   invalid?: boolean;
   className?: string;
-}
-
-const MARKDOWN_COMPONENTS: Components = {
-  // Links open in a new tab; unsafe URLs lose their href in urlTransform, so render them as text
-  a({ href, children }) {
-    if (!href) return <span>{children}</span>;
-    return (
-      <a href={href} target="_blank" rel="noopener noreferrer">
-        {children}
-      </a>
-    );
-  },
-};
-
-function MarkdownPreview({ value }: { value: string }) {
-  if (value.trim() === "") {
-    return <p className="px-4 py-3 text-sm text-muted-foreground">Nothing to preview.</p>;
-  }
-  return (
-    <div className="markdown-preview max-h-[400px] overflow-y-auto px-4 py-3">
-      {/* Raw HTML in the markdown is skipped, never rendered */}
-      <Markdown
-        remarkPlugins={[remarkGfm]}
-        skipHtml
-        urlTransform={transformMarkdownUrl}
-        components={MARKDOWN_COMPONENTS}
-      >
-        {value}
-      </Markdown>
-    </div>
-  );
-}
-
-interface TabButtonProps {
-  label: string;
-  selected: boolean;
-  onSelect?: () => void;
-}
-
-function TabButton({ label, selected, onSelect }: TabButtonProps) {
-  return (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={selected}
-      onClick={onSelect}
-      className={cn(
-        "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
-        selected ? "bg-white/10 text-foreground" : "text-muted-foreground hover:text-foreground",
-      )}
-    >
-      {label}
-    </button>
-  );
 }
 
 export default function MarkdownEditor({
@@ -101,9 +46,13 @@ export default function MarkdownEditor({
       <div className="flex items-center gap-3 border-b bg-white/[0.03] px-3 py-1.5">
         <div role="tablist" aria-label={`${ariaLabel} view`} className="flex items-center gap-1">
           {!readOnly && (
-            <TabButton label="Write" selected={activeTab === "write"} onSelect={() => setTab("write")} />
+            <EditorTabButton
+              label="Write"
+              selected={activeTab === "write"}
+              onSelect={() => setTab("write")}
+            />
           )}
-          <TabButton
+          <EditorTabButton
             label="Preview"
             selected={activeTab === "preview"}
             onSelect={readOnly ? undefined : () => setTab("preview")}
