@@ -1,21 +1,9 @@
 "use client";
 
-import { useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { deleteCollection } from "@/actions/collections";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogMedia,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import ConfirmDialog from "@/components/shared/ConfirmDialog";
 
 interface DeleteCollectionDialogProps {
   collectionId: string;
@@ -34,52 +22,29 @@ export default function DeleteCollectionDialog({
   redirectTo,
 }: DeleteCollectionDialogProps) {
   const router = useRouter();
-  const [isPending, startTransition] = useTransition();
 
-  function handleOpenChange(nextOpen: boolean) {
-    // Keep the dialog open while the delete is in flight
-    if (isPending) return;
-    onOpenChange(nextOpen);
-  }
-
-  function handleDelete() {
-    startTransition(async () => {
-      try {
-        const result = await deleteCollection(collectionId);
-        if (!result.success) {
-          toast.error(result.error ?? "Couldn't delete this collection.");
-          return;
-        }
-        onOpenChange(false);
-        toast.success("Collection deleted");
-        if (redirectTo) router.replace(redirectTo);
-        router.refresh();
-      } catch {
-        toast.error("Couldn't delete this collection. Please try again.");
-      }
-    });
+  function handleSuccess() {
+    toast.success("Collection deleted");
+    if (redirectTo) router.replace(redirectTo);
+    router.refresh();
   }
 
   return (
-    <AlertDialog open={open} onOpenChange={handleOpenChange}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogMedia className="bg-destructive/10 text-destructive">
-            <TriangleAlert />
-          </AlertDialogMedia>
-          <AlertDialogTitle>Delete this collection?</AlertDialogTitle>
-          <AlertDialogDescription>
-            <span className="font-medium break-words text-foreground">{collectionName}</span> will
-            be deleted. Its items are kept, they just won&apos;t be in this collection anymore.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={isPending}>Cancel</AlertDialogCancel>
-          <AlertDialogAction variant="destructive" onClick={handleDelete} disabled={isPending}>
-            {isPending ? "Deleting..." : "Delete collection"}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <ConfirmDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Delete this collection?"
+      description={
+        <>
+          <span className="font-medium break-words text-foreground">{collectionName}</span> will be
+          deleted. Its items are kept, they just won&apos;t be in this collection anymore.
+        </>
+      }
+      confirmLabel="Delete collection"
+      pendingLabel="Deleting..."
+      action={() => deleteCollection(collectionId)}
+      onSuccess={handleSuccess}
+      errorMessage="Couldn't delete this collection. Please try again."
+    />
   );
 }

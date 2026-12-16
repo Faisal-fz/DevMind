@@ -1,18 +1,61 @@
-# Current Feature
+# Current Feature: Component Refactor
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-Completed
+In Progress (step 1 of 4: `refactor/component-dialogs-toggles`)
 
 ## Goals
 
 <!-- Goals & requirements -->
 
+Share duplicated code and split large files in `src/components` and `src/hooks` (from the 2026-12-16 duplicate code scan). Work through the steps in order.
+
+### Step 1: Error handling, confirm dialogs and toggles
+
+- A failed request shows an error toast (or the form's own inline error) instead of reaching the error page, in: `ItemDrawerEditForm` (typed edits are kept), `DeleteItemDialog`, `DeleteFolderDialog`, `DeleteAccountDialog`, `CancelSubscriptionDialog`, `FolderFavoriteButton`, `CheckoutButton` (both requests), `ResendVerificationButton`, `useFavoriteToggle` and `usePinToggle`
+- One `ConfirmDialog` in `src/components/shared/` for deleting an item, folder or collection and cancelling a subscription
+- One `useOptimisticToggle` hook behind `useFavoriteToggle` and `usePinToggle`, whose call sites don't change
+- One `FavoriteButton` for the collection and folder headers; folders gain the instant update and toast that items and collections have
+
+### Step 2: Native select and small shared pieces
+
+- One `NativeSelect` in `src/components/shared/` for `FolderSelect`, `LanguageSelect` and `EditorPreferencesSection`
+- `formatLongDate` in `src/lib/format.ts` replaces the long date formatters in `ItemDrawerDetails`, `CancelSubscriptionDialog`, `BillingSection` and `ProfileInfo`; the join date on `/profile` is then in UTC like the others
+- `formatFolderCount` becomes a general `formatCount`, also used for "1 item / 2 items" in `CollectionCard`, `SearchPaletteCommand` and `/collections/[id]`
+- `ItemDrawerActions` copies with `useCopyToClipboard`
+- Server components that only need the user's id use `getUserId()`: `RecentCollections`, `StatsCards`, `FolderTiles`, `ItemsList`, `NewItemButton`, `SidebarCollectionList`, `SidebarFolderList` and `UpgradeButton`
+- Shared components for the yellow favorite star, the pin and star pair, the sidebar list skeleton, the stat card and the editor window dots
+
+### Step 3: Item forms
+
+- `NewItemDialog` and `ItemDrawerEditForm` share their content, URL, folder and collections fields, the form values type and the payload fields they have in common
+- `NewItemForm` moves out of `NewItemDialog` into its own file
+
+### Step 4: AI requests, form dialogs and file splits
+
+- One `useAiRequest` hook for `CodeExplainer`, `PromptOptimizer`, `ItemDescriptionField` and `ItemTagsField`; a tag suggestion that arrives after the form is closed is ignored
+- `AiActionButton` also covers "Suggest Tags" and "Generate Description", which stay hidden for free users
+- One `useFormDialog` hook (form resets on open, dialog can't close while saving) for the new item, folder, collection, move to folder and change password dialogs
+- `ItemContent` and `ItemDrawerMeta` move out of `ItemDrawerDetails`
+- The image gallery, file list and skeletons move out of `ItemsList`, with a new `ItemGrid` that `/collections/[id]` also uses
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- Apart from the changes named in the goals, everything looks and works as before: same texts, `aria-*` attributes, `sr-only` text, responsive classes and order of fields in each form
+- The missing error handling was found by reading the code (there is no `error.tsx` in `src/app`); reproduce it in the browser first, e.g. by going offline before saving
+- Share the item form fields, not the whole form: the two forms order their fields differently. `useFolderOptions` stays in the forms, so switching between types doesn't load the folders again
+- `DeleteAccountDialog` gets the error handling but not `ConfirmDialog`, because of its typed confirmation and inline errors
+- `connection()` must still run before the session is read, and both stay inside Suspense; server components stay server components
+- Keep the nested `startTransition` in the toggle hooks, so the new value holds until fresh data arrives
+- Change password can currently be closed while saving; decide in step 4 whether it should be locked like the other dialogs
+- Left alone on purpose: `CodeEditor`, `PricingPlans` and the `BillingSection` layout (long, but one job each), the auth forms, and `FormField` / `ItemFormField`
+- Vitest tests for new or changed helpers in `src/lib`; components and hooks are checked in the browser
+- One branch and commit per step, with `npm run test:run` and `npm run build` passing each time
+- No migration and no new dependencies
 
 ## History
 

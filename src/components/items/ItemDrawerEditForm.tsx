@@ -28,6 +28,8 @@ import { useCollectionOptions } from "@/hooks/use-collection-options";
 import { parseTagsInput, type UpdateItemInput } from "@/lib/validations/items";
 import type { ItemDetailData, UpdateItemResult } from "@/types/items";
 
+const SAVE_ERROR = "Couldn't save this item. Please try again.";
+
 type FieldErrors = NonNullable<UpdateItemResult["fieldErrors"]>;
 
 interface ItemDrawerEditFormProps {
@@ -103,15 +105,19 @@ export default function ItemDrawerEditForm({
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     startTransition(async () => {
-      const result = await updateItem(item.id, toPayload(item.typeName, values));
-      if (!result.success || !result.data) {
-        setFieldErrors(result.fieldErrors ?? {});
-        toast.error(result.error ?? "Couldn't save this item.");
-        return;
+      try {
+        const result = await updateItem(item.id, toPayload(item.typeName, values));
+        if (!result.success || !result.data) {
+          setFieldErrors(result.fieldErrors ?? {});
+          toast.error(result.error ?? SAVE_ERROR);
+          return;
+        }
+        toast.success("Item updated");
+        onSaved(result.data);
+        router.refresh();
+      } catch {
+        toast.error(SAVE_ERROR);
       }
-      toast.success("Item updated");
-      onSaved(result.data);
-      router.refresh();
     });
   }
 

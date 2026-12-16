@@ -1,11 +1,13 @@
 "use client";
 
-import { startTransition, useOptimistic, useTransition } from "react";
-import { useRouter } from "next/navigation";
-import { toast } from "sonner";
+import { useOptimisticToggle } from "@/hooks/use-optimistic-toggle";
 import type { ToggleFavoriteResult } from "@/types/favorites";
 
-const TOGGLE_ERROR = "Couldn't update favorites. Please try again.";
+const MESSAGES = {
+  on: "Added to favorites",
+  off: "Removed from favorites",
+  error: "Couldn't update favorites. Please try again.",
+};
 
 interface UseFavoriteToggleOptions {
   // The confirmed value (server props or the drawer's item state)
@@ -21,36 +23,19 @@ interface FavoriteToggle {
   toggleFavorite: () => void;
 }
 
-// Shows the new value right away, reverts if the action fails, and refreshes server
-// data (card stars, sidebar favorites, favorites-first order) once it succeeds
+// The refresh updates card stars, sidebar favorites and the favorites-first order
 export function useFavoriteToggle({
   isFavorite,
   toggle,
   onToggled,
 }: UseFavoriteToggleOptions): FavoriteToggle {
-  const router = useRouter();
-  const [isPending, startToggle] = useTransition();
-  const [optimisticIsFavorite, setOptimisticIsFavorite] = useOptimistic(isFavorite);
+  const { value, isPending, toggleValue } = useOptimisticToggle({
+    value: isFavorite,
+    toggle,
+    getStored: (data) => data.isFavorite,
+    messages: MESSAGES,
+    onToggled,
+  });
 
-  function toggleFavorite() {
-    if (isPending) return;
-    startToggle(async () => {
-      setOptimisticIsFavorite(!isFavorite);
-      const result = await toggle();
-      if (!result.success || !result.data) {
-        toast.error(result.error ?? TOGGLE_ERROR);
-        return;
-      }
-
-      const stored = result.data.isFavorite;
-      toast.success(stored ? "Added to favorites" : "Removed from favorites");
-      // Inside the transition, so the optimistic value holds until the new data arrives
-      startTransition(() => {
-        onToggled?.(stored);
-        router.refresh();
-      });
-    });
-  }
-
-  return { isFavorite: optimisticIsFavorite, isPending, toggleFavorite };
+  return { isFavorite: value, isPending, toggleFavorite: toggleValue };
 }

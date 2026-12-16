@@ -1,11 +1,13 @@
 "use client";
 
-import { startTransition, useOptimistic, useTransition } from "react";
-import { useRouter } from "next/navigation";
-import { toast } from "sonner";
+import { useOptimisticToggle } from "@/hooks/use-optimistic-toggle";
 import type { TogglePinResult } from "@/types/items";
 
-const TOGGLE_ERROR = "Couldn't update the pin. Please try again.";
+const MESSAGES = {
+  on: "Item pinned",
+  off: "Item unpinned",
+  error: "Couldn't update the pin. Please try again.",
+};
 
 interface UsePinToggleOptions {
   // The confirmed value (the drawer's item state)
@@ -21,32 +23,15 @@ interface PinToggle {
   togglePin: () => void;
 }
 
-// Shows the new value right away, reverts if the action fails, and refreshes server
-// data (card pin icons, pinned-first order, dashboard Pinned section) once it succeeds
+// The refresh updates card pin icons, the pinned-first order and the dashboard Pinned section
 export function usePinToggle({ isPinned, toggle, onToggled }: UsePinToggleOptions): PinToggle {
-  const router = useRouter();
-  const [isPending, startToggle] = useTransition();
-  const [optimisticIsPinned, setOptimisticIsPinned] = useOptimistic(isPinned);
+  const { value, isPending, toggleValue } = useOptimisticToggle({
+    value: isPinned,
+    toggle,
+    getStored: (data) => data.isPinned,
+    messages: MESSAGES,
+    onToggled,
+  });
 
-  function togglePin() {
-    if (isPending) return;
-    startToggle(async () => {
-      setOptimisticIsPinned(!isPinned);
-      const result = await toggle();
-      if (!result.success || !result.data) {
-        toast.error(result.error ?? TOGGLE_ERROR);
-        return;
-      }
-
-      const stored = result.data.isPinned;
-      toast.success(stored ? "Item pinned" : "Item unpinned");
-      // Inside the transition, so the optimistic value holds until the new data arrives
-      startTransition(() => {
-        onToggled?.(stored);
-        router.refresh();
-      });
-    });
-  }
-
-  return { isPinned: optimisticIsPinned, isPending, togglePin };
+  return { isPinned: value, isPending, togglePin: toggleValue };
 }
