@@ -25,3 +25,11 @@ export interface ExplainCodeResult {
   // Free user: show the upgrade toast
   upgradeRequired?: boolean;
 }
+
+export interface OptimizePromptResult {
+  success: boolean;
+  data?: { optimizedPrompt: string };
+  error?: string;
+  // Free user: show the upgrade toast
+  upgradeRequired?: boolean;
+}

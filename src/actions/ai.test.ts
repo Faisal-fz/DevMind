@@ -20,7 +20,7 @@ vi.mock("@/lib/rate-limit", async (importOriginal) => ({
   checkRateLimit: mocks.checkRateLimit,
 }));
 
-import { explainCode, generateAutoTags, generateDescription } from "./ai";
+import { explainCode, generateAutoTags, generateDescription, optimizePrompt } from "./ai";
 
 const valid = { title: "useAuth hook", content: "export function useAuth() {}" };
 
@@ -301,5 +301,92 @@ describe("explainCode", () => {
 
     expect((await explainCode(code)).error).toContain("AI service is unavailable");
     expect(JSON.stringify(log.mock.calls)).not.toContain("git reset");
+  });
+});
+
+describe("optimizePrompt", () => {
+  const prompt = { content: "Review {{code}}\nand tell me whats wrong" };
+
+  beforeEach(() => {
+    mocks.responsesCreate.mockResolvedValue({
+      status: "completed",
+      output_text: "\nReview this code:\n\n{{code}}\n\n- List each bug\n",
+    });
+  });
+
+  it("returns the rewritten prompt with its formatting kept", async () => {
+    const result = await optimizePrompt(prompt);
+
+    expect(result).toEqual({
+      success: true,
+      data: { optimizedPrompt: "Review this code:\n\n{{code}}\n\n- List each bug" },
+    });
+    expect(mocks.canUseAi).toHaveBeenCalledWith("user-1");
+    expect(mocks.checkRateLimit).toHaveBeenCalledWith("ai", "user-1");
+    const request = mocks.responsesCreate.mock.calls[0][0];
+    expect(request).toMatchObject({ model: "test-model", store: false });
+    expect(request.input).toContain(prompt.content);
+  });
+
+  it.each([
+    ["a blank prompt", " \n", "There's no prompt to optimize"],
+    ["a prompt over the limit", "a".repeat(8001), "too long to optimize"],
+  ])("rejects %s before checking the session", async (_label, content, error) => {
+    const result = await optimizePrompt({ content });
+
+    expect(result.success).toBe(false);
+    expect(result.error).toContain(error);
+    expect(mocks.auth).not.toHaveBeenCalled();
+  });
+
+  it("is unavailable while AI is switched off", async () => {
+    vi.stubEnv("AI_ENABLED", "false");
+
+    expect((await optimizePrompt(prompt)).error).toBe("AI features aren't available yet.");
+    expect(mocks.responsesCreate).not.toHaveBeenCalled();
+  });
+
+  it("returns the signed-out error without a session", async () => {
+    mocks.auth.mockResolvedValue(null);
+
+    expect((await optimizePrompt(prompt)).success).toBe(false);
+    expect(mocks.responsesCreate).not.toHaveBeenCalled();
+  });
+
+  it("asks free users to upgrade without using up the rate limit", async () => {
+    mocks.canUseAi.mockResolvedValue({ allowed: false });
+
+    expect(await optimizePrompt(prompt)).toMatchObject({ success: false, upgradeRequired: true });
+    expect(mocks.checkRateLimit).not.toHaveBeenCalled();
+    expect(mocks.responsesCreate).not.toHaveBeenCalled();
+  });
+
+  it("stops at the rate limit", async () => {
+    mocks.checkRateLimit.mockResolvedValue({ success: false, remaining: 0, reset: 0 });
+
+    expect((await optimizePrompt(prompt)).error).toContain("limit of 20 AI requests per hour");
+    expect(mocks.responsesCreate).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["empty", { status: "completed", output_text: " " }],
+    ["cut off", { status: "incomplete", output_text: "Review this code:" }],
+  ])("returns an error when the answer is %s", async (_label, response) => {
+    mocks.responsesCreate.mockResolvedValue(response);
+
+    expect(await optimizePrompt(prompt)).toEqual({
+      success: false,
+      error: "The AI couldn't optimize this prompt.",
+    });
+  });
+
+  it("reports an AI service error without logging the user's prompt", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.responsesCreate.mockRejectedValue(
+      new OpenAI.APIError(503, { message: prompt.content }, prompt.content, new Headers()),
+    );
+
+    expect((await optimizePrompt(prompt)).error).toContain("AI service is unavailable");
+    expect(JSON.stringify(log.mock.calls)).not.toContain("whats wrong");
   });
 });

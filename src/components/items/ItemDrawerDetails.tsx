@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { cn } from "cn";
 import CodeExplainer from "@/components/ai/CodeExplainer";
+import PromptOptimizer from "@/components/ai/PromptOptimizer";
 import { Badge } from "@/components/ui/badge";
 import MarkdownEditor from "@/components/shared/MarkdownEditor";
 import { isCodeItemType, isMarkdownItemType } from "@/lib/constants/item-types";
@@ -55,7 +56,11 @@ function DetailSection({ title, icon: Icon, children }: DetailSectionProps) {
   );
 }
 
-function ItemContent({ item }: ItemDrawerDetailsProps) {
+interface ItemContentProps extends ItemDrawerDetailsProps {
+  onUseContent: (content: string) => void;
+}
+
+function ItemContent({ item, onUseContent }: ItemContentProps) {
   if (item.contentType === "URL" && item.url) {
     if (!isSafeHttpUrl(item.url)) return <p className="break-all">{item.url}</p>;
     return (
@@ -111,6 +116,10 @@ function ItemContent({ item }: ItemDrawerDetailsProps) {
     );
   }
 
+  if (item.typeName === "prompt") {
+    return <PromptOptimizer key={item.id} content={item.content} onUse={onUseContent} />;
+  }
+
   if (isMarkdownItemType(item.typeName)) {
     return <MarkdownEditor value={item.content} readOnly ariaLabel="Content" />;
   }
@@ -137,9 +146,15 @@ function ItemFolderLink({ folder, onNavigate }: ItemFolderLinkProps) {
 
 interface ItemDrawerDetailsViewProps extends ItemDrawerDetailsProps {
   onNavigate?: () => void;
+  // Called with AI-written content the user accepted, to review and save in edit mode
+  onUseContent: (content: string) => void;
 }
 
-export default function ItemDrawerDetails({ item, onNavigate }: ItemDrawerDetailsViewProps) {
+export default function ItemDrawerDetails({
+  item,
+  onNavigate,
+  onUseContent,
+}: ItemDrawerDetailsViewProps) {
   return (
     <div className="flex-1 space-y-6 overflow-y-auto p-6">
       {item.description && (
@@ -149,7 +164,7 @@ export default function ItemDrawerDetails({ item, onNavigate }: ItemDrawerDetail
       )}
 
       <DetailSection title="Content">
-        <ItemContent item={item} />
+        <ItemContent item={item} onUseContent={onUseContent} />
       </DetailSection>
 
       <div className="space-y-6 border-t pt-6">

@@ -1,18 +1,37 @@
-# Current Feature
+# Current Feature: AI Prompt Optimizer
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-Completed
+In Progress
 
 ## Goals
 
 <!-- Goals & requirements -->
 
+- Pro users can improve a saved prompt with AI from the item drawer
+- "Optimize" button (Sparkles icon, Loader2 spinner while running) next to Copy in the content header, for prompt items in the drawer's read view only
+- After generating, Original/Optimized tabs in the header switch between the two versions in the same box; Copy copies the version being shown
+- "Use this" opens the drawer's edit mode with the optimized text in Content, so nothing is saved until the user clicks Save; "Discard" goes back to the original
+- The optimized prompt keeps the original's intent, language, placeholders (e.g. `{{name}}`) and Markdown, and adds no invented requirements
+- `optimizePrompt` server action with Zod validation, `AI_ENABLED`, session, Pro check and the shared `ai` rate limit (20/h per user)
+- Prompts over 8,000 characters are refused with a clear message, and cut-off answers are rejected, so half a prompt never replaces a whole one
+- Free users see the Crown button with the "AI features require Pro subscription" tooltip and the upgrade toast; nothing shows while AI is off
+- Errors show as toasts and leave the prompt unchanged
+- Unit tests for the server action and schema
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- Loaded from an inline description ("prompt optimizer for prompts in the item drawer"), so the details above are proposals based on Explain Code and `docs/ai-integration-plan.md`
+- Differs from the plan: it put the optimizer in the New Item dialog and the edit form, with a streaming API route. This uses the drawer's read view and a server action, like the other AI features
+- Reuse `getAiDenial`/`toAiFailure` in `src/actions/ai.ts`, `AI_MODEL` (`gpt-6-luna`), `useAiAccess`, `EditorTabButton` and `MarkdownPreview`; the Crown button is currently private to `CodeExplainer` and needs sharing
+- The prompt is data to rewrite, not instructions to follow: the model must not answer it
+- The answer is about as long as the prompt, so it needs a higher output token limit and a longer timeout than Explain Code (30s)
+- The result isn't stored: closing the drawer or opening another item drops it, and late results are ignored
+- No migration; notes and the New Item dialog are out of scope
 
 ## History
 

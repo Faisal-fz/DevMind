@@ -88,8 +88,15 @@ function ItemDrawerBody({
   onPinChange,
 }: ItemDrawerBodyProps) {
   const [isEditing, setIsEditing] = useState(false);
+  // An accepted AI rewrite for the edit form to start with
+  const [draftContent, setDraftContent] = useState<string>();
   const typeName = isItemTypeName(item.typeName) ? item.typeName : null;
   const Icon = typeName ? ITEM_TYPE_ICONS[typeName] : File;
+
+  function startEditing(content?: string) {
+    setDraftContent(content);
+    setIsEditing(true);
+  }
 
   return (
     <>
@@ -113,6 +120,7 @@ function ItemDrawerBody({
       {isEditing ? (
         <ItemDrawerEditForm
           item={item}
+          initialContent={draftContent}
           onCancel={() => setIsEditing(false)}
           onSaved={(updated) => {
             onItemUpdated(updated);
@@ -123,12 +131,12 @@ function ItemDrawerBody({
         <>
           <ItemDrawerActions
             item={item}
-            onEdit={() => setIsEditing(true)}
+            onEdit={() => startEditing()}
             onDeleted={onItemDeleted}
             onFavoriteChange={onFavoriteChange}
             onPinChange={onPinChange}
           />
-          <ItemDrawerDetails item={item} onNavigate={onClose} />
+          <ItemDrawerDetails item={item} onNavigate={onClose} onUseContent={startEditing} />
         </>
       )}
     </>

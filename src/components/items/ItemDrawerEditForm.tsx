@@ -32,6 +32,8 @@ type FieldErrors = NonNullable<UpdateItemResult["fieldErrors"]>;
 
 interface ItemDrawerEditFormProps {
   item: ItemDetailData;
+  // Unsaved content to start with instead of the item's own
+  initialContent?: string;
   onCancel: () => void;
   onSaved: (item: ItemDetailData) => void;
 }
@@ -75,9 +77,17 @@ function toPayload(typeName: string, values: FormValues): UpdateItemInput {
   };
 }
 
-export default function ItemDrawerEditForm({ item, onCancel, onSaved }: ItemDrawerEditFormProps) {
+export default function ItemDrawerEditForm({
+  item,
+  initialContent,
+  onCancel,
+  onSaved,
+}: ItemDrawerEditFormProps) {
   const router = useRouter();
-  const [values, setValues] = useState(() => toFormValues(item));
+  const [values, setValues] = useState(() => {
+    const saved = toFormValues(item);
+    return { ...saved, content: initialContent ?? saved.content };
+  });
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [isPending, startTransition] = useTransition();
   // Saving waits for a running request, so the item isn't saved without the new description
