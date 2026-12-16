@@ -12,6 +12,7 @@ interface UpgradePlansProps {
 export default function UpgradePlans({ name, email }: UpgradePlansProps) {
   return (
     <PricingPlans
+      proFirstOnPhones
       freeAction={
         <Button variant="outline" disabled className="mt-6 h-11 w-full text-base">
           Current plan

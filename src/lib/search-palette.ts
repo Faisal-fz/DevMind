@@ -25,7 +25,17 @@ function rank<T>(entries: T[], score: (entry: T) => number, limit: number): Scor
     .slice(0, limit);
 }
 
-// Fuzzy-matches items (title, then preview and type) and collections (name) with cmdk's scorer
+// Every search word has to appear as typed somewhere in the texts (any order, ignoring case).
+// cmdk's scorer alone also accepts scattered letters, so it's only used to rank the matches;
+// it gives 0 to words in a different order, which still count as the weakest match here.
+function scoreMatch(search: string, text: string, keywords: string[] = []): number {
+  const haystack = [text, ...keywords].join("\n").toLowerCase();
+  const words = search.toLowerCase().split(/\s+/);
+  if (!words.every((word) => haystack.includes(word))) return 0;
+  return defaultFilter(text, search, keywords) || Number.MIN_VALUE;
+}
+
+// Finds items (title, then preview and type) and collections (name) containing the search words
 export function searchPalette(
   data: SearchData,
   query: string,
@@ -42,10 +52,10 @@ export function searchPalette(
 
   const items = rank(
     data.items,
-    (item) => defaultFilter(item.title, search, [item.preview ?? "", item.typeName]),
+    (item) => scoreMatch(search, item.title, [item.preview ?? "", item.typeName]),
     limit,
   );
-  const collections = rank(data.collections, (collection) => defaultFilter(collection.name, search), limit);
+  const collections = rank(data.collections, (collection) => scoreMatch(search, collection.name), limit);
 
   return {
     items: items.map(({ entry }) => entry),

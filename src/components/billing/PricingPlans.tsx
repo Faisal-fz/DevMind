@@ -128,10 +128,16 @@ interface PricingPlansProps {
   freeAction: ReactNode;
   // Gets the billing period picked in the toggle
   renderProAction: (plan: BillingPlan) => ReactNode;
+  // Puts Pro above Free while the cards are stacked
+  proFirstOnPhones?: boolean;
 }
 
 // The Free and Pro cards with a monthly/yearly toggle, shared by the homepage and /upgrade
-export default function PricingPlans({ freeAction, renderProAction }: PricingPlansProps) {
+export default function PricingPlans({
+  freeAction,
+  renderProAction,
+  proFirstOnPhones = false,
+}: PricingPlansProps) {
   const [plan, setPlan] = useState<BillingPlan>("MONTHLY");
 
   return (
@@ -145,7 +151,7 @@ export default function PricingPlans({ freeAction, renderProAction }: PricingPla
             {freeAction}
           </PriceCard>
         </FadeIn>
-        <FadeIn>
+        <FadeIn className={cn(proFirstOnPhones && "order-first sm:order-none")}>
           <PriceCard name="Pro" price={PRO_PRICES[plan]} features={PRO_FEATURES} highlighted>
             {renderProAction(plan)}
           </PriceCard>

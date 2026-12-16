@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { cn } from "cn";
-import { Sparkles } from "lucide-react";
+import { Crown } from "lucide-react";
 import { auth } from "@/auth";
 import { buttonVariants } from "@/components/ui/button";
 import { userCanUpgrade } from "@/lib/billing/limits";
@@ -31,7 +31,7 @@ async function UpgradeLink() {
       aria-label="Upgrade"
       className={cn(buttonVariants({ variant: "ghost", size: "lg" }), "text-muted-foreground")}
     >
-      <Sparkles aria-hidden />
+      <Crown aria-hidden />
       <span className="hidden md:inline">Upgrade</span>
     </Link>
   );

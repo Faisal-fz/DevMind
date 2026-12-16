@@ -4,15 +4,25 @@
 
 <!-- Not Started|In Progress|Completed -->
 
-Completed
+In Progress
 
 ## Goals
 
 <!-- Goals & requirements -->
 
+Phone Cards, Upgrade Page and Search Fixes (from the 2026-12-16 Playwright UI review)
+
+- Narrow item cards (phones, two columns on tablets) wrap titles and descriptions to two lines, with the date and copy button underneath
+- `/upgrade` shows the Pro plan above Free on phones
+- The search palette only lists results that contain the typed words
+- The top bar's Upgrade link uses a crown instead of the sparkle used for prompts and AI
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- Wide cards and the homepage pricing order stay as they are
+- No migration
 
 ## History
 

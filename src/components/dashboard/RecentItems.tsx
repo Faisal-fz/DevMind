@@ -25,7 +25,7 @@ export function RecentItemsSkeleton() {
   return (
     <div className="space-y-3">
       {Array.from({ length: SKELETON_COUNT }, (_, index) => (
-        <div key={index} className="h-[74px] animate-pulse rounded-xl border bg-card" />
+        <div key={index} className="h-32.5 animate-pulse sm:h-[74px] rounded-xl border bg-card" />
       ))}
     </div>
   );
