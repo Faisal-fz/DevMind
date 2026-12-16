@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import Script from "next/script";
 import { useRouter } from "next/navigation";
 import { cn } from "cn";
@@ -12,6 +13,7 @@ import type { BillingPlan } from "@/generated/prisma/client";
 import { useRateLimitToast } from "@/hooks/use-rate-limit-toast";
 import { BILLING_PLANS } from "@/lib/constants/billing";
 import { GENERIC_ERROR } from "@/lib/constants/errors";
+import { REFUNDS_LINK, TERMS_LINK } from "@/lib/constants/legal";
 import type {
   RazorpayCheckoutConstructor,
   RazorpayCheckoutFailure,
@@ -143,6 +145,17 @@ export default function CheckoutButton({
         <Sparkles aria-hidden />
         {isPending ? "Please wait..." : label}
       </Button>
+      <p className="mt-3 text-xs text-muted-foreground">
+        Renews automatically until you cancel. Payments aren&apos;t refunded. See{" "}
+        <Link href={TERMS_LINK.href} className="underline underline-offset-4 hover:text-foreground">
+          Terms
+        </Link>{" "}
+        and{" "}
+        <Link href={REFUNDS_LINK.href} className="underline underline-offset-4 hover:text-foreground">
+          {REFUNDS_LINK.label}
+        </Link>
+        .
+      </p>
     </>
   );
 }

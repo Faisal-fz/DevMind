@@ -1,18 +1,29 @@
-# Current Feature
+# Current Feature: Launch Prep (Legal Pages and Own Dashboard Data)
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-Completed
+In Progress
 
 ## Goals
 
 <!-- Goals & requirements -->
 
+- Public `/privacy`, `/terms`, `/refunds` and `/contact` pages with the homepage's header and footer, so real payments can be turned on
+- No refunds: cancelling keeps Pro until the end of the paid period; only mistaken charges are returned
+- Links in the footer, next to the checkout button and on the register page
+- Dashboard items and stats and the sidebar's type counts show the signed-in user's own data instead of the demo user's
+- The Pro card no longer lists "Export as JSON or ZIP" (not built) and "Priority support"
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- `SUPPORT_EMAIL` in `src/lib/constants/legal.ts` is a temporary address until DevMind has its own domain and email
+- The text describes what the app does today and hasn't been checked by a lawyer
+- `src/lib/db/demo-user.ts` isn't used any more; delete it once approved
+- No migration
 
 ## History
 
