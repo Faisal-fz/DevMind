@@ -1,4 +1,4 @@
-import { ArrowRight, Folder, Star } from "lucide-react";
+import { ArrowRight, Package, Star } from "lucide-react";
 import { connection } from "next/server";
 import { cn } from "cn";
 import SidebarLink from "@/components/layout/SidebarLink";
@@ -44,7 +44,7 @@ function CollectionGroup({ label, collections, showFavorite = false }: Collectio
           <li key={collection.id}>
             <SidebarLink href={`/collections/${collection.id}`}>
               {showFavorite ? (
-                <Folder className="size-4 shrink-0 text-muted-foreground" />
+                <Package className="size-4 shrink-0 text-muted-foreground" />
               ) : (
                 <TypeDot collection={collection} />
               )}

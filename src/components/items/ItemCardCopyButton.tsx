@@ -14,7 +14,8 @@ interface ItemCardCopyButtonProps {
 }
 
 // Copies the item's content, link or file download link from the card without opening the drawer.
-// Sits above the card's click overlay (z-10).
+// Sits above the card's click overlay (z-10). Below lg it's 40px for touch; the negative margins
+// keep the icon and the card height the same.
 export default function ItemCardCopyButton({ itemId, title, copyText, hasFile }: ItemCardCopyButtonProps) {
   const selection = useItemSelection();
   const { copied, copy } = useCopyToClipboard();
@@ -31,7 +32,7 @@ export default function ItemCardCopyButton({ itemId, title, copyText, hasFile }:
     <Button
       variant="ghost"
       size="icon-sm"
-      className="relative z-10 -mr-1.5 -mb-1.5 shrink-0 text-muted-foreground hover:text-foreground"
+      className="relative z-10 -mt-2 -mr-3 -mb-3 size-10 shrink-0 lg:mt-0 lg:-mr-1.5 lg:-mb-1.5 lg:size-7 text-muted-foreground hover:text-foreground"
       aria-label={`Copy ${title}`}
       title="Copy"
       onClick={handleCopy}

@@ -21,7 +21,8 @@ interface CollectionCardMenuProps {
   collection: CollectionInfo;
 }
 
-// The 3-dots menu on a collection card; sits above the card's link overlay
+// The 3-dots menu on a collection card; sits above the card's link overlay. Below lg it's 40px for
+// touch; the negative margins keep the icon and the card height the same.
 export default function CollectionCardMenu({ collection }: CollectionCardMenuProps) {
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -39,7 +40,7 @@ export default function CollectionCardMenu({ collection }: CollectionCardMenuPro
               variant="ghost"
               size="icon-sm"
               aria-label={`Actions for ${collection.name}`}
-              className="relative z-10 -mt-1 -mr-2 shrink-0 text-muted-foreground"
+              className="relative z-10 -mt-2.5 -mr-3.5 -mb-1.5 size-10 shrink-0 lg:-mt-1 lg:-mr-2 lg:mb-0 lg:size-7 text-muted-foreground"
             />
           }
         >

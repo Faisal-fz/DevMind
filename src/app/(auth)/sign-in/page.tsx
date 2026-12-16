@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import AuthCard from "@/components/auth/AuthCard";
+import AuthDivider from "@/components/auth/AuthDivider";
 import FormAlert from "@/components/auth/FormAlert";
 import GitHubSignInButton from "@/components/auth/GitHubSignInButton";
 import SignInForm from "@/components/auth/SignInForm";
@@ -58,11 +59,7 @@ async function SignInOptions({ searchParams }: { searchParams: SignInSearchParam
       )}
       {authError && <FormAlert message={AUTH_ERROR_MESSAGES[authError] ?? DEFAULT_AUTH_ERROR} />}
       <GitHubSignInButton callbackUrl={callbackUrl} />
-      <div className="flex items-center gap-3 text-xs text-muted-foreground uppercase">
-        <span className="h-px flex-1 bg-border" />
-        or
-        <span className="h-px flex-1 bg-border" />
-      </div>
+      <AuthDivider />
       <SignInForm callbackUrl={callbackUrl} />
     </div>
   );

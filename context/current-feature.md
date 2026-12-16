@@ -1,18 +1,28 @@
-# Current Feature
+# Current Feature: UI Review Fixes
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-Completed
+In Progress
 
 ## Goals
 
 <!-- Goals & requirements -->
 
+- GitHub button and "or" divider on `/register`
+- Different icons for "New Collection" and "New Folder"; short label on the page's own create button on phones
+- Tap targets of about 40px below `lg` for the card copy and 3-dots buttons, and for "Forgot password?"
+- Phone top bar: search says "Search", without the shortcut hint
+- Shortcut hint shows "Ctrl K" outside Apple devices
+- Blue logo on the auth pages
+- `ui-reviewer` agent gets its Playwright tools back
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- Items 1–6 of the UI review on 2026-12-16; the review's optional improvements (7–13) are not included
 
 ## History
 
