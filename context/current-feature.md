@@ -1,28 +1,18 @@
-# Current Feature: UI Review Fixes
+# Current Feature
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-In Progress
+Completed
 
 ## Goals
 
 <!-- Goals & requirements -->
 
-- GitHub button and "or" divider on `/register`
-- Different icons for "New Collection" and "New Folder"; short label on the page's own create button on phones
-- Tap targets of about 40px below `lg` for the card copy and 3-dots buttons, and for "Forgot password?"
-- Phone top bar: search says "Search", without the shortcut hint
-- Shortcut hint shows "Ctrl K" outside Apple devices
-- Blue logo on the auth pages
-- `ui-reviewer` agent gets its Playwright tools back
-
 ## Notes
 
 <!-- Any extra notes -->
-
-- Items 1–6 of the UI review on 2026-12-16; the review's optional improvements (7–13) are not included
 
 ## History
 
@@ -97,3 +87,4 @@ In Progress
 
 - Fix AI Rate Limit Wait — after a refusal, users can try again as soon as the sliding window frees a request; `@upstash/ratelimit` kept refused users in an in-memory cache until the window ended (up to an hour for AI), so `ephemeralCache: false` in `getLimiter` (`src/lib/rate-limit.ts`) turns it off for every limit, with the request limits unchanged; the AI limit message is now "You've reached the limit of 20 AI requests per hour. Please try again later." (`aiRateLimitMessage`, number read from the rule) instead of a wait that was often too long; tests for both (887 tests); no migration; the lockout and the fix were confirmed against real Upstash with a small throwaway limit, the new message wasn't checked in the browser; other limits still show the time until the window ends, so people may get back in sooner, and refused requests now use Upstash commands
 - AI Prompt Optimizer — Pro users get an "Optimize" button (Sparkles, Loader2 spinner while running) next to Copy when viewing a prompt in the item drawer, not in the create or edit forms; Original/Optimized tabs then switch between the two versions in the same box, with Discard and "Use this" below; "Use this" opens the drawer's edit mode with the rewrite in Content (`initialContent` on `ItemDrawerEditForm`, `draftContent` in `ItemDrawer`), so nothing is saved until Save, and Cancel keeps the original but drops the rewrite; a rewrite identical to the original shows an "already clear" toast instead of tabs; new `PromptOptimizer` (`src/components/ai/PromptOptimizer.tsx`, keyed by item id, results that arrive after closing are ignored) wraps `MarkdownEditor`, which gained `headerTabs` and `headerAction` props; the access-aware button and the free user's Crown moved out of `CodeExplainer` into shared `AiActionButton` (`src/components/ai/AiActionButton.tsx`); `optimizePrompt` server action in `src/actions/ai.ts` (`optimizePromptSchema` in `src/lib/validations/ai.ts`) shares `getAiDenial` and the `ai` rate limit (20/h per user) with the other AI actions, uses `AI_MODEL` (`gpt-6-luna`), keeps intent, language and placeholders like `{{name}}`, refuses prompts over 8,000 characters (`AI_OPTIMIZE_CONTENT_LIMIT`) instead of cutting them, rejects cut-off answers (4,000 output tokens) and has a 60s timeout without retries; a server action rather than the integration plan's streaming route; tests for the action and schema (900 tests); no migration; checked in the browser with Playwright and real OpenAI requests (tabs, Discard, Use this with Cancel and Save, failed request, too-long prompt, 375 and 320px, Explain button still there; the Crown with a forced free-user state, not a real free account); the rate limit message and the time a prompt near 8,000 characters takes weren't checked
+- UI Review Fixes — fixes from a Playwright UI review; `/register` has a "Sign up with GitHub" button (`GitHubSignInButton` takes a `label`) and the "or" divider, now shared as `AuthDivider` (`src/components/auth/AuthDivider.tsx`), both hidden once the "Check your inbox" notice shows; "New Collection" uses a box icon (`PackagePlus`) and favorite collections in the sidebar use `Package`, so they no longer look like folders; on phones the item type pages' create button says "+ New" (`shortLabel` on `NewItemDialog`) and the page header wraps when it runs out of room; the card copy and 3-dots buttons are 40px below `lg` with negative margins that keep the cards unchanged, and "Forgot password?" has a 38px tall tap area; the top bar search says "Search" without the shortcut hint below `md`, and from `md` the hint is "Ctrl K" except on Apple devices (`getSearchShortcutLabel` in `src/lib/platform.ts`, read in the browser, so it appears after load); the auth pages use the blue `LogoMark`; the `ui-reviewer` agent's tools line had stray backslashes that left it without Playwright; tests for the platform helpers (907 tests); no migration; checked in the browser with Playwright from 320 to 1280px (the GitHub button only up to GitHub's page, not a finished sign-up); the corrected agent hasn't been run yet, "Search" is still cut off at 320px, the homepage preview still shows ⌘K, and collections still have folder icons in the dashboard and profile stats, item drawer and search palette; the review's optional suggestions (empty states, Dashboard link in the sidebar, collections in the collapsed sidebar, dashboard order, Pro first on phones, scrollbar shift, social proof) are not done
