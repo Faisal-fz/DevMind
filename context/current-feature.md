@@ -1,42 +1,18 @@
-# Current Feature: AI Description Generator
+# Current Feature
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-In Progress
+Completed
 
 ## Goals
 
 <!-- Goals & requirements -->
 
-- A "Generate Description" button (sparkle icon and text) next to the Description label generates a concise 2-3 sentence summary and puts it in the description input
-- Available in both the New Item dialog and the item drawer's edit mode
-- Works on what is currently in the form, so the item doesn't have to be saved first
-- Works for all 7 item types, using whatever is filled in:
-  - All types: title and tags
-  - Snippet, command: content and language
-  - Prompt, note: content
-  - Link: URL
-  - File, image: file name
-- The generated text stays editable and is only stored when the user clicks Create or Save
-- Button is disabled while there is nothing to summarize or a request is running, and shows a loading state
-- Errors and rate limits show as toasts and leave the current description unchanged
-
 ## Notes
 
 <!-- Any extra notes -->
-
-- Follow the AI auto-tagging feature: new `generateDescription` server action in `src/actions/ai.ts`, Zod schema in `src/lib/validations/ai.ts`, result type in `src/types/ai.ts`, `getOpenAI()` and `AI_MODEL`, `store: false`
-- Same access rules as tags: Pro only, `AI_ENABLED`, button hidden without access (`useAiAccess`), checked again in the action
-- Shares the existing `ai` rate limit (20 per hour per user) with tag suggestions
-- Shared `ItemDescriptionField` component for both forms, using the `labelAction` slot on `ItemFormField`
-- Button has text like "Suggest Tags", since an icon alone between Title and Description looked like it could belong to either
-- Only send the fields the selected type shows, so hidden values from switching types aren't used
-- Links use the URL text only (the page isn't fetched), and files and images use the file name only (the contents aren't read), so the prompt must tell the AI not to invent details
-- Generating replaces an existing description; the success toast offers Undo so typed text isn't lost
-- Result must fit the 2,000 character description limit
-- Unit tests for the action, schema and any helper; no migration
 
 ## History
 
@@ -106,3 +82,4 @@ In Progress
 - Upgrade Page — free users get a ghost "Upgrade" link in the top bar (`UpgradeButton` in `src/components/billing/`, server component in Suspense, icon only below `md`, left out if the check fails) to the new protected `/upgrade` page (`AppShell` layout, `/upgrade/:path*` added to the proxy matcher), which shows the homepage's Free and Pro cards with the monthly/yearly toggle and starts the existing Razorpay checkout (₹699/month or ₹5,999/year; the prompt's Stripe and $8/$72 don't apply); cards and toggle moved from the homepage's `PricingCards` into shared `PricingPlans` (`freeAction` and `renderProAction(plan)` props), used by `PricingCards` and `UpgradePlans`; `CheckoutButton` takes `className`; new `userCanUpgrade(userId)` in `src/lib/billing/limits.ts` (billing on, not Pro, not `HALTED`, since a second checkout could bill twice) decides both the link and the page, which otherwise redirects to `/settings` (also after paying, when the page refreshes); files/images prompt, New Item dialog notice and limit toasts now link to `UPGRADE_PATH` instead of `/settings`; tests for the helper (777 tests); no migration; checked in the browser with Playwright as a free user (320 to 1280px, signed-out redirect, yearly checkout opening at ₹5,999, homepage pricing), not a completed payment or a Pro user; `/settings` keeps its own plan cards and checkout button, and the Pro card still lists AI features and export that aren't built
 - Language Dropdown — the Language field for snippets and commands is now a dropdown directly above Content in `NewItemDialog` and `ItemDrawerEditForm` (`LanguageSelect` in `src/components/items/LanguageSelect.tsx`, native select like `FolderSelect`), replacing the typed field; choosing a language recolors the code right away and while typing, keeping the text; 36 languages plus "Plain text" (default, saved as null) in `src/lib/constants/languages.ts`, where `getLanguageOptions(current)` lists an item's earlier typed language (e.g. `ts`) first so it's kept until another is chosen; `getMonacoLanguage` also highlights Dart, Elixir, HCL, Lua, Perl, R and Scala; the server still accepts any language text; tests for the options (821 tests); no migration; checked in the browser with Playwright (create, switch language, edit, delete, an older `ts` item with a faked response); a language's first use takes a moment while Monaco downloads its highlighter, and TypeScript/JavaScript still show Monaco's red error underlines
 - AI Auto-Tagging — first AI feature: Pro users get a "Suggest Tags" button (Sparkles, ghost) next to the Tags label in `NewItemDialog` and `ItemDrawerEditForm`, both using the new shared `ItemTagsField` (`src/components/items/ItemTagsField.tsx`; `ItemFormField` gained a `labelAction` slot); 3–5 suggestions show as dashed badges with accept (adds to the Tags field) and dismiss buttons, tags the item already has are left out, and nothing is saved until Create/Save; `openai` SDK with a lazy server-only `getOpenAI()` and `AI_MODEL` (`gpt-6-luna`, since the spec's `gpt-5-nano` was shut down) in `src/lib/openai.ts` (15s timeout, 1 retry); `generateAutoTags` server action in `src/actions/ai.ts` (Zod `generateAutoTagsSchema` in `src/lib/validations/ai.ts` → `AI_ENABLED` → session → `canUseAi` → new `ai` rate limit 20/h per user) calls the Responses API in JSON mode with content cut to 2,000 characters, no reasoning and `store: false`; `parseSuggestedTags` in `src/lib/ai/tags.ts` accepts `{"tags": [...]}` or a bare array, lowercases, turns spaces and commas into hyphens, removes duplicates and keeps 5; errors show as toasts and logs leave out the user's content; `isAiEnabled` in `src/lib/billing/access.ts` (on only when `AI_ENABLED` is `"true"`) and `canUseAi` in `src/lib/billing/limits.ts`; the button is hidden without access via `getAiAccess()` (`src/lib/ai/access.ts`), passed un-awaited from `AppShell` through `AiAccessProvider`/`useAiAccess` (`src/components/ai/AiAccessContext.tsx`); tests for the action, parser, schema and access helpers (852 tests); no migration; checked in the browser with Playwright and real OpenAI requests (accept, dismiss, drawer at 375px, hidden for a free user); error toasts and saving an item with suggested tags weren't checked in the browser; links, files and images are tagged from the title only, Save waits for a running suggestion (server actions run one at a time), nothing tells users their content goes to OpenAI yet, and Production needs `OPENAI_API_KEY` and `AI_ENABLED=true` once Pro gating is on
+- AI Description Generator — Pro users get a "Generate Description" button (Sparkles, ghost, same style as "Suggest Tags") next to the Description label in `NewItemDialog` and `ItemDrawerEditForm`, both using the new shared `ItemDescriptionField` (`src/components/items/ItemDescriptionField.tsx`); it writes a 2–3 sentence summary into the description from the form's current values, so nothing has to be saved first; works for all 7 types with only the fields the type shows (type, title and tags, plus content, language, URL or file name), disabled until there's a title, content, URL or file; while it runs the textarea is read-only and Create/Save are disabled (`isGenerating` held by each form); replacing existing text shows a "Description replaced" toast with Undo, errors leave the text unchanged, and a result that arrives after the form is closed is ignored; `generateDescription` server action in `src/actions/ai.ts` (`generateDescriptionSchema` in `src/lib/validations/ai.ts`, plain text answer, content cut to 2,000 characters, `store: false`, cut-off answers rejected) shares the Pro check, `AI_ENABLED` and the `ai` rate limit (20/h per user) with tag suggestions through the new `getAiDenial` and `toAiFailure` helpers; `cleanDescription` in `src/lib/ai/description.ts` makes it one paragraph without surrounding quotes, within the 2,000 character limit; tests for the action, schema and helper (872 tests); no migration; checked in the browser with Playwright and real OpenAI requests (all 7 types, Undo, failed request, drawer at 375px); saving an item with a generated description, the hidden button for free users and the rate limit toast weren't checked in the browser; links aren't opened and files and images aren't read, so a vague file name like `IMG_2041.png` gives a weak description
