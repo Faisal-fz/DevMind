@@ -4,7 +4,7 @@
 
 <!-- Not Started|In Progress|Completed -->
 
-In Progress (step 2 of 4: `refactor/component-small-pieces`; step 1 merged)
+In Progress (step 3 of 4: `refactor/item-form-fields`; steps 1 and 2 merged)
 
 ## Goals
 
