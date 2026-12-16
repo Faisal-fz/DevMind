@@ -143,6 +143,101 @@ describe("createSubscription", () => {
     expect(mocks.create).not.toHaveBeenCalled();
   });
 
+  describe("after a payment failed for good", () => {
+    const haltedState = {
+      razorpaySubscriptionId: "sub_old",
+      subscriptionStatus: "HALTED",
+      currentPeriodEnd: new Date(Date.now() - DAY_MS),
+      cancelAtPeriodEnd: false,
+    };
+    const endedState = { ...haltedState, subscriptionStatus: "CANCELLED" };
+
+    beforeEach(() => {
+      mocks.getSubscriptionState.mockResolvedValueOnce(haltedState).mockResolvedValueOnce(endedState);
+      mocks.fetch.mockResolvedValue(razorpaySubscription({ id: "sub_old", status: "halted" }));
+      mocks.syncSubscription
+        .mockResolvedValueOnce({ status: "HALTED", isPro: false })
+        .mockResolvedValueOnce({ status: "CANCELLED", isPro: false });
+    });
+
+    it("ends the halted subscription before starting a new one", async () => {
+      await expect(createSubscription({ plan: "YEARLY" })).resolves.toEqual({
+        success: true,
+        data: { subscriptionId: "sub_new" },
+      });
+      expect(mocks.cancel).toHaveBeenCalledTimes(1);
+      expect(mocks.cancel).toHaveBeenCalledWith("sub_old", false);
+      expect(mocks.syncSubscription).toHaveBeenLastCalledWith(
+        expect.objectContaining({ id: "sub_old", status: "cancelled" }),
+        expect.any(Date),
+      );
+      expect(mocks.cancel.mock.invocationCallOrder[0]).toBeLessThan(
+        mocks.create.mock.invocationCallOrder[0],
+      );
+      // Saved over the state after ending the old one, or the save would always lose
+      expect(mocks.saveCreatedSubscription).toHaveBeenCalledWith("user-1", endedState, {
+        id: "sub_new",
+        plan: "YEARLY",
+      });
+    });
+
+    it("doesn't cancel it when a later charge has gone through", async () => {
+      mocks.syncSubscription.mockReset();
+      mocks.syncSubscription.mockResolvedValue({ status: "ACTIVE", isPro: true });
+
+      const result = await createSubscription({ plan: "MONTHLY" });
+
+      expect(result).toEqual({ success: false, error: "You already have Pro." });
+      expect(mocks.cancel).not.toHaveBeenCalled();
+      expect(mocks.create).not.toHaveBeenCalled();
+    });
+
+    it("doesn't start a new one when the old one can't be cancelled", async () => {
+      mocks.cancel.mockRejectedValue(new Error("Razorpay down"));
+
+      const result = await createSubscription({ plan: "MONTHLY" });
+
+      expect(result).toEqual({ success: false, error: GENERIC_ERROR });
+      expect(mocks.create).not.toHaveBeenCalled();
+    });
+
+    it("stops when the saved subscription changed meanwhile", async () => {
+      mocks.syncSubscription.mockReset();
+      mocks.syncSubscription.mockResolvedValue(null);
+
+      const result = await createSubscription({ plan: "MONTHLY" });
+
+      expect(result.error).toBe("Checkout was started somewhere else. Please try again.");
+      expect(mocks.cancel).not.toHaveBeenCalled();
+      expect(mocks.create).not.toHaveBeenCalled();
+    });
+
+    it("carries on when Razorpay doesn't know the old subscription", async () => {
+      mocks.fetch.mockRejectedValue({
+        statusCode: 400,
+        error: { description: "The id provided does not exist" },
+      });
+
+      const result = await createSubscription({ plan: "MONTHLY" });
+
+      expect(result.success).toBe(true);
+      expect(mocks.cancel).not.toHaveBeenCalled();
+    });
+
+    it("refuses while a paid period is still running", async () => {
+      mocks.getSubscriptionState.mockReset();
+      mocks.getSubscriptionState.mockResolvedValue({
+        ...haltedState,
+        currentPeriodEnd: new Date(Date.now() + DAY_MS),
+      });
+
+      const result = await createSubscription({ plan: "MONTHLY" });
+
+      expect(result.error).toBe("You already have Pro.");
+      expect(mocks.cancel).not.toHaveBeenCalled();
+    });
+  });
+
   it("refuses while a scheduled cancellation's period is still running", async () => {
     mocks.getSubscriptionState.mockResolvedValue({
       razorpaySubscriptionId: "sub_1",
@@ -542,7 +637,6 @@ describe("cancelSubscription", () => {
   it.each([
     ["no subscription", { ...freeState, cancelAtPeriodEnd: false }],
     ["an unpaid subscription", { ...leftoverState, cancelAtPeriodEnd: false }],
-    ["a halted subscription", { ...activeState, subscriptionStatus: "HALTED" }],
     ["an already cancelled subscription", { ...activeState, subscriptionStatus: "CANCELLED" }],
     ["a completed subscription", { ...activeState, subscriptionStatus: "COMPLETED" }],
   ])("refuses %s without calling Razorpay", async (_label, state) => {
@@ -578,17 +672,78 @@ describe("cancelSubscription", () => {
     await expect(cancelSubscription()).resolves.toEqual({ success: false, error: GENERIC_ERROR });
   });
 
-  it.each(["ACTIVE", "PENDING"])(
-    "cancels a %s subscription at the end of the period",
-    async (subscriptionStatus) => {
-      mocks.getSubscriptionState.mockResolvedValue({ ...activeState, subscriptionStatus });
+  it("cancels an active subscription at the end of the period", async () => {
+    await expect(cancelSubscription()).resolves.toEqual({
+      success: true,
+      data: { currentPeriodEnd: periodEnd.toISOString() },
+    });
+    expect(mocks.cancel).toHaveBeenCalledWith("sub_1", true);
+    expect(mocks.markCancelAtPeriodEnd).toHaveBeenCalledWith("user-1", "sub_1");
+  });
 
+  describe.each([
+    ["PENDING", "pending"],
+    ["HALTED", "halted"],
+    // Updating the card makes Razorpay active again, but the sync keeps it halted until it's paid
+    ["HALTED", "active"],
+  ])("after a failed renewal (saved %s, %s at Razorpay)", (subscriptionStatus, razorpayStatus) => {
+    beforeEach(() => {
+      mocks.getSubscriptionState.mockResolvedValue({ ...activeState, subscriptionStatus });
+      mocks.fetch.mockResolvedValue(razorpaySubscription({ id: "sub_1", status: razorpayStatus }));
+      mocks.syncSubscription.mockResolvedValueOnce({ status: subscriptionStatus, currentPeriodEnd: periodEnd });
+      mocks.syncSubscription.mockResolvedValue({ status: "CANCELLED", currentPeriodEnd: periodEnd });
+    });
+
+    it("cancels right away and saves it", async () => {
       await expect(cancelSubscription()).resolves.toEqual({
         success: true,
         data: { currentPeriodEnd: periodEnd.toISOString() },
       });
+      expect(mocks.cancel).toHaveBeenCalledTimes(1);
+      expect(mocks.cancel).toHaveBeenCalledWith("sub_1", false);
+      expect(mocks.syncSubscription).toHaveBeenCalledWith(
+        expect.objectContaining({ id: "sub_1", status: "cancelled" }),
+      );
+      expect(mocks.markCancelAtPeriodEnd).not.toHaveBeenCalled();
+    });
+
+    it("cancels at the end of the period when a later charge has gone through", async () => {
+      const renewedEnd = new Date("2027-02-14T12:00:00Z");
+      mocks.fetch.mockResolvedValue(razorpaySubscription({ id: "sub_1", status: "active" }));
+      mocks.syncSubscription.mockReset();
+      mocks.syncSubscription.mockResolvedValue({ status: "ACTIVE", currentPeriodEnd: renewedEnd });
+
+      await expect(cancelSubscription()).resolves.toEqual({
+        success: true,
+        data: { currentPeriodEnd: renewedEnd.toISOString() },
+      });
+      expect(mocks.cancel).toHaveBeenCalledTimes(1);
       expect(mocks.cancel).toHaveBeenCalledWith("sub_1", true);
       expect(mocks.markCancelAtPeriodEnd).toHaveBeenCalledWith("user-1", "sub_1");
-    },
-  );
+    });
+
+    it("returns the generic error and saves nothing when Razorpay can't cancel", async () => {
+      mocks.cancel.mockRejectedValue(new Error("Razorpay down"));
+
+      await expect(cancelSubscription()).resolves.toEqual({ success: false, error: GENERIC_ERROR });
+      expect(mocks.syncSubscription).not.toHaveBeenCalledWith(
+        expect.objectContaining({ status: "cancelled" }),
+      );
+    });
+
+    it("cancels nothing when the saved subscription changed meanwhile", async () => {
+      mocks.syncSubscription.mockReset();
+      mocks.syncSubscription.mockResolvedValue(null);
+
+      await expect(cancelSubscription()).resolves.toEqual({ success: false, error: GENERIC_ERROR });
+      expect(mocks.cancel).not.toHaveBeenCalled();
+    });
+
+    it("returns the generic error when the cancellation couldn't be saved", async () => {
+      mocks.syncSubscription.mockResolvedValue(null);
+
+      await expect(cancelSubscription()).resolves.toEqual({ success: false, error: GENERIC_ERROR });
+      expect(mocks.cancel).toHaveBeenCalledWith("sub_1", false);
+    });
+  });
 });

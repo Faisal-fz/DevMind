@@ -18,8 +18,6 @@ export interface BillingSummary {
   currentPeriodEnd: Date | null;
   isPro: boolean;
   cancelAtPeriodEnd: boolean;
-  // Razorpay's page for updating the payment method; only looked up while payment has failed (HALTED)
-  shortUrl: string | null;
 }
 
 // The fields the billing actions read before changing a user's subscription

@@ -13,9 +13,10 @@ const YEARLY_SAVING = getYearlySaving();
 interface PlanPickerProps {
   name?: string | null;
   email?: string | null;
+  submitLabel?: string;
 }
 
-export default function PlanPicker({ name, email }: PlanPickerProps) {
+export default function PlanPicker({ name, email, submitLabel }: PlanPickerProps) {
   const [plan, setPlan] = useState<BillingPlan>("MONTHLY");
   // Unique radio name: Next keeps previously visited routes mounted (hidden)
   const id = useId();
@@ -61,7 +62,7 @@ export default function PlanPicker({ name, email }: PlanPickerProps) {
           })}
         </div>
       </fieldset>
-      <CheckoutButton plan={plan} name={name} email={email} />
+      <CheckoutButton plan={plan} name={name} email={email} label={submitLabel} />
     </div>
   );
 }

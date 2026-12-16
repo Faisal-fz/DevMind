@@ -1,9 +1,13 @@
 import { validateWebhookSignature } from "razorpay/dist/utils/razorpay-utils";
-import { toSubscriptionEntity } from "@/lib/billing/subscriptions";
+import { isRazorpayNotFoundError, toSubscriptionEntity } from "@/lib/billing/subscriptions";
 import { syncSubscription } from "@/lib/db/billing";
 import { isWebhookEventProcessed, recordWebhookEvent } from "@/lib/db/webhook-events";
-import { getRazorpay } from "@/lib/razorpay";
-import type { RazorpayWebhookPayload, WebhookEventResult } from "@/types/billing";
+import { getWebhookRazorpay } from "@/lib/razorpay";
+import type {
+  RazorpaySubscriptionEntity,
+  RazorpayWebhookPayload,
+  WebhookEventResult,
+} from "@/types/billing";
 
 const HANDLED_EVENTS: ReadonlySet<string> = new Set([
   "subscription.authenticated",
@@ -39,6 +43,16 @@ function getSubscriptionId(payload: RazorpayWebhookPayload): string | null {
   return typeof id === "string" && id !== "" ? id : null;
 }
 
+// Null when Razorpay doesn't know the subscription; any other failure is thrown
+async function fetchSubscription(subscriptionId: string): Promise<RazorpaySubscriptionEntity | null> {
+  try {
+    return toSubscriptionEntity(await getWebhookRazorpay().subscriptions.fetch(subscriptionId));
+  } catch (error) {
+    if (isRazorpayNotFoundError(error)) return null;
+    throw error;
+  }
+}
+
 // Syncs the subscription an event is about. Events can arrive out of order, so the subscription is
 // re-fetched from Razorpay rather than read from the payload. The event is recorded only after the sync
 // succeeds: if anything throws, the error reaches the route, which answers 500 so Razorpay retries.
@@ -60,8 +74,17 @@ export async function handleRazorpayEvent(
 
   if (await isWebhookEventProcessed(eventId)) return "duplicate";
 
-  const subscription = await getRazorpay().subscriptions.fetch(subscriptionId);
-  const synced = await syncSubscription(toSubscriptionEntity(subscription));
+  const subscription = await fetchSubscription(subscriptionId);
+  if (!subscription) {
+    // Retrying can't help, and Razorpay disables a webhook that keeps failing. Not recorded, so the event
+    // can be resent from the dashboard if the cause was API keys from the wrong mode or account.
+    console.error(
+      `Razorpay has no subscription ${subscriptionId} for these API keys (event ${event}, ${eventId})`,
+    );
+    return "ignored";
+  }
+
+  const synced = await syncSubscription(subscription);
   if (!synced) {
     // Recorded anyway, so Razorpay stops retrying an event no user can be matched to
     console.warn(`No user to sync for subscription ${subscriptionId} (event ${event}, ${eventId})`);

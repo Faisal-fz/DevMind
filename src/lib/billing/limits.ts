@@ -17,12 +17,12 @@ export async function userHasProAccess(userId: string): Promise<boolean> {
   return state !== null && hasProAccess(state);
 }
 
-// Whether to offer a new checkout. A halted subscription is still live at Razorpay, so those users fix their
-// payment method in settings instead: a second checkout could bill them twice.
+// Whether to offer a new checkout. Users whose payment failed can subscribe again: checkout cancels their
+// halted subscription first.
 export async function userCanUpgrade(userId: string): Promise<boolean> {
   if (!isBillingEnabled()) return false;
   const state = await getSubscriptionState(userId);
-  return state !== null && state.subscriptionStatus !== "HALTED" && !hasProAccess(state);
+  return state !== null && !hasProAccess(state);
 }
 
 // Gating off or Pro: nothing to check

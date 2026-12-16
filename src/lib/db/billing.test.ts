@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   userFindUnique: vi.fn(),
   userUpdateMany: vi.fn(),
-  subscriptionFetch: vi.fn(),
+  invoicesAll: vi.fn(),
 }));
 
 vi.mock("@/lib/prisma", () => ({
@@ -11,7 +11,7 @@ vi.mock("@/lib/prisma", () => ({
 }));
 // Razorpay is never called for real
 vi.mock("@/lib/razorpay", () => ({
-  getRazorpay: () => ({ subscriptions: { fetch: mocks.subscriptionFetch } }),
+  getWebhookRazorpay: () => ({ invoices: { all: mocks.invoicesAll } }),
 }));
 
 import type { RazorpaySubscriptionEntity } from "@/types/billing";
@@ -38,7 +38,19 @@ function entity(overrides: Partial<RazorpaySubscriptionEntity> = {}): RazorpaySu
   };
 }
 
-const savedOwner = { id: "user-1", razorpaySubscriptionId: "sub_1" };
+const savedOwner = {
+  id: "user-1",
+  razorpaySubscriptionId: "sub_1",
+  subscriptionStatus: "ACTIVE",
+  currentPeriodEnd: null,
+};
+const ownerSelect = {
+  id: true,
+  razorpaySubscriptionId: true,
+  subscriptionStatus: true,
+  currentPeriodEnd: true,
+};
+const toDate = (seconds: number) => new Date(seconds * 1000);
 
 describe("syncSubscription", () => {
   beforeEach(() => {
@@ -64,7 +76,7 @@ describe("syncSubscription", () => {
     expect(mocks.userFindUnique).toHaveBeenCalledTimes(1);
     expect(mocks.userFindUnique).toHaveBeenCalledWith({
       where: { razorpaySubscriptionId: "sub_1" },
-      select: { id: true, razorpaySubscriptionId: true },
+      select: ownerSelect,
     });
     expect(mocks.userUpdateMany).toHaveBeenCalledWith({
       where: { id: "user-1", razorpaySubscriptionId: "sub_1" },
@@ -112,8 +124,8 @@ describe("syncSubscription", () => {
     ["completed", "COMPLETED", futureEnd, true],
     ["completed", "COMPLETED", pastEnd, false],
     ["expired", "NONE", futureEnd, false],
-  ] as const)("syncs %s as %s (isPro %s)", async (status, expected, currentEnd, isPro) => {
-    mocks.userFindUnique.mockResolvedValueOnce(savedOwner);
+  ] as const)("syncs %s as %s with a period paid until %s (isPro %s)", async (status, expected, currentEnd, isPro) => {
+    mocks.userFindUnique.mockResolvedValueOnce({ ...savedOwner, currentPeriodEnd: toDate(currentEnd) });
 
     const result = await syncSubscription(entity({ status, current_end: currentEnd }), now);
 
@@ -123,6 +135,102 @@ describe("syncSubscription", () => {
         data: expect.objectContaining({ subscriptionStatus: expected, isPro }),
       }),
     );
+  });
+
+  it.each(["pending", "halted", "cancelled"])(
+    "keeps the paid period's end when a failed renewal is %s",
+    async (status) => {
+      mocks.userFindUnique.mockResolvedValueOnce({ ...savedOwner, currentPeriodEnd: toDate(pastEnd) });
+
+      // Razorpay already reports the end of the new, unpaid period
+      const result = await syncSubscription(entity({ status, current_end: futureEnd }), now);
+
+      expect(result).toMatchObject({
+        currentPeriodEnd: toDate(pastEnd),
+        // Pro stays on only while Razorpay is still retrying the payment
+        isPro: status === "pending",
+      });
+      expect(mocks.userUpdateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ currentPeriodEnd: toDate(pastEnd) }),
+        }),
+      );
+    },
+  );
+
+  it("moves the period end forward once a renewal is paid", async () => {
+    mocks.userFindUnique.mockResolvedValueOnce({ ...savedOwner, currentPeriodEnd: toDate(pastEnd) });
+
+    await expect(syncSubscription(entity(), now)).resolves.toMatchObject({
+      currentPeriodEnd: toDate(futureEnd),
+      isPro: true,
+    });
+  });
+
+  describe("when a halted subscription is active again", () => {
+    const haltedOwner = {
+      ...savedOwner,
+      subscriptionStatus: "HALTED",
+      currentPeriodEnd: toDate(pastEnd),
+    };
+    const paidInvoice = { status: "paid", billing_end: pastEnd };
+
+    it("stays halted while the current period's invoice is unpaid", async () => {
+      mocks.userFindUnique.mockResolvedValueOnce(haltedOwner);
+      mocks.invoicesAll.mockResolvedValueOnce({
+        items: [{ status: "issued", billing_end: futureEnd }, paidInvoice],
+      });
+
+      await expect(syncSubscription(entity(), now)).resolves.toMatchObject({
+        status: "HALTED",
+        currentPeriodEnd: toDate(pastEnd),
+        isPro: false,
+      });
+      expect(mocks.invoicesAll).toHaveBeenCalledWith({ subscription_id: "sub_1" });
+    });
+
+    it("becomes active once the current period is paid", async () => {
+      mocks.userFindUnique.mockResolvedValueOnce(haltedOwner);
+      mocks.invoicesAll.mockResolvedValueOnce({
+        items: [{ status: "paid", billing_end: futureEnd }, paidInvoice],
+      });
+
+      await expect(syncSubscription(entity(), now)).resolves.toMatchObject({
+        status: "ACTIVE",
+        currentPeriodEnd: toDate(futureEnd),
+        isPro: true,
+      });
+    });
+
+    it("saves nothing when the invoices can't be read, so the webhook is retried", async () => {
+      const error = new Error("Razorpay is down");
+      mocks.userFindUnique.mockResolvedValueOnce(haltedOwner);
+      mocks.invoicesAll.mockRejectedValueOnce(error);
+
+      await expect(syncSubscription(entity(), now)).rejects.toBe(error);
+      expect(mocks.userUpdateMany).not.toHaveBeenCalled();
+    });
+
+    it.each(["ACTIVE", "PENDING", "CREATED"])(
+      "doesn't look up invoices when the saved status is %s",
+      async (subscriptionStatus) => {
+        mocks.userFindUnique.mockResolvedValueOnce({ ...haltedOwner, subscriptionStatus });
+
+        await expect(syncSubscription(entity(), now)).resolves.toMatchObject({ status: "ACTIVE" });
+        expect(mocks.invoicesAll).not.toHaveBeenCalled();
+      },
+    );
+  });
+
+  it("doesn't trust the period end of a subscription never seen active", async () => {
+    mocks.userFindUnique
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ ...savedOwner, razorpaySubscriptionId: null });
+
+    await expect(syncSubscription(entity({ status: "halted" }), now)).resolves.toMatchObject({
+      currentPeriodEnd: null,
+      isPro: false,
+    });
   });
 
   it("falls back to notes.userId when the user has no subscription saved yet", async () => {
@@ -136,7 +244,7 @@ describe("syncSubscription", () => {
     });
     expect(mocks.userFindUnique).toHaveBeenLastCalledWith({
       where: { id: "user-1" },
-      select: { id: true, razorpaySubscriptionId: true },
+      select: ownerSelect,
     });
     expect(mocks.userUpdateMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: "user-1", razorpaySubscriptionId: null } }),
@@ -207,7 +315,6 @@ describe("getBillingSummary", () => {
 
   function storedUser(overrides: Record<string, unknown> = {}) {
     return {
-      razorpaySubscriptionId: "sub_1",
       subscriptionStatus: "ACTIVE",
       subscriptionPlan: "YEARLY",
       currentPeriodEnd,
@@ -217,7 +324,7 @@ describe("getBillingSummary", () => {
     };
   }
 
-  it("returns the user's plan details without asking Razorpay", async () => {
+  it("returns the user's plan details", async () => {
     mocks.userFindUnique.mockResolvedValueOnce(storedUser({ cancelAtPeriodEnd: true }));
 
     await expect(getBillingSummary("user-1")).resolves.toEqual({
@@ -226,12 +333,10 @@ describe("getBillingSummary", () => {
       currentPeriodEnd,
       isPro: true,
       cancelAtPeriodEnd: true,
-      shortUrl: null,
     });
     expect(mocks.userFindUnique).toHaveBeenCalledWith({
       where: { id: "user-1" },
       select: {
-        razorpaySubscriptionId: true,
         subscriptionStatus: true,
         subscriptionPlan: true,
         currentPeriodEnd: true,
@@ -239,30 +344,6 @@ describe("getBillingSummary", () => {
         cancelAtPeriodEnd: true,
       },
     });
-    expect(mocks.subscriptionFetch).not.toHaveBeenCalled();
-  });
-
-  it("looks up the payment link for a halted subscription", async () => {
-    mocks.userFindUnique.mockResolvedValueOnce(storedUser({ subscriptionStatus: "HALTED" }));
-    mocks.subscriptionFetch.mockResolvedValueOnce({ id: "sub_1", short_url: "https://rzp.io/i/abc" });
-
-    await expect(getBillingSummary("user-1")).resolves.toMatchObject({
-      status: "HALTED",
-      shortUrl: "https://rzp.io/i/abc",
-    });
-    expect(mocks.subscriptionFetch).toHaveBeenCalledWith("sub_1");
-  });
-
-  it("still returns the summary without a link when Razorpay fails", async () => {
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    mocks.userFindUnique.mockResolvedValueOnce(storedUser({ subscriptionStatus: "HALTED" }));
-    mocks.subscriptionFetch.mockRejectedValueOnce(new Error("network"));
-
-    await expect(getBillingSummary("user-1")).resolves.toMatchObject({
-      status: "HALTED",
-      shortUrl: null,
-    });
-    expect(error).toHaveBeenCalled();
   });
 
   it("returns null for an unknown user", async () => {

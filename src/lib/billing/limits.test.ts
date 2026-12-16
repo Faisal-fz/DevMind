@@ -94,14 +94,14 @@ describe("userCanUpgrade", () => {
     await expect(userCanUpgrade("user-1")).resolves.toBe(false);
   });
 
-  it("is false for a halted subscription even after its period ended", async () => {
+  it("is true for a halted subscription once its paid period ended", async () => {
     mocks.getSubscriptionState.mockResolvedValue({
       ...proState,
       subscriptionStatus: "HALTED",
       currentPeriodEnd: null,
     });
 
-    await expect(userCanUpgrade("user-1")).resolves.toBe(false);
+    await expect(userCanUpgrade("user-1")).resolves.toBe(true);
   });
 
   it("is false without reading the subscription while billing is off", async () => {

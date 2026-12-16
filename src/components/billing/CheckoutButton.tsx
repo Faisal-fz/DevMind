@@ -42,6 +42,7 @@ interface CheckoutButtonProps {
   name?: string | null;
   email?: string | null;
   className?: string;
+  label?: string;
 }
 
 // Checkout can report one failure more than once, so failures share a toast
@@ -52,7 +53,13 @@ function paymentFailedMessage(response: RazorpayCheckoutFailure): string {
   return response.error.description?.trim() || "Payment failed. Please try again.";
 }
 
-export default function CheckoutButton({ plan, name, email, className }: CheckoutButtonProps) {
+export default function CheckoutButton({
+  plan,
+  name,
+  email,
+  className,
+  label = "Upgrade to Pro",
+}: CheckoutButtonProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [scriptReady, setScriptReady] = useState(false);
@@ -134,7 +141,7 @@ export default function CheckoutButton({ plan, name, email, className }: Checkou
         className={cn("w-full sm:w-auto", className)}
       >
         <Sparkles aria-hidden />
-        {isPending ? "Please wait..." : "Upgrade to Pro"}
+        {isPending ? "Please wait..." : label}
       </Button>
     </>
   );
