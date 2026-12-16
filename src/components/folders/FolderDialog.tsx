@@ -24,6 +24,7 @@ import {
   isFolderColor,
   type FolderColor,
 } from "@/lib/constants/folders";
+import { useFormDialog } from "@/hooks/use-form-dialog";
 import type { FolderInfo, FolderResult } from "@/types/folders";
 
 type FieldErrors = NonNullable<FolderResult["fieldErrors"]>;
@@ -105,17 +106,7 @@ interface FolderDialogProps {
 
 // "New Folder" button and dialog, or an icon button to rename/recolor an existing folder
 export default function FolderDialog({ folder }: FolderDialogProps) {
-  const [open, setOpen] = useState(false);
-  const [isPending, setIsPending] = useState(false);
-  // Remount the form on every open so the previous values and errors are cleared
-  const [openCount, setOpenCount] = useState(0);
-
-  function handleOpenChange(nextOpen: boolean) {
-    // Don't let the dialog close mid-save
-    if (!nextOpen && isPending) return;
-    setOpen(nextOpen);
-    if (nextOpen) setOpenCount((count) => count + 1);
-  }
+  const { open, formKey, handleOpenChange, close, onPendingChange } = useFormDialog();
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -137,11 +128,11 @@ export default function FolderDialog({ folder }: FolderDialogProps) {
           </DialogDescription>
         </DialogHeader>
         <FolderForm
-          key={openCount}
+          key={formKey}
           folder={folder}
-          onSaved={() => setOpen(false)}
-          onCancel={() => setOpen(false)}
-          onPendingChange={setIsPending}
+          onSaved={close}
+          onCancel={close}
+          onPendingChange={onPendingChange}
         />
       </DialogContent>
     </Dialog>

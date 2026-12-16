@@ -13,6 +13,7 @@ import {
 import ItemFormField from "@/components/items/ItemFormField";
 import FolderSelect from "@/components/folders/FolderSelect";
 import { useFolderOptions } from "@/hooks/use-folder-options";
+import { useFormDialog } from "@/hooks/use-form-dialog";
 import { useMoveItems } from "@/hooks/use-move-items";
 import { formatCount } from "@/lib/format";
 
@@ -88,21 +89,7 @@ export default function MoveToFolderDialog({
   itemIds,
   currentFolderId,
 }: MoveToFolderDialogProps) {
-  const [isPending, setIsPending] = useState(false);
-  // Remount the form on every open so the folder list is fresh and the choice reset
-  const [openCount, setOpenCount] = useState(0);
-  const [wasOpen, setWasOpen] = useState(open);
-
-  if (open !== wasOpen) {
-    setWasOpen(open);
-    if (open) setOpenCount((count) => count + 1);
-  }
-
-  function handleOpenChange(nextOpen: boolean) {
-    // Don't let the dialog close mid-move
-    if (!nextOpen && isPending) return;
-    onOpenChange(nextOpen);
-  }
+  const { formKey, handleOpenChange, close, onPendingChange } = useFormDialog({ open, onOpenChange });
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -114,11 +101,11 @@ export default function MoveToFolderDialog({
           </DialogDescription>
         </DialogHeader>
         <MoveToFolderForm
-          key={openCount}
+          key={formKey}
           itemIds={itemIds}
           currentFolderId={currentFolderId}
-          onDone={() => onOpenChange(false)}
-          onPendingChange={setIsPending}
+          onDone={close}
+          onPendingChange={onPendingChange}
         />
       </DialogContent>
     </Dialog>

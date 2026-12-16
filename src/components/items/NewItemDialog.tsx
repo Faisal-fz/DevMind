@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { Plus } from "lucide-react";
 import NewItemForm from "@/components/items/NewItemForm";
 import { Button } from "@/components/ui/button";
@@ -12,6 +11,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { useFormDialog } from "@/hooks/use-form-dialog";
 import type { CreatableItemType } from "@/lib/constants/item-types";
 import type { FolderOption } from "@/types/folders";
 
@@ -42,17 +42,7 @@ export default function NewItemDialog({
   lockedTypes = NO_LOCKED_TYPES,
   disabled = false,
 }: NewItemDialogProps) {
-  const [open, setOpen] = useState(false);
-  const [isPending, setIsPending] = useState(false);
-  // Remount the form on every open so the previous values and errors are cleared
-  const [openCount, setOpenCount] = useState(0);
-
-  function handleOpenChange(nextOpen: boolean) {
-    // Don't let the dialog close mid-save
-    if (!nextOpen && isPending) return;
-    setOpen(nextOpen);
-    if (nextOpen) setOpenCount((count) => count + 1);
-  }
+  const { open, formKey, handleOpenChange, close, onPendingChange } = useFormDialog();
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -67,14 +57,14 @@ export default function NewItemDialog({
           <DialogDescription>Choose a type, then fill in the details.</DialogDescription>
         </DialogHeader>
         <NewItemForm
-          key={openCount}
+          key={formKey}
           defaultType={defaultType}
           types={types}
           lockedTypes={lockedTypes}
           defaultFolder={defaultFolder}
-          onCreated={() => setOpen(false)}
-          onCancel={() => setOpen(false)}
-          onPendingChange={setIsPending}
+          onCreated={close}
+          onCancel={close}
+          onPendingChange={onPendingChange}
         />
       </DialogContent>
     </Dialog>

@@ -1,15 +1,15 @@
 "use client";
 
-import { Suspense, useState, useTransition } from "react";
-import { Check, Sparkles, X } from "lucide-react";
+import { useState } from "react";
+import { Check, X } from "lucide-react";
 import { toast } from "sonner";
 import { generateAutoTags } from "@/actions/ai";
-import { useAiAccess } from "@/components/ai/AiAccessContext";
+import AiActionButton from "@/components/ai/AiActionButton";
 import ItemFormField from "@/components/items/ItemFormField";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useUpgradeToast } from "@/hooks/use-upgrade-toast";
+import { useAiRequest } from "@/hooks/use-ai-request";
 import { parseTagsInput } from "@/lib/validations/items";
 
 const SUGGEST_ERROR = "Couldn't suggest tags. Please try again.";
@@ -39,29 +39,18 @@ export default function ItemTagsField({
   error,
   disabled = false,
 }: ItemTagsFieldProps) {
-  const showUpgradeToast = useUpgradeToast();
   const [suggestions, setSuggestions] = useState<string[]>([]);
-  const [isSuggesting, startTransition] = useTransition();
   const newTags = getNewTags(suggestions, value);
   const hasInput = title.trim() !== "" || content.trim() !== "";
 
-  function handleSuggest() {
-    startTransition(async () => {
-      try {
-        const result = await generateAutoTags({ title, content });
-        if (!result.success || !result.data) {
-          const message = result.error ?? SUGGEST_ERROR;
-          if (result.upgradeRequired) showUpgradeToast(message);
-          else toast.error(message);
-          return;
-        }
-        setSuggestions(result.data.tags);
-        if (getNewTags(result.data.tags, value).length === 0) toast.info("No new tags to suggest");
-      } catch {
-        toast.error(SUGGEST_ERROR);
-      }
-    });
-  }
+  const { isPending, run } = useAiRequest({
+    request: () => generateAutoTags({ title, content }),
+    onSuccess: ({ tags }) => {
+      setSuggestions(tags);
+      if (getNewTags(tags, value).length === 0) toast.info("No new tags to suggest");
+    },
+    errorMessage: SUGGEST_ERROR,
+  });
 
   function removeSuggestion(tag: string) {
     setSuggestions((current) => current.filter((suggestion) => suggestion !== tag));
@@ -79,13 +68,13 @@ export default function ItemTagsField({
         hint="Separate tags with commas"
         error={error}
         labelAction={
-          <Suspense fallback={null}>
-            <SuggestTagsButton
-              onClick={handleSuggest}
-              isSuggesting={isSuggesting}
-              disabled={disabled || !hasInput}
-            />
-          </Suspense>
+          <AiActionButton
+            label="Suggest Tags"
+            pendingLabel="Suggesting..."
+            onClick={run}
+            isPending={isPending}
+            disabled={disabled || !hasInput}
+          />
         }
       >
         {(props) => (
@@ -116,24 +105,6 @@ export default function ItemTagsField({
         {newTags.length > 0 ? `${newTags.length} suggested tags` : ""}
       </p>
     </div>
-  );
-}
-
-interface SuggestTagsButtonProps {
-  onClick: () => void;
-  isSuggesting: boolean;
-  disabled: boolean;
-}
-
-// Hidden for users without AI access; the action checks again
-function SuggestTagsButton({ onClick, isSuggesting, disabled }: SuggestTagsButtonProps) {
-  if (useAiAccess() !== "available") return null;
-
-  return (
-    <Button type="button" variant="ghost" size="xs" onClick={onClick} disabled={disabled || isSuggesting}>
-      <Sparkles />
-      {isSuggesting ? "Suggesting..." : "Suggest Tags"}
-    </Button>
   );
 }
 

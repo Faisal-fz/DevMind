@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Check, X } from "lucide-react";
 import { toast } from "sonner";
 import { optimizePrompt } from "@/actions/ai";
@@ -8,7 +8,7 @@ import AiActionButton from "@/components/ai/AiActionButton";
 import EditorTabButton from "@/components/shared/EditorTabButton";
 import MarkdownEditor from "@/components/shared/MarkdownEditor";
 import { Button } from "@/components/ui/button";
-import { useUpgradeToast } from "@/hooks/use-upgrade-toast";
+import { useAiRequest } from "@/hooks/use-ai-request";
 
 const OPTIMIZE_ERROR = "Couldn't optimize this prompt. Please try again.";
 
@@ -23,19 +23,13 @@ interface PromptOptimizerProps {
 // Read-only prompt with an AI-improved version to compare in the same box. The result isn't saved,
 // so give this a key per item: another item must not show the previous one's result.
 export default function PromptOptimizer({ content, onUse }: PromptOptimizerProps) {
-  const showUpgradeToast = useUpgradeToast();
   const [optimized, setOptimized] = useState<string | null>(null);
-  const [isOptimizing, setIsOptimizing] = useState(false);
   const [tab, setTab] = useState<Tab>("original");
-  // The drawer can be closed while the request runs; its result is then ignored
-  const isMounted = useRef(false);
-
-  useEffect(() => {
-    isMounted.current = true;
-    return () => {
-      isMounted.current = false;
-    };
-  }, []);
+  const { isPending, run } = useAiRequest({
+    request: () => optimizePrompt({ content }),
+    onSuccess: (data) => showResult(data.optimizedPrompt),
+    errorMessage: OPTIMIZE_ERROR,
+  });
 
   function showResult(optimizedPrompt: string) {
     // Two identical tabs would look like a bug
@@ -45,25 +39,6 @@ export default function PromptOptimizer({ content, onUse }: PromptOptimizerProps
     }
     setOptimized(optimizedPrompt);
     setTab("optimized");
-  }
-
-  async function handleOptimize() {
-    setIsOptimizing(true);
-    try {
-      const result = await optimizePrompt({ content });
-      if (!isMounted.current) return;
-      if (result.success && result.data) {
-        showResult(result.data.optimizedPrompt);
-        return;
-      }
-      const message = result.error ?? OPTIMIZE_ERROR;
-      if (result.upgradeRequired) showUpgradeToast(message);
-      else toast.error(message);
-    } catch {
-      if (isMounted.current) toast.error(OPTIMIZE_ERROR);
-    } finally {
-      setIsOptimizing(false);
-    }
   }
 
   function handleDiscard() {
@@ -99,8 +74,8 @@ export default function PromptOptimizer({ content, onUse }: PromptOptimizerProps
               label="Optimize"
               pendingLabel="Optimizing..."
               lockedLabel="Optimize prompt"
-              onClick={handleOptimize}
-              isPending={isOptimizing}
+              onClick={run}
+              isPending={isPending}
             />
           )
         }
@@ -118,7 +93,7 @@ export default function PromptOptimizer({ content, onUse }: PromptOptimizerProps
         </div>
       )}
       <p role="status" className="sr-only">
-        {isOptimizing && "Optimizing prompt"}
+        {isPending && "Optimizing prompt"}
         {optimized !== null && "Optimized prompt ready"}
       </p>
     </div>

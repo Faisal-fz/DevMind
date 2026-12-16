@@ -1,14 +1,11 @@
 "use client";
 
-import { Suspense, useEffect, useRef } from "react";
-import { LoaderCircle, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { generateDescription } from "@/actions/ai";
-import { useAiAccess } from "@/components/ai/AiAccessContext";
+import AiActionButton from "@/components/ai/AiActionButton";
 import ItemFormField from "@/components/items/ItemFormField";
-import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { useUpgradeToast } from "@/hooks/use-upgrade-toast";
+import { useAiRequest } from "@/hooks/use-ai-request";
 import type { GenerateDescriptionInput } from "@/lib/validations/ai";
 
 const GENERATE_ERROR = "Couldn't generate a description. Please try again.";
@@ -24,8 +21,7 @@ interface ItemDescriptionFieldProps {
   rows: number;
   error?: string;
   disabled?: boolean;
-  // Held by the form, which blocks saving while a description is on its way
-  isGenerating: boolean;
+  // Lets the form block saving while a description is on its way
   onGeneratingChange: (isGenerating: boolean) => void;
 }
 
@@ -40,20 +36,8 @@ export default function ItemDescriptionField({
   rows,
   error,
   disabled = false,
-  isGenerating,
   onGeneratingChange,
 }: ItemDescriptionFieldProps) {
-  const showUpgradeToast = useUpgradeToast();
-  // The form can be closed while the request runs; its result is then ignored
-  const isMounted = useRef(false);
-
-  useEffect(() => {
-    isMounted.current = true;
-    return () => {
-      isMounted.current = false;
-    };
-  }, []);
-
   function applyDescription(description: string) {
     onChange(description);
     if (value.trim() === "") return;
@@ -62,24 +46,12 @@ export default function ItemDescriptionField({
     });
   }
 
-  async function handleGenerate() {
-    onGeneratingChange(true);
-    try {
-      const result = await generateDescription(source);
-      if (!isMounted.current) return;
-      if (result.success && result.data) {
-        applyDescription(result.data.description);
-        return;
-      }
-      const message = result.error ?? GENERATE_ERROR;
-      if (result.upgradeRequired) showUpgradeToast(message);
-      else toast.error(message);
-    } catch {
-      if (isMounted.current) toast.error(GENERATE_ERROR);
-    } finally {
-      onGeneratingChange(false);
-    }
-  }
+  const { isPending: isGenerating, run } = useAiRequest({
+    request: () => generateDescription(source),
+    onSuccess: (data) => applyDescription(data.description),
+    errorMessage: GENERATE_ERROR,
+    onPendingChange: onGeneratingChange,
+  });
 
   return (
     <div>
@@ -87,13 +59,13 @@ export default function ItemDescriptionField({
         label="Description"
         error={error}
         labelAction={
-          <Suspense fallback={null}>
-            <GenerateDescriptionButton
-              onClick={handleGenerate}
-              isGenerating={isGenerating}
-              disabled={disabled || !hasDetails(source)}
-            />
-          </Suspense>
+          <AiActionButton
+            label="Generate Description"
+            pendingLabel="Generating..."
+            onClick={run}
+            isPending={isGenerating}
+            disabled={disabled || !hasDetails(source)}
+          />
         }
       >
         {(props) => (
@@ -112,23 +84,5 @@ export default function ItemDescriptionField({
         {isGenerating ? "Generating description" : ""}
       </p>
     </div>
-  );
-}
-
-interface GenerateDescriptionButtonProps {
-  onClick: () => void;
-  isGenerating: boolean;
-  disabled: boolean;
-}
-
-// Hidden for users without AI access; the action checks again
-function GenerateDescriptionButton({ onClick, isGenerating, disabled }: GenerateDescriptionButtonProps) {
-  if (useAiAccess() !== "available") return null;
-
-  return (
-    <Button type="button" variant="ghost" size="xs" onClick={onClick} disabled={disabled || isGenerating}>
-      {isGenerating ? <LoaderCircle className="animate-spin" /> : <Sparkles />}
-      {isGenerating ? "Generating..." : "Generate Description"}
-    </Button>
   );
 }
