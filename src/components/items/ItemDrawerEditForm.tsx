@@ -7,25 +7,19 @@ import { toast } from "sonner";
 import { updateItem } from "@/actions/items";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import ItemCollectionsField from "@/components/items/ItemCollectionsField";
+import ItemContentField from "@/components/items/ItemContentField";
 import ItemDescriptionField from "@/components/items/ItemDescriptionField";
+import { ItemDrawerMeta } from "@/components/items/ItemDrawerDetails";
+import ItemFolderField from "@/components/items/ItemFolderField";
 import ItemFormField from "@/components/items/ItemFormField";
 import ItemTagsField from "@/components/items/ItemTagsField";
-import { ItemDrawerMeta } from "@/components/items/ItemDrawerDetails";
-import FolderSelect from "@/components/folders/FolderSelect";
-import CollectionSelect from "@/components/collections/CollectionSelect";
+import ItemUrlField from "@/components/items/ItemUrlField";
 import LanguageSelect from "@/components/items/LanguageSelect";
-import CodeEditor from "@/components/shared/CodeEditor";
-import MarkdownEditor from "@/components/shared/MarkdownEditor";
-import {
-  hasContentField,
-  hasLanguageField,
-  hasUrlField,
-  isCodeItemType,
-} from "@/lib/constants/item-types";
+import { hasContentField, hasLanguageField, hasUrlField } from "@/lib/constants/item-types";
 import { isFolderItemType } from "@/lib/constants/folders";
 import { useFolderOptions } from "@/hooks/use-folder-options";
-import { useCollectionOptions } from "@/hooks/use-collection-options";
-import { parseTagsInput, type UpdateItemInput } from "@/lib/validations/items";
+import { getItemFormPayload, getVisibleItemFields, type ItemFormValues } from "@/lib/item-form";
 import type { ItemDetailData, UpdateItemResult } from "@/types/items";
 
 const SAVE_ERROR = "Couldn't save this item. Please try again.";
@@ -40,19 +34,7 @@ interface ItemDrawerEditFormProps {
   onSaved: (item: ItemDetailData) => void;
 }
 
-interface FormValues {
-  title: string;
-  description: string;
-  content: string;
-  url: string;
-  language: string;
-  tags: string;
-  // "" for no folder
-  folderId: string;
-  collectionIds: string[];
-}
-
-function toFormValues(item: ItemDetailData): FormValues {
+function toFormValues(item: ItemDetailData): ItemFormValues {
   return {
     title: item.title,
     description: item.description ?? "",
@@ -62,20 +44,6 @@ function toFormValues(item: ItemDetailData): FormValues {
     tags: item.tags.join(", "),
     folderId: item.folder?.id ?? "",
     collectionIds: item.collections.map((collection) => collection.id),
-  };
-}
-
-// Only the fields this item's type shows are sent; the server ignores the rest anyway
-function toPayload(typeName: string, values: FormValues): UpdateItemInput {
-  return {
-    title: values.title,
-    description: values.description,
-    content: hasContentField(typeName) ? values.content : undefined,
-    language: hasLanguageField(typeName) ? values.language : undefined,
-    url: hasUrlField(typeName) ? values.url : undefined,
-    folderId: isFolderItemType(typeName) ? values.folderId : undefined,
-    collectionIds: values.collectionIds,
-    tags: parseTagsInput(values.tags),
   };
 }
 
@@ -96,9 +64,8 @@ export default function ItemDrawerEditForm({
   const [isGenerating, setIsGenerating] = useState(false);
   const canHaveFolder = isFolderItemType(item.typeName);
   const folderOptions = useFolderOptions(canHaveFolder);
-  const collectionOptions = useCollectionOptions();
 
-  function setValue(field: Exclude<keyof FormValues, "collectionIds">, value: string) {
+  function setValue<Field extends keyof ItemFormValues>(field: Field, value: ItemFormValues[Field]) {
     setValues((current) => ({ ...current, [field]: value }));
   }
 
@@ -106,7 +73,7 @@ export default function ItemDrawerEditForm({
     event.preventDefault();
     startTransition(async () => {
       try {
-        const result = await updateItem(item.id, toPayload(item.typeName, values));
+        const result = await updateItem(item.id, getItemFormPayload(item.typeName, values));
         if (!result.success || !result.data) {
           setFieldErrors(result.fieldErrors ?? {});
           toast.error(result.error ?? SAVE_ERROR);
@@ -150,13 +117,9 @@ export default function ItemDrawerEditForm({
           value={values.description}
           onChange={(description) => setValue("description", description)}
           source={{
+            ...getVisibleItemFields(item.typeName, values),
             type: item.typeName,
-            title: values.title,
-            content: hasContentField(item.typeName) ? values.content : undefined,
-            language: hasLanguageField(item.typeName) ? values.language : undefined,
-            url: hasUrlField(item.typeName) ? values.url : undefined,
             fileName: item.fileName ?? undefined,
-            tags: parseTagsInput(values.tags),
           }}
           rows={3}
           error={fieldErrors.description}
@@ -180,59 +143,32 @@ export default function ItemDrawerEditForm({
         )}
 
         {hasContentField(item.typeName) && (
-          <ItemFormField label="Content" error={fieldErrors.content}>
-            {(props) => isCodeItemType(item.typeName) ? (
-              <CodeEditor
-                value={values.content}
-                language={values.language}
-                onChange={(value) => setValue("content", value)}
-                ariaLabel="Content"
-                invalid={props["aria-invalid"]}
-              />
-            ) : (
-              <MarkdownEditor
-                id={props.id}
-                aria-describedby={props["aria-describedby"]}
-                value={values.content}
-                onChange={(value) => setValue("content", value)}
-                ariaLabel="Content"
-                invalid={props["aria-invalid"]}
-              />
-            )}
-          </ItemFormField>
+          <ItemContentField
+            typeName={item.typeName}
+            value={values.content}
+            onChange={(content) => setValue("content", content)}
+            language={values.language}
+            error={fieldErrors.content}
+          />
         )}
 
         {hasUrlField(item.typeName) && (
-          <ItemFormField label="URL" error={fieldErrors.url}>
-            {(props) => (
-              <Input
-                {...props}
-                type="url"
-                placeholder="https://"
-                value={values.url}
-                onChange={(event) => setValue("url", event.target.value)}
-              />
-            )}
-          </ItemFormField>
+          <ItemUrlField
+            value={values.url}
+            onChange={(url) => setValue("url", url)}
+            error={fieldErrors.url}
+          />
         )}
 
         {canHaveFolder && (
-          <ItemFormField
-            label="Folder"
+          <ItemFolderField
+            value={values.folderId}
+            onChange={(folderId) => setValue("folderId", folderId)}
+            options={folderOptions}
+            current={item.folder}
             error={fieldErrors.folderId}
-            hint={folderOptions.error ?? undefined}
-          >
-            {(props) => (
-              <FolderSelect
-                {...props}
-                value={values.folderId}
-                onChange={(folderId) => setValue("folderId", folderId)}
-                folders={folderOptions.folders}
-                current={item.folder}
-                disabled={isPending}
-              />
-            )}
-          </ItemFormField>
+            disabled={isPending}
+          />
         )}
 
         <ItemTagsField
@@ -244,24 +180,13 @@ export default function ItemDrawerEditForm({
           disabled={isPending}
         />
 
-        <ItemFormField
-          label="Collections"
+        <ItemCollectionsField
+          value={values.collectionIds}
+          onChange={(collectionIds) => setValue("collectionIds", collectionIds)}
+          current={item.collections}
           error={fieldErrors.collectionIds}
-          hint={collectionOptions.error ?? undefined}
-        >
-          {(props) => (
-            <CollectionSelect
-              {...props}
-              value={values.collectionIds}
-              onChange={(collectionIds) =>
-                setValues((current) => ({ ...current, collectionIds }))
-              }
-              collections={collectionOptions.collections}
-              current={item.collections}
-              disabled={isPending}
-            />
-          )}
-        </ItemFormField>
+          disabled={isPending}
+        />
 
         <div className="space-y-6 border-t pt-6">
           <ItemDrawerMeta item={item} />

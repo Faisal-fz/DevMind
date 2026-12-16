@@ -6,7 +6,7 @@ import type { FolderOption } from "@/types/folders";
 
 const LOAD_ERROR = "Couldn't load your folders.";
 
-interface FolderOptionsState {
+export interface FolderOptionsState {
   // null while loading
   folders: FolderOption[] | null;
   error: string | null;
