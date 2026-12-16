@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { after } from "next/server";
 import { AuthError, CredentialsSignin } from "next-auth";
 import { EMAIL_NOT_VERIFIED_CODE, RATE_LIMITED_CODE, signIn, signOut } from "@/auth";
+import { GENERIC_ERROR } from "@/lib/constants/errors";
 import { prisma } from "@/lib/prisma";
 import {
   checkRateLimit,
@@ -13,6 +14,7 @@ import {
   rateLimitMessage,
 } from "@/lib/rate-limit";
 import { emailSchema, signInSchema } from "@/lib/validations/auth";
+import { getFieldErrors } from "@/lib/validations/field-errors";
 import { sendVerificationEmail } from "@/lib/email/verification-email";
 import { isInResendCooldown } from "@/lib/email/verification-token";
 import { isEmailVerificationEnabled } from "@/lib/email/verification-config";
@@ -53,14 +55,7 @@ export async function signInWithCredentials(
 
   const parsed = signInSchema.safeParse({ email, password: formData.get("password") });
   if (!parsed.success) {
-    const fieldErrors: SignInState["fieldErrors"] = {};
-    for (const issue of parsed.error.issues) {
-      const field = issue.path[0];
-      if ((field === "email" || field === "password") && !fieldErrors[field]) {
-        fieldErrors[field] = issue.message;
-      }
-    }
-    return { fieldErrors, email };
+    return { fieldErrors: getFieldErrors(parsed.error, ["email", "password"]), email };
   }
 
   try {
@@ -85,9 +80,7 @@ export async function signInWithCredentials(
     }
     if (error instanceof AuthError) {
       const message =
-        error.type === "CredentialsSignin"
-          ? "Invalid email or password"
-          : "Something went wrong. Please try again.";
+        error.type === "CredentialsSignin" ? "Invalid email or password" : GENERIC_ERROR;
       return { error: message, email };
     }
     // Re-throw so Next.js can handle the redirect on success
@@ -134,7 +127,7 @@ export async function resendVerificationEmail(email: string): Promise<ResendVeri
     return { success: true, data: { message: RESEND_MESSAGE } };
   } catch (error) {
     console.error("Resend verification failed:", error);
-    return { success: false, error: "Something went wrong. Please try again." };
+    return { success: false, error: GENERIC_ERROR };
   }
 }
 

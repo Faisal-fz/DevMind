@@ -1,6 +1,5 @@
 "use server";
 
-import { auth } from "@/auth";
 import {
   createCollection as createCollectionQuery,
   deleteCollection as deleteCollectionQuery,
@@ -10,8 +9,11 @@ import {
 } from "@/lib/db/collections";
 import { canCreateCollection } from "@/lib/billing/limits";
 import { UPGRADE_MESSAGES } from "@/lib/constants/billing";
-import { GENERIC_ERROR, SIGNED_OUT_ERROR } from "@/lib/constants/errors";
+import { GENERIC_ERROR, INVALID_FIELDS_ERROR, SIGNED_OUT_ERROR } from "@/lib/constants/errors";
+import { getUserId } from "@/lib/session";
 import { collectionSchema, type CollectionData } from "@/lib/validations/collections";
+import { getFieldErrors } from "@/lib/validations/field-errors";
+import { isValidId } from "@/lib/validations/id";
 import type {
   CollectionField,
   CollectionOptionsResult,
@@ -20,19 +22,9 @@ import type {
 } from "@/types/collections";
 import type { ToggleFavoriteResult } from "@/types/favorites";
 
-const INVALID_ERROR = "Please fix the highlighted fields.";
 const NOT_FOUND_ERROR = "Collection not found.";
 
-const COLLECTION_FIELDS: readonly PropertyKey[] = ["name", "description"];
-
-function isCollectionField(field: PropertyKey | undefined): field is CollectionField {
-  return field !== undefined && COLLECTION_FIELDS.includes(field);
-}
-
-// Server actions can be called with anything, so don't trust the id's type
-function isValidCollectionId(collectionId: unknown): collectionId is string {
-  return typeof collectionId === "string" && collectionId.length > 0;
-}
+const COLLECTION_FIELDS: readonly CollectionField[] = ["name", "description"];
 
 type ParsedCollection =
   | { data: CollectionData; error?: never }
@@ -42,17 +34,8 @@ function parseCollection(input: unknown): ParsedCollection {
   const parsed = collectionSchema.safeParse(input);
   if (parsed.success) return { data: parsed.data };
 
-  const fieldErrors: CollectionResult["fieldErrors"] = {};
-  for (const issue of parsed.error.issues) {
-    const field = issue.path[0];
-    if (isCollectionField(field) && !fieldErrors[field]) fieldErrors[field] = issue.message;
-  }
-  return { error: { success: false, error: INVALID_ERROR, fieldErrors } };
-}
-
-async function getUserId(): Promise<string | null> {
-  const session = await auth();
-  return session?.user?.id ?? null;
+  const fieldErrors = getFieldErrors(parsed.error, COLLECTION_FIELDS);
+  return { error: { success: false, error: INVALID_FIELDS_ERROR, fieldErrors } };
 }
 
 // The user's collections for the collection picker in the new item dialog and the drawer
@@ -98,7 +81,7 @@ export async function updateCollection(
   const userId = await getUserId();
   if (!userId) return { success: false, error: SIGNED_OUT_ERROR };
 
-  if (!isValidCollectionId(collectionId)) return { success: false, error: NOT_FOUND_ERROR };
+  if (!isValidId(collectionId)) return { success: false, error: NOT_FOUND_ERROR };
 
   try {
     const collection = await updateCollectionQuery(userId, collectionId, data);
@@ -117,7 +100,7 @@ export async function toggleCollectionFavorite(
   const userId = await getUserId();
   if (!userId) return { success: false, error: SIGNED_OUT_ERROR };
 
-  if (!isValidCollectionId(collectionId)) return { success: false, error: NOT_FOUND_ERROR };
+  if (!isValidId(collectionId)) return { success: false, error: NOT_FOUND_ERROR };
 
   try {
     const result = await toggleCollectionFavoriteQuery(userId, collectionId);
@@ -134,7 +117,7 @@ export async function deleteCollection(collectionId: string): Promise<DeleteColl
   const userId = await getUserId();
   if (!userId) return { success: false, error: SIGNED_OUT_ERROR };
 
-  if (!isValidCollectionId(collectionId)) return { success: false, error: NOT_FOUND_ERROR };
+  if (!isValidId(collectionId)) return { success: false, error: NOT_FOUND_ERROR };
 
   try {
     const deleted = await deleteCollectionQuery(userId, collectionId);

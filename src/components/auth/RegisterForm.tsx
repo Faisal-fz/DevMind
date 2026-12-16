@@ -9,7 +9,9 @@ import FormField from "@/components/auth/FormField";
 import FormAlert from "@/components/auth/FormAlert";
 import CheckInboxNotice from "@/components/auth/CheckInboxNotice";
 import GitHubSignInButton from "@/components/auth/GitHubSignInButton";
+import { GENERIC_ERROR } from "@/lib/constants/errors";
 import { registerSchema } from "@/lib/validations/auth";
+import { getFieldErrors } from "@/lib/validations/field-errors";
 
 type RegisterField = "name" | "email" | "password" | "confirmPassword";
 type FieldErrors = Partial<Record<RegisterField, string>>;
@@ -27,18 +29,9 @@ interface RegisterResponse {
 
 const REGISTER_FIELDS: RegisterField[] = ["name", "email", "password", "confirmPassword"];
 
-function getFieldErrors(values: Record<RegisterField, string>): FieldErrors {
+function validateFields(values: Record<RegisterField, string>): FieldErrors {
   const parsed = registerSchema.safeParse(values);
-  if (parsed.success) return {};
-
-  const errors: FieldErrors = {};
-  for (const issue of parsed.error.issues) {
-    const field = issue.path[0] as RegisterField;
-    if (REGISTER_FIELDS.includes(field) && !errors[field]) {
-      errors[field] = issue.message;
-    }
-  }
-  return errors;
+  return parsed.success ? {} : getFieldErrors(parsed.error, REGISTER_FIELDS);
 }
 
 export default function RegisterForm() {
@@ -58,7 +51,7 @@ export default function RegisterForm() {
       REGISTER_FIELDS.map((field) => [field, String(formData.get(field) ?? "")]),
     ) as Record<RegisterField, string>;
 
-    const errors = getFieldErrors(values);
+    const errors = validateFields(values);
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) return;
 
@@ -93,7 +86,7 @@ export default function RegisterForm() {
 
       setRegistered(result.data);
     } catch {
-      setError("Something went wrong. Please try again.");
+      setError(GENERIC_ERROR);
       setIsPending(false);
     }
   }

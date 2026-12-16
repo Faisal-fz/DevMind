@@ -348,6 +348,17 @@ describe("createItem with Pro gating on", () => {
   });
 });
 
+describe("createItem for a file without an upload", () => {
+  it("returns the error on the file field", async () => {
+    await expect(createItem({ type: "file", title: "Report", tags: [] })).resolves.toEqual({
+      success: false,
+      error: "Please fix the highlighted fields.",
+      fieldErrors: { file: "Choose a file to upload" },
+    });
+    expect(mocks.createItemQuery).not.toHaveBeenCalled();
+  });
+});
+
 describe("createItem with an uploaded file", () => {
   const fileInput = {
     type: "file",

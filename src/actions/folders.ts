@@ -1,6 +1,5 @@
 "use server";
 
-import { auth } from "@/auth";
 import {
   createFolder as createFolderQuery,
   deleteFolder as deleteFolderQuery,
@@ -10,9 +9,12 @@ import {
   toggleFolderFavorite as toggleFolderFavoriteQuery,
   updateFolder as updateFolderQuery,
 } from "@/lib/db/folders";
-import { GENERIC_ERROR, SIGNED_OUT_ERROR } from "@/lib/constants/errors";
+import { GENERIC_ERROR, INVALID_FIELDS_ERROR, SIGNED_OUT_ERROR } from "@/lib/constants/errors";
 import { deleteFilesQuietly } from "@/lib/r2";
+import { getUserId } from "@/lib/session";
+import { getFieldErrors } from "@/lib/validations/field-errors";
 import { folderSchema, type FolderData } from "@/lib/validations/folders";
+import { isValidId } from "@/lib/validations/id";
 import type {
   DeleteFolderResult,
   FolderField,
@@ -21,19 +23,9 @@ import type {
 } from "@/types/folders";
 
 const NOT_FOUND_ERROR = "Folder not found.";
-const INVALID_ERROR = "Please fix the highlighted fields.";
 const DUPLICATE_NAME_ERROR = "A folder with this name already exists";
 
-const FOLDER_FIELDS: readonly PropertyKey[] = ["name", "color"];
-
-// Server actions can be called with anything, so don't trust the id's type
-function isValidFolderId(folderId: unknown): folderId is string {
-  return typeof folderId === "string" && folderId.length > 0;
-}
-
-function isFolderField(field: PropertyKey | undefined): field is FolderField {
-  return field !== undefined && FOLDER_FIELDS.includes(field);
-}
+const FOLDER_FIELDS: readonly FolderField[] = ["name", "color"];
 
 type ParsedFolder = { data: FolderData; error?: never } | { data?: never; error: FolderResult };
 
@@ -41,12 +33,8 @@ function parseFolder(input: unknown): ParsedFolder {
   const parsed = folderSchema.safeParse(input);
   if (parsed.success) return { data: parsed.data };
 
-  const fieldErrors: FolderResult["fieldErrors"] = {};
-  for (const issue of parsed.error.issues) {
-    const field = issue.path[0];
-    if (isFolderField(field) && !fieldErrors[field]) fieldErrors[field] = issue.message;
-  }
-  return { error: { success: false, error: INVALID_ERROR, fieldErrors } };
+  const fieldErrors = getFieldErrors(parsed.error, FOLDER_FIELDS);
+  return { error: { success: false, error: INVALID_FIELDS_ERROR, fieldErrors } };
 }
 
 const DUPLICATE_RESULT: FolderResult = {
@@ -54,11 +42,6 @@ const DUPLICATE_RESULT: FolderResult = {
   error: `${DUPLICATE_NAME_ERROR}.`,
   fieldErrors: { name: DUPLICATE_NAME_ERROR },
 };
-
-async function getUserId(): Promise<string | null> {
-  const session = await auth();
-  return session?.user?.id ?? null;
-}
 
 // The user's folders for the folder picker in the new item dialog and the drawer
 export async function getFolderOptions(): Promise<FolderOptionsResult> {
@@ -98,7 +81,7 @@ export async function updateFolder(folderId: string, input: unknown): Promise<Fo
   const userId = await getUserId();
   if (!userId) return { success: false, error: SIGNED_OUT_ERROR };
 
-  if (!isValidFolderId(folderId)) return { success: false, error: NOT_FOUND_ERROR };
+  if (!isValidId(folderId)) return { success: false, error: NOT_FOUND_ERROR };
 
   try {
     if (await isFolderNameTaken(userId, data.name, folderId)) return DUPLICATE_RESULT;
@@ -115,7 +98,7 @@ export async function toggleFolderFavorite(folderId: string): Promise<FolderResu
   const userId = await getUserId();
   if (!userId) return { success: false, error: SIGNED_OUT_ERROR };
 
-  if (!isValidFolderId(folderId)) return { success: false, error: NOT_FOUND_ERROR };
+  if (!isValidId(folderId)) return { success: false, error: NOT_FOUND_ERROR };
 
   try {
     const folder = await toggleFolderFavoriteQuery(userId, folderId);
@@ -139,7 +122,7 @@ export async function deleteFolder(
   const userId = await getUserId();
   if (!userId) return { success: false, error: SIGNED_OUT_ERROR };
 
-  if (!isValidFolderId(folderId)) return { success: false, error: NOT_FOUND_ERROR };
+  if (!isValidId(folderId)) return { success: false, error: NOT_FOUND_ERROR };
 
   try {
     // Server actions can be called with anything, so only an explicit true deletes items

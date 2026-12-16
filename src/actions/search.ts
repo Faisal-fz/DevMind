@@ -1,15 +1,14 @@
 "use server";
 
-import { auth } from "@/auth";
 import { getCollections } from "@/lib/db/collections";
 import { getSearchItems } from "@/lib/db/items";
 import { GENERIC_ERROR, SIGNED_OUT_ERROR } from "@/lib/constants/errors";
+import { getUserId } from "@/lib/session";
 import type { SearchDataResult } from "@/types/search";
 
 // Everything the command palette searches, loaded once so typing never waits on the server
 export async function getSearchData(): Promise<SearchDataResult> {
-  const session = await auth();
-  const userId = session?.user?.id;
+  const userId = await getUserId();
   if (!userId) return { success: false, error: SIGNED_OUT_ERROR };
 
   try {

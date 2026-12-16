@@ -1,14 +1,16 @@
 "use server";
 
 import bcrypt from "bcryptjs";
-import { auth, signOut } from "@/auth";
+import { signOut } from "@/auth";
 import type { SubscriptionStatus } from "@/generated/prisma/client";
 import { cancelSubscriptionNow } from "@/lib/billing/cancel";
 import { prisma } from "@/lib/prisma";
 import { getUserFileKeys } from "@/lib/db/items";
 import { deleteFilesQuietly } from "@/lib/r2";
 import { checkRateLimit, rateLimitMessage } from "@/lib/rate-limit";
+import { getUserId } from "@/lib/session";
 import { BCRYPT_SALT_ROUNDS, changePasswordSchema } from "@/lib/validations/auth";
+import { getFieldErrors } from "@/lib/validations/field-errors";
 import { toPasswordResetIdentifier } from "@/lib/email/token-identifiers";
 import { DELETE_ACCOUNT_CONFIRMATION } from "@/lib/constants/auth";
 import { GENERIC_ERROR, SIGNED_OUT_ERROR } from "@/lib/constants/errors";
@@ -39,16 +41,17 @@ const LIVE_SUBSCRIPTION_STATUSES: ReadonlySet<SubscriptionStatus> = new Set([
   "HALTED",
 ]);
 
-function isChangePasswordField(field: PropertyKey | undefined): field is ChangePasswordField {
-  return field === "currentPassword" || field === "password" || field === "confirmPassword";
-}
+const CHANGE_PASSWORD_FIELDS: readonly ChangePasswordField[] = [
+  "currentPassword",
+  "password",
+  "confirmPassword",
+];
 
 export async function changePassword(
   _prevState: ChangePasswordState,
   formData: FormData,
 ): Promise<ChangePasswordState> {
-  const session = await auth();
-  const userId = session?.user?.id;
+  const userId = await getUserId();
   if (!userId) return { success: false, error: SIGNED_OUT_ERROR };
 
   const parsed = changePasswordSchema.safeParse({
@@ -58,12 +61,7 @@ export async function changePassword(
   });
 
   if (!parsed.success) {
-    const fieldErrors: ChangePasswordState["fieldErrors"] = {};
-    for (const issue of parsed.error.issues) {
-      const field = issue.path[0];
-      if (isChangePasswordField(field) && !fieldErrors[field]) fieldErrors[field] = issue.message;
-    }
-    return { success: false, fieldErrors };
+    return { success: false, fieldErrors: getFieldErrors(parsed.error, CHANGE_PASSWORD_FIELDS) };
   }
 
   // Per user, so a stolen session can't brute-force the current password
@@ -116,8 +114,7 @@ export async function deleteAccount(confirmation: string): Promise<DeleteAccount
     return { success: false, error: `Type ${DELETE_ACCOUNT_CONFIRMATION} to confirm.` };
   }
 
-  const session = await auth();
-  const userId = session?.user?.id;
+  const userId = await getUserId();
   if (!userId) return { success: false, error: SIGNED_OUT_ERROR };
 
   try {

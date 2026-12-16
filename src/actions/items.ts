@@ -1,6 +1,5 @@
 "use server";
 
-import { auth } from "@/auth";
 import {
   createItem as createItemQuery,
   deleteItem as deleteItemQuery,
@@ -16,8 +15,9 @@ import { isUserFolder } from "@/lib/db/folders";
 import { areUserCollections } from "@/lib/db/collections";
 import { canCreateItem, canUploadFiles } from "@/lib/billing/limits";
 import { UPGRADE_MESSAGES } from "@/lib/constants/billing";
-import { GENERIC_ERROR, SIGNED_OUT_ERROR } from "@/lib/constants/errors";
+import { GENERIC_ERROR, INVALID_FIELDS_ERROR, SIGNED_OUT_ERROR } from "@/lib/constants/errors";
 import { deleteFilesQuietly, getFileInfo } from "@/lib/r2";
+import { getUserId } from "@/lib/session";
 import {
   getFileExtension,
   isUploadItemType,
@@ -25,6 +25,8 @@ import {
   validateUpload,
   type UploadItemType,
 } from "@/lib/uploads";
+import { getFieldErrors } from "@/lib/validations/field-errors";
+import { isValidId } from "@/lib/validations/id";
 import { createItemSchema, moveItemsSchema, updateItemSchema } from "@/lib/validations/items";
 import type {
   CreateItemField,
@@ -39,7 +41,6 @@ import type {
 import type { ToggleFavoriteResult } from "@/types/favorites";
 
 const NOT_FOUND_ERROR = "Item not found.";
-const INVALID_ERROR = "Please fix the highlighted fields.";
 const UPLOAD_AGAIN_ERROR = "The upload couldn't be found. Please upload the file again.";
 const FOLDER_NOT_FOUND_ERROR = "This folder no longer exists. Choose another one.";
 const MOVE_NOT_FOUND_ERROR = "These items no longer exist.";
@@ -58,7 +59,7 @@ const COLLECTION_NOT_FOUND_RESULT = {
   fieldErrors: { collectionIds: COLLECTION_NOT_FOUND_ERROR },
 } satisfies UpdateItemResult & CreateItemResult;
 
-const UPDATE_ITEM_FIELDS: readonly PropertyKey[] = [
+const UPDATE_ITEM_FIELDS: readonly UpdateItemField[] = [
   "title",
   "description",
   "content",
@@ -69,20 +70,7 @@ const UPDATE_ITEM_FIELDS: readonly PropertyKey[] = [
   "collectionIds",
 ];
 
-const CREATE_ITEM_FIELDS: readonly PropertyKey[] = [...UPDATE_ITEM_FIELDS, "type"];
-
-// Server actions can be called with anything, so don't trust the id's type
-function isValidItemId(itemId: unknown): itemId is string {
-  return typeof itemId === "string" && itemId.length > 0;
-}
-
-function isUpdateItemField(field: PropertyKey | undefined): field is UpdateItemField {
-  return field !== undefined && UPDATE_ITEM_FIELDS.includes(field);
-}
-
-function isCreateItemField(field: PropertyKey | undefined): field is CreateItemField {
-  return field !== undefined && CREATE_ITEM_FIELDS.includes(field);
-}
+const CREATE_ITEM_FIELDS: readonly CreateItemField[] = [...UPDATE_ITEM_FIELDS, "type", "file"];
 
 // Same shape GET /api/items/[id] returns, so the drawer can use it directly
 function toItemDetailData(item: ItemDetail): ItemDetailData {
@@ -150,16 +138,11 @@ async function areAllowedCollections(
 export async function createItem(data: unknown): Promise<CreateItemResult> {
   const parsed = createItemSchema.safeParse(data);
   if (!parsed.success) {
-    const fieldErrors: CreateItemResult["fieldErrors"] = {};
-    for (const issue of parsed.error.issues) {
-      const field = issue.path[0];
-      if (isCreateItemField(field) && !fieldErrors[field]) fieldErrors[field] = issue.message;
-    }
-    return { success: false, error: INVALID_ERROR, fieldErrors };
+    const fieldErrors = getFieldErrors(parsed.error, CREATE_ITEM_FIELDS);
+    return { success: false, error: INVALID_FIELDS_ERROR, fieldErrors };
   }
 
-  const session = await auth();
-  const userId = session?.user?.id;
+  const userId = await getUserId();
   if (!userId) return { success: false, error: SIGNED_OUT_ERROR };
 
   const { type, fileKey, fileName } = parsed.data;
@@ -200,19 +183,14 @@ export async function createItem(data: unknown): Promise<CreateItemResult> {
 export async function updateItem(itemId: string, data: unknown): Promise<UpdateItemResult> {
   const parsed = updateItemSchema.safeParse(data);
   if (!parsed.success) {
-    const fieldErrors: UpdateItemResult["fieldErrors"] = {};
-    for (const issue of parsed.error.issues) {
-      const field = issue.path[0];
-      if (isUpdateItemField(field) && !fieldErrors[field]) fieldErrors[field] = issue.message;
-    }
-    return { success: false, error: INVALID_ERROR, fieldErrors };
+    const fieldErrors = getFieldErrors(parsed.error, UPDATE_ITEM_FIELDS);
+    return { success: false, error: INVALID_FIELDS_ERROR, fieldErrors };
   }
 
-  const session = await auth();
-  const userId = session?.user?.id;
+  const userId = await getUserId();
   if (!userId) return { success: false, error: SIGNED_OUT_ERROR };
 
-  if (!isValidItemId(itemId)) return { success: false, error: NOT_FOUND_ERROR };
+  if (!isValidId(itemId)) return { success: false, error: NOT_FOUND_ERROR };
 
   try {
     if (!(await isAllowedFolder(userId, parsed.data.folderId))) return FOLDER_NOT_FOUND_RESULT;
@@ -235,11 +213,10 @@ export async function moveItemsToFolder(
 ): Promise<MoveItemsResult> {
   const parsed = moveItemsSchema.safeParse({ itemIds, folderId });
   if (!parsed.success) {
-    return { success: false, error: parsed.error.issues[0]?.message ?? INVALID_ERROR };
+    return { success: false, error: parsed.error.issues[0]?.message ?? INVALID_FIELDS_ERROR };
   }
 
-  const session = await auth();
-  const userId = session?.user?.id;
+  const userId = await getUserId();
   if (!userId) return { success: false, error: SIGNED_OUT_ERROR };
 
   try {
@@ -258,11 +235,10 @@ export async function moveItemsToFolder(
 
 // Flips the item's stored favorite flag; the client's current value isn't trusted
 export async function toggleItemFavorite(itemId: string): Promise<ToggleFavoriteResult> {
-  const session = await auth();
-  const userId = session?.user?.id;
+  const userId = await getUserId();
   if (!userId) return { success: false, error: SIGNED_OUT_ERROR };
 
-  if (!isValidItemId(itemId)) return { success: false, error: NOT_FOUND_ERROR };
+  if (!isValidId(itemId)) return { success: false, error: NOT_FOUND_ERROR };
 
   try {
     const result = await toggleItemFavoriteQuery(userId, itemId);
@@ -275,11 +251,10 @@ export async function toggleItemFavorite(itemId: string): Promise<ToggleFavorite
 }
 
 export async function toggleItemPin(itemId: string): Promise<TogglePinResult> {
-  const session = await auth();
-  const userId = session?.user?.id;
+  const userId = await getUserId();
   if (!userId) return { success: false, error: SIGNED_OUT_ERROR };
 
-  if (!isValidItemId(itemId)) return { success: false, error: NOT_FOUND_ERROR };
+  if (!isValidId(itemId)) return { success: false, error: NOT_FOUND_ERROR };
 
   try {
     const result = await toggleItemPinQuery(userId, itemId);
@@ -292,11 +267,10 @@ export async function toggleItemPin(itemId: string): Promise<TogglePinResult> {
 }
 
 export async function deleteItem(itemId: string): Promise<DeleteItemResult> {
-  const session = await auth();
-  const userId = session?.user?.id;
+  const userId = await getUserId();
   if (!userId) return { success: false, error: SIGNED_OUT_ERROR };
 
-  if (!isValidItemId(itemId)) return { success: false, error: NOT_FOUND_ERROR };
+  if (!isValidId(itemId)) return { success: false, error: NOT_FOUND_ERROR };
 
   try {
     const deleted = await deleteItemQuery(userId, itemId);

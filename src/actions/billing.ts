@@ -1,6 +1,5 @@
 "use server";
 
-import { auth } from "@/auth";
 import type { BillingPlan, SubscriptionStatus } from "@/generated/prisma/client";
 import { isBillingEnabled } from "@/lib/billing/access";
 import { cancelSubscriptionNow } from "@/lib/billing/cancel";
@@ -21,6 +20,7 @@ import {
 } from "@/lib/db/billing";
 import { checkRateLimit, rateLimitMessage } from "@/lib/rate-limit";
 import { getRazorpay, verifySubscriptionSignature } from "@/lib/razorpay";
+import { getUserId } from "@/lib/session";
 import {
   createSubscriptionSchema,
   verifySubscriptionPaymentSchema,
@@ -115,8 +115,7 @@ export async function createSubscription(data: unknown): Promise<CreateSubscript
   if (!isBillingEnabled()) return { success: false, error: BILLING_UNAVAILABLE_ERROR };
 
   try {
-    const session = await auth();
-    const userId = session?.user?.id;
+    const userId = await getUserId();
     if (!userId) return { success: false, error: SIGNED_OUT_ERROR };
 
     const limit = await checkRateLimit("billing", userId);
@@ -155,8 +154,7 @@ async function scheduleCancellation(userId: string): Promise<CancelSubscriptionR
 // Cancels at the end of the current period, so the user keeps Pro until then. Nothing is refunded.
 export async function cancelSubscription(): Promise<CancelSubscriptionResult> {
   try {
-    const session = await auth();
-    const userId = session?.user?.id;
+    const userId = await getUserId();
     if (!userId) return { success: false, error: SIGNED_OUT_ERROR };
 
     const limit = await checkRateLimit("billing", userId);
@@ -178,8 +176,7 @@ export async function verifySubscriptionPayment(
   if (!parsed.success) return { success: false, error: INVALID_PAYMENT_ERROR };
 
   try {
-    const session = await auth();
-    const userId = session?.user?.id;
+    const userId = await getUserId();
     if (!userId) return { success: false, error: SIGNED_OUT_ERROR };
 
     const { subscriptionId } = parsed.data;
