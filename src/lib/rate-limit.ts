@@ -66,6 +66,8 @@ function getLimiter(name: RateLimitName): Ratelimit | null {
       limiter: Ratelimit.slidingWindow(requests, window),
       prefix: `devmind:ratelimit:${name}`,
       timeout: UPSTASH_TIMEOUT_MS,
+      // The cache would block someone until the window ends, though a sliding window frees up sooner
+      ephemeralCache: false,
     });
     limiters.set(name, limiter);
   }
@@ -118,6 +120,12 @@ export function rateLimitKey(ip: string, email?: string): string {
 
 export function retryAfterSeconds(reset: number): number {
   return Math.max(1, Math.ceil((reset - Date.now()) / 1000));
+}
+
+// Gives no wait: `reset` is when the window ends, often long after the next request is allowed
+export function aiRateLimitMessage(): string {
+  const { requests } = RATE_LIMIT_RULES.ai;
+  return `You've reached the limit of ${requests} AI requests per hour. Please try again later.`;
 }
 
 export function rateLimitMessage(reset: number): string {

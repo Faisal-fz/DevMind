@@ -1,18 +1,26 @@
-# Current Feature
+# Current Feature: Fix AI Rate Limit Wait
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-Completed
+In Progress
 
 ## Goals
 
 <!-- Goals & requirements -->
 
+- After a refusal, users can try again as soon as the sliding window frees a request, not only when the window ends
+- The AI limit message names the limit (20 per hour) instead of showing a wait that's often too long
+- Request limits stay the same for every feature
+- Unit tests for both changes
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- `@upstash/ratelimit` keeps refused users in an in-memory cache until the window ends; `ephemeralCache: false` turns it off for all limits
+- Refused requests now reach Redis each time, which uses a few more Upstash commands
 
 ## History
 

@@ -99,7 +99,7 @@ describe("generateAutoTags", () => {
 
     const result = await generateAutoTags(valid);
 
-    expect(result.error).toContain("Too many attempts");
+    expect(result.error).toContain("limit of 20 AI requests per hour");
     expect(mocks.responsesCreate).not.toHaveBeenCalled();
   });
 
@@ -193,7 +193,7 @@ describe("generateDescription", () => {
   it("stops at the rate limit", async () => {
     mocks.checkRateLimit.mockResolvedValue({ success: false, remaining: 0, reset: 0 });
 
-    expect((await generateDescription(item)).error).toContain("Too many attempts");
+    expect((await generateDescription(item)).error).toContain("limit of 20 AI requests per hour");
     expect(mocks.responsesCreate).not.toHaveBeenCalled();
   });
 
@@ -277,7 +277,7 @@ describe("explainCode", () => {
   it("stops at the rate limit", async () => {
     mocks.checkRateLimit.mockResolvedValue({ success: false, remaining: 0, reset: 0 });
 
-    expect((await explainCode(code)).error).toContain("Too many attempts");
+    expect((await explainCode(code)).error).toContain("limit of 20 AI requests per hour");
     expect(mocks.responsesCreate).not.toHaveBeenCalled();
   });
 

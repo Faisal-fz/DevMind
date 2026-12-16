@@ -9,7 +9,7 @@ import { canUseAi } from "@/lib/billing/limits";
 import { UPGRADE_MESSAGES } from "@/lib/constants/billing";
 import { GENERIC_ERROR, SIGNED_OUT_ERROR } from "@/lib/constants/errors";
 import { AI_MODEL, getOpenAI } from "@/lib/openai";
-import { checkRateLimit, rateLimitMessage } from "@/lib/rate-limit";
+import { aiRateLimitMessage, checkRateLimit } from "@/lib/rate-limit";
 import {
   explainCodeSchema,
   generateAutoTagsSchema,
@@ -135,7 +135,7 @@ async function getAiDenial(): Promise<AiFailure | null> {
   }
 
   const limit = await checkRateLimit("ai", userId);
-  return limit.success ? null : { success: false, error: rateLimitMessage(limit.reset) };
+  return limit.success ? null : { success: false, error: aiRateLimitMessage() };
 }
 
 export async function generateAutoTags(data: unknown): Promise<GenerateAutoTagsResult> {
