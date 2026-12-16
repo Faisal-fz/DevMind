@@ -16,7 +16,7 @@ export default async function StatsCards() {
   if (!userId) redirect("/sign-in?callbackUrl=/dashboard");
 
   const [itemStats, collectionStats] = await Promise.all([
-    getItemStats(),
+    getItemStats(userId),
     getCollectionStats(userId),
   ]);
 

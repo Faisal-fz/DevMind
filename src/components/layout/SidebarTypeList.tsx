@@ -12,11 +12,15 @@ import {
   isItemTypeName,
   isProItemType,
 } from "@/lib/constants/item-types";
-
+import { getUserId } from "@/lib/session";
 
 export default async function SidebarTypeList() {
+  // auth() uses crypto before reading cookies, so opt into request-time rendering first
   await connection();
-  const itemTypes = await getSystemItemTypes();
+  const userId = await getUserId();
+  if (!userId) return null;
+
+  const itemTypes = await getSystemItemTypes(userId);
 
   return (
     <ul className="space-y-0.5">

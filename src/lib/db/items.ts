@@ -1,6 +1,5 @@
 import type { ContentType, Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
-import { DEMO_USER_EMAIL } from "@/lib/db/demo-user";
 import {
   getItemTypeOrder,
   hasContentField,
@@ -69,9 +68,9 @@ export function toItemSummary({
   };
 }
 
-export async function getPinnedItems(email: string = DEMO_USER_EMAIL): Promise<ItemSummary[]> {
+export async function getPinnedItems(userId: string): Promise<ItemSummary[]> {
   const items = await prisma.item.findMany({
-    where: { user: { email }, isPinned: true },
+    where: { userId, isPinned: true },
     orderBy: { updatedAt: "desc" },
     select: ITEM_SUMMARY_SELECT,
   });
@@ -79,9 +78,9 @@ export async function getPinnedItems(email: string = DEMO_USER_EMAIL): Promise<I
   return items.map(toItemSummary);
 }
 
-export async function getRecentItems(email: string = DEMO_USER_EMAIL): Promise<ItemSummary[]> {
+export async function getRecentItems(userId: string): Promise<ItemSummary[]> {
   const items = await prisma.item.findMany({
-    where: { user: { email } },
+    where: { userId },
     orderBy: { updatedAt: "desc" },
     take: DASHBOARD_RECENT_ITEMS_LIMIT,
     select: ITEM_SUMMARY_SELECT,
@@ -559,15 +558,13 @@ export interface ItemTypeSummary {
   itemCount: number;
 }
 
-export async function getSystemItemTypes(
-  email: string = DEMO_USER_EMAIL,
-): Promise<ItemTypeSummary[]> {
+export async function getSystemItemTypes(userId: string): Promise<ItemTypeSummary[]> {
   const itemTypes = await prisma.itemType.findMany({
     where: { isSystem: true },
     select: {
       id: true,
       name: true,
-      _count: { select: { items: { where: { user: { email } } } } },
+      _count: { select: { items: { where: { userId } } } },
     },
   });
 
@@ -576,10 +573,10 @@ export async function getSystemItemTypes(
     .toSorted((a, b) => getItemTypeOrder(a.name) - getItemTypeOrder(b.name));
 }
 
-export async function getItemStats(email: string = DEMO_USER_EMAIL): Promise<ItemStats> {
+export async function getItemStats(userId: string): Promise<ItemStats> {
   const [items, favoriteItems] = await Promise.all([
-    prisma.item.count({ where: { user: { email } } }),
-    prisma.item.count({ where: { user: { email }, isFavorite: true } }),
+    prisma.item.count({ where: { userId } }),
+    prisma.item.count({ where: { userId, isFavorite: true } }),
   ]);
 
   return { items, favoriteItems };
