@@ -1,7 +1,7 @@
 import Image from "next/image";
-import { Pin, Star } from "lucide-react";
 import type { ItemSummary } from "@/lib/db/items";
 import ItemCardButton from "@/components/items/ItemCardButton";
+import ItemStatusIcons from "@/components/items/ItemStatusIcons";
 import SelectableItem from "@/components/items/SelectableItem";
 import RemoveFromFolderButton from "@/components/folders/RemoveFromFolderButton";
 import { getItemFileUrl } from "@/lib/uploads";
@@ -36,12 +36,7 @@ export default function ImageCard({ item, inFolder = false }: ImageCardProps) {
         <h3 className="flex min-w-0">
           <ItemCardButton itemId={item.id} title={item.title} />
         </h3>
-        {item.isPinned && (
-          <Pin className="size-3.5 shrink-0 text-muted-foreground" aria-label="Pinned" />
-        )}
-        {item.isFavorite && (
-          <Star className="size-3.5 shrink-0 fill-yellow-400 text-yellow-400" aria-label="Favorite" />
-        )}
+        <ItemStatusIcons isPinned={item.isPinned} isFavorite={item.isFavorite} />
         {inFolder && (
           <div className="-my-2 ml-auto">
             <RemoveFromFolderButton itemId={item.id} title={item.title} />

@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { File, Star } from "lucide-react";
+import { File } from "lucide-react";
 import { cn } from "cn";
 import CollectionCardMenu from "@/components/collections/CollectionCardMenu";
+import FavoriteStar from "@/components/shared/FavoriteStar";
 import type { CollectionSummary } from "@/lib/db/collections";
 import {
   ITEM_TYPE_BORDER_COLORS,
@@ -9,6 +10,7 @@ import {
   ITEM_TYPE_TEXT_COLORS,
   isItemTypeName,
 } from "@/lib/constants/item-types";
+import { formatCount } from "@/lib/format";
 
 interface CollectionCardProps {
   collection: CollectionSummary;
@@ -40,16 +42,12 @@ export default function CollectionCard({ collection }: CollectionCardProps) {
               {name}
             </Link>
           </h3>
-          {isFavorite && (
-            <Star className="size-3.5 shrink-0 fill-yellow-400 text-yellow-400" aria-label="Favorite" />
-          )}
+          {isFavorite && <FavoriteStar />}
           <div className="ml-auto">
             <CollectionCardMenu collection={{ id, name, description, isFavorite }} />
           </div>
         </div>
-        <p className="text-sm text-muted-foreground">
-          {itemCount} {itemCount === 1 ? "item" : "items"}
-        </p>
+        <p className="text-sm text-muted-foreground">{formatCount(itemCount, "item")}</p>
       </div>
       <p className="line-clamp-2 text-sm text-muted-foreground">{description}</p>
       {types.length > 0 && (

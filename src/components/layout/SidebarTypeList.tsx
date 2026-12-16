@@ -13,7 +13,6 @@ import {
   isProItemType,
 } from "@/lib/constants/item-types";
 
-const SKELETON_COUNT = 7;
 
 export default async function SidebarTypeList() {
   await connection();
@@ -50,16 +49,6 @@ export default async function SidebarTypeList() {
           </li>
         );
       })}
-    </ul>
-  );
-}
-
-export function SidebarTypeListSkeleton() {
-  return (
-    <ul className="space-y-0.5">
-      {Array.from({ length: SKELETON_COUNT }, (_, index) => (
-        <li key={index} className="h-8 animate-pulse rounded-md bg-sidebar-accent/50" />
-      ))}
     </ul>
   );
 }

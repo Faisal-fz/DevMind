@@ -4,7 +4,7 @@
 
 <!-- Not Started|In Progress|Completed -->
 
-In Progress (step 1 of 4: `refactor/component-dialogs-toggles`)
+In Progress (step 2 of 4: `refactor/component-small-pieces`; step 1 merged)
 
 ## Goals
 

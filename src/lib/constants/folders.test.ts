@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   FOLDER_COLOR_CLASSES,
-  formatFolderCount,
   getFolderColorClasses,
   getFolderHref,
   isFolderColor,
@@ -43,21 +42,5 @@ describe("isFolderItemType", () => {
 describe("getFolderHref", () => {
   it("links to the folder page", () => {
     expect(getFolderHref("folder-1")).toBe("/folders/folder-1");
-  });
-});
-
-describe("formatFolderCount", () => {
-  it("uses the singular for one item", () => {
-    expect(formatFolderCount(1, "image")).toBe("1 image");
-  });
-
-  it("uses the plural otherwise", () => {
-    expect(formatFolderCount(0, "file")).toBe("0 files");
-    expect(formatFolderCount(3, "image")).toBe("3 images");
-  });
-
-  it("counts items of any type", () => {
-    expect(formatFolderCount(1, "item")).toBe("1 item");
-    expect(formatFolderCount(4, "item")).toBe("4 items");
   });
 });

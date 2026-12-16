@@ -1,11 +1,11 @@
 "use client";
 
 import { Copy, Download, Pencil, Pin, Star } from "lucide-react";
-import { toast } from "sonner";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import DeleteItemDialog from "@/components/items/DeleteItemDialog";
 import { toggleItemFavorite, toggleItemPin } from "@/actions/items";
+import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { useFavoriteToggle } from "@/hooks/use-favorite-toggle";
 import { usePinToggle } from "@/hooks/use-pin-toggle";
 import { getItemFileUrl } from "@/lib/uploads";
@@ -49,17 +49,12 @@ export default function ItemDrawerActions({
     toggle: () => toggleItemPin(item.id),
     onToggled: (stored) => onPinChange(item.id, stored),
   });
+  const { copy } = useCopyToClipboard();
   const canCopy = item.contentType === "FILE" ? item.hasFile : Boolean(getCopyValue(item));
 
-  async function handleCopy() {
+  function handleCopy() {
     const copyValue = getCopyValue(item);
-    if (!copyValue) return;
-    try {
-      await navigator.clipboard.writeText(copyValue);
-      toast.success("Copied to clipboard");
-    } catch {
-      toast.error("Couldn't copy to clipboard");
-    }
+    if (copyValue) copy(copyValue);
   }
 
   return (

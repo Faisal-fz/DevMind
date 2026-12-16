@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { moveItemsToFolder } from "@/actions/items";
 import { useItemSelection } from "@/components/items/ItemSelectionProvider";
-import { formatFolderCount } from "@/lib/constants/folders";
+import { formatCount } from "@/lib/format";
 
 interface MoveTarget {
   id: string;
@@ -34,7 +34,7 @@ export function useMoveItems(): MoveItems {
             resolve(false);
             return;
           }
-          const items = formatFolderCount(result.data.moved, "item");
+          const items = formatCount(result.data.moved, "item");
           toast.success(target ? `Moved ${items} to ${target.name}` : `Moved ${items} out of the folder`);
           selection?.clearSelection();
           router.refresh();

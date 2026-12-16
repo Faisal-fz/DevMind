@@ -17,6 +17,7 @@ import {
   ITEM_TYPE_ICONS,
   ITEM_TYPE_TEXT_COLORS,
 } from "@/lib/constants/item-types";
+import { formatCount } from "@/lib/format";
 import { searchPalette } from "@/lib/search-palette";
 import type { SearchCollection, SearchData, SearchItem } from "@/types/search";
 
@@ -75,7 +76,7 @@ function CollectionResults({
           <Folder className="text-muted-foreground" aria-hidden />
           <span className="min-w-0 flex-1 truncate">{collection.name}</span>
           <CommandShortcut className="tracking-normal">
-            {collection.itemCount} {collection.itemCount === 1 ? "item" : "items"}
+            {formatCount(collection.itemCount, "item")}
           </CommandShortcut>
         </CommandItem>
       ))}

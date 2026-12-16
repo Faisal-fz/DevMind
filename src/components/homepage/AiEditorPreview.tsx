@@ -1,5 +1,6 @@
 import { cn } from "cn";
 import { Sparkles } from "lucide-react";
+import WindowDots from "@/components/shared/WindowDots";
 
 type TokenKind = "keyword" | "function" | "type" | "number";
 
@@ -60,9 +61,7 @@ export default function AiEditorPreview() {
   return (
     <div className="overflow-hidden rounded-2xl border border-white/20 bg-code-editor">
       <div className="flex items-center gap-2 border-b px-4 py-3">
-        <span className="size-3 rounded-full bg-[#ff5f57]" />
-        <span className="size-3 rounded-full bg-[#febc2e]" />
-        <span className="size-3 rounded-full bg-[#28c840]" />
+        <WindowDots className="gap-2" />
         <span className="ml-auto font-mono text-xs text-muted-foreground">useDebounce.ts</span>
       </div>
       <pre

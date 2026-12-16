@@ -1,19 +1,17 @@
 import { connection } from "next/server";
-import { Folder, Star } from "lucide-react";
+import { Folder } from "lucide-react";
 import { cn } from "cn";
 import SidebarLink from "@/components/layout/SidebarLink";
-import { auth } from "@/auth";
+import FavoriteStar from "@/components/shared/FavoriteStar";
 import { getSidebarFolders } from "@/lib/db/folders";
 import { getFolderColorClasses, getFolderHref } from "@/lib/constants/folders";
-
-const SKELETON_COUNT = 3;
+import { getUserId } from "@/lib/session";
 
 // The session user's folders, favorites first
 export default async function SidebarFolderList() {
   // auth() uses crypto before reading cookies, so opt into request-time rendering first
   await connection();
-  const session = await auth();
-  const userId = session?.user?.id;
+  const userId = await getUserId();
   if (!userId) return null;
 
   const folders = await getSidebarFolders(userId);
@@ -32,7 +30,7 @@ export default async function SidebarFolderList() {
             />
             <span className="flex-1 truncate">{folder.name}</span>
             {folder.isFavorite ? (
-              <Star className="size-3.5 fill-yellow-400 text-yellow-400" aria-label="Favorite" />
+              <FavoriteStar />
             ) : (
               <span className="text-xs text-muted-foreground tabular-nums">
                 {folder.itemCount}
@@ -40,16 +38,6 @@ export default async function SidebarFolderList() {
             )}
           </SidebarLink>
         </li>
-      ))}
-    </ul>
-  );
-}
-
-export function SidebarFolderListSkeleton() {
-  return (
-    <ul className="space-y-0.5">
-      {Array.from({ length: SKELETON_COUNT }, (_, index) => (
-        <li key={index} className="h-8 animate-pulse rounded-md bg-sidebar-accent/50" />
       ))}
     </ul>
   );

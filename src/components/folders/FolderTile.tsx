@@ -1,9 +1,11 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Folder, Star } from "lucide-react";
+import { Folder } from "lucide-react";
 import { cn } from "cn";
+import FavoriteStar from "@/components/shared/FavoriteStar";
 import type { FolderSummary } from "@/lib/db/folders";
-import { formatFolderCount, getFolderColorClasses, getFolderHref } from "@/lib/constants/folders";
+import { getFolderColorClasses, getFolderHref } from "@/lib/constants/folders";
+import { formatCount } from "@/lib/format";
 import { getItemFileUrl } from "@/lib/uploads";
 
 interface FolderTileProps {
@@ -45,11 +47,9 @@ export default function FolderTile({ folder, typeName }: FolderTileProps) {
         <Folder className={cn("size-4 shrink-0", colors.text)} aria-hidden />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium">{folder.name}</p>
-          <p className="text-xs text-muted-foreground">{formatFolderCount(count, typeName)}</p>
+          <p className="text-xs text-muted-foreground">{formatCount(count, typeName)}</p>
         </div>
-        {folder.isFavorite && (
-          <Star className="size-3.5 shrink-0 fill-yellow-400 text-yellow-400" aria-label="Favorite" />
-        )}
+        {folder.isFavorite && <FavoriteStar />}
       </div>
     </Link>
   );

@@ -1,8 +1,9 @@
-import { File, Pin, Star } from "lucide-react";
+import { File } from "lucide-react";
 import { cn } from "cn";
 import type { ItemSummary } from "@/lib/db/items";
 import ItemCardButton from "@/components/items/ItemCardButton";
 import ItemCardCopyButton from "@/components/items/ItemCardCopyButton";
+import ItemStatusIcons from "@/components/items/ItemStatusIcons";
 import {
   ITEM_TYPE_BG_COLORS,
   ITEM_TYPE_BORDER_COLORS,
@@ -52,12 +53,7 @@ export default function ItemCard({ item }: ItemCardProps) {
                 titleClassName="line-clamp-2 wrap-anywhere @md:line-clamp-1"
               />
             </h3>
-            {item.isPinned && (
-              <Pin className="size-3.5 shrink-0 text-muted-foreground" aria-label="Pinned" />
-            )}
-            {item.isFavorite && (
-              <Star className="size-3.5 shrink-0 fill-yellow-400 text-yellow-400" aria-label="Favorite" />
-            )}
+            <ItemStatusIcons isPinned={item.isPinned} isFavorite={item.isFavorite} />
           </div>
           <p className="line-clamp-2 text-sm wrap-anywhere text-muted-foreground @md:line-clamp-1">
             {item.description}

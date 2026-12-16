@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { auth } from "@/auth";
 import ItemCard from "@/components/dashboard/ItemCard";
 import FileRow from "@/components/items/FileRow";
 import ImageCard from "@/components/items/ImageCard";
@@ -22,6 +21,7 @@ import {
   type PageSearchParams,
 } from "@/lib/pagination";
 import { getItemTypeHref, getItemTypeLabel, type ItemTypeName } from "@/lib/constants/item-types";
+import { getUserId } from "@/lib/session";
 
 const SKELETON_COUNT = 6;
 const GRID_CLASS = "grid grid-cols-1 gap-3 md:grid-cols-2";
@@ -70,8 +70,7 @@ export default async function ItemsList({ typeName, searchParams }: ItemsListPro
   const pageOptions = { page: parsePageParam((await searchParams).page), perPage: ITEMS_PER_PAGE };
   // auth() uses crypto before reading cookies, so opt into request-time rendering first
   await connection();
-  const session = await auth();
-  const userId = session?.user?.id;
+  const userId = await getUserId();
   if (!userId) redirect(`/sign-in?callbackUrl=${pathname}`);
 
   // Files and images in a folder only show inside that folder

@@ -14,7 +14,7 @@ import ItemFormField from "@/components/items/ItemFormField";
 import FolderSelect from "@/components/folders/FolderSelect";
 import { useFolderOptions } from "@/hooks/use-folder-options";
 import { useMoveItems } from "@/hooks/use-move-items";
-import { formatFolderCount } from "@/lib/constants/folders";
+import { formatCount } from "@/lib/format";
 
 interface MoveToFolderFormProps {
   itemIds: string[];
@@ -110,7 +110,7 @@ export default function MoveToFolderDialog({
         <DialogHeader>
           <DialogTitle>Move to folder</DialogTitle>
           <DialogDescription>
-            Move {formatFolderCount(itemIds.length, "item")} to another folder.
+            Move {formatCount(itemIds.length, "item")} to another folder.
           </DialogDescription>
         </DialogHeader>
         <MoveToFolderForm
