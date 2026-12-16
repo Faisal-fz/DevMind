@@ -46,7 +46,8 @@ export default function SignInForm({ callbackUrl }: SignInFormProps) {
           labelAction={
             <Link
               href="/forgot-password"
-              className="text-xs text-muted-foreground hover:text-foreground hover:underline"
+              // The ::after makes the tap area taller without moving the layout
+              className="relative text-xs text-muted-foreground after:absolute after:-inset-x-2 after:-top-4 after:-bottom-1.5 hover:text-foreground hover:underline"
             >
               Forgot password?
             </Link>

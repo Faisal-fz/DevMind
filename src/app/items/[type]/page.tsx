@@ -66,7 +66,7 @@ async function ItemsPageContent({ params, searchParams }: ItemsPageContentProps)
 
   const content = (
     <>
-      <header className="flex items-center gap-3">
+      <header className="flex flex-wrap items-center gap-3">
         <Icon className={cn("size-7", ITEM_TYPE_TEXT_COLORS[typeName])} />
         <h1 className="text-3xl font-bold">{getItemTypeLabel(typeName)}</h1>
         <div className="ml-auto flex items-center gap-2">
@@ -76,6 +76,7 @@ async function ItemsPageContent({ params, searchParams }: ItemsPageContentProps)
             <NewItemButton
               defaultType={typeName}
               label={`New ${getItemTypeSingularLabel(typeName)}`}
+              shortLabel="New"
             />
           )}
         </div>

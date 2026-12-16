@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
 import { Kbd } from "@/components/ui/kbd";
@@ -8,6 +8,10 @@ import { CommandDialog } from "@/components/ui/command";
 import { useItemDrawer } from "@/components/items/ItemDrawerProvider";
 import SearchPaletteCommand from "@/components/search/SearchPaletteCommand";
 import { useSearchData } from "@/hooks/use-search-data";
+import { getSearchShortcutLabel } from "@/lib/platform";
+
+// The platform never changes, so there is nothing to subscribe to
+const subscribeToNothing = () => () => {};
 
 function isPaletteShortcut(event: KeyboardEvent): boolean {
   return event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey) && !event.altKey;
@@ -27,6 +31,12 @@ export default function GlobalSearch() {
   const router = useRouter();
   const { openItem } = useItemDrawer();
   const { data, error, refresh } = useSearchData();
+  // Unknown on the server, so the hint appears once the browser is known
+  const shortcutLabel = useSyncExternalStore(
+    subscribeToNothing,
+    () => getSearchShortcutLabel(navigator.userAgent),
+    () => null,
+  );
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -68,11 +78,16 @@ export default function GlobalSearch() {
         onClick={() => setOpen(true)}
         aria-label="Search items and collections"
         aria-keyshortcuts="Meta+K Control+K"
-        className="relative flex h-9 w-full max-w-md min-w-0 items-center rounded-lg border border-input bg-transparent pr-12 pl-9 text-left text-sm text-muted-foreground transition-colors outline-none hover:bg-input/30 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+        className="relative flex h-9 w-full max-w-md min-w-0 items-center rounded-lg border border-input bg-transparent pr-3 pl-9 text-left text-sm text-muted-foreground transition-colors outline-none hover:bg-input/30 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:pr-16 dark:bg-input/30"
       >
         <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
-        <span className="truncate">Search items and collections...</span>
-        <Kbd className="absolute top-1/2 right-2 -translate-y-1/2">⌘K</Kbd>
+        <span className="truncate md:hidden">Search</span>
+        <span className="hidden truncate md:inline">Search items and collections...</span>
+        {shortcutLabel && (
+          <Kbd className="absolute top-1/2 right-2 hidden -translate-y-1/2 md:inline-flex">
+            {shortcutLabel}
+          </Kbd>
+        )}
       </button>
       <CommandDialog
         open={open}

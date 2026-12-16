@@ -4,9 +4,11 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import AuthDivider from "@/components/auth/AuthDivider";
 import FormField from "@/components/auth/FormField";
 import FormAlert from "@/components/auth/FormAlert";
 import CheckInboxNotice from "@/components/auth/CheckInboxNotice";
+import GitHubSignInButton from "@/components/auth/GitHubSignInButton";
 import { registerSchema } from "@/lib/validations/auth";
 
 type RegisterField = "name" | "email" | "password" | "confirmPassword";
@@ -101,37 +103,41 @@ export default function RegisterForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-      {error && <FormAlert message={error} />}
-      <FormField name="name" label="Name" autoComplete="name" error={fieldErrors.name} required />
-      <FormField
-        name="email"
-        label="Email"
-        type="email"
-        autoComplete="email"
-        placeholder="you@example.com"
-        error={fieldErrors.email}
-        required
-      />
-      <FormField
-        name="password"
-        label="Password"
-        type="password"
-        autoComplete="new-password"
-        error={fieldErrors.password}
-        required
-      />
-      <FormField
-        name="confirmPassword"
-        label="Confirm password"
-        type="password"
-        autoComplete="new-password"
-        error={fieldErrors.confirmPassword}
-        required
-      />
-      <Button type="submit" size="lg" className="w-full" disabled={isPending}>
-        {isPending ? "Creating account..." : "Create account"}
-      </Button>
-    </form>
+    <div className="space-y-4">
+      <GitHubSignInButton label="Sign up with GitHub" />
+      <AuthDivider />
+      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+        {error && <FormAlert message={error} />}
+        <FormField name="name" label="Name" autoComplete="name" error={fieldErrors.name} required />
+        <FormField
+          name="email"
+          label="Email"
+          type="email"
+          autoComplete="email"
+          placeholder="you@example.com"
+          error={fieldErrors.email}
+          required
+        />
+        <FormField
+          name="password"
+          label="Password"
+          type="password"
+          autoComplete="new-password"
+          error={fieldErrors.password}
+          required
+        />
+        <FormField
+          name="confirmPassword"
+          label="Confirm password"
+          type="password"
+          autoComplete="new-password"
+          error={fieldErrors.confirmPassword}
+          required
+        />
+        <Button type="submit" size="lg" className="w-full" disabled={isPending}>
+          {isPending ? "Creating account..." : "Create account"}
+        </Button>
+      </form>
+    </div>
   );
 }

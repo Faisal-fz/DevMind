@@ -387,6 +387,8 @@ interface NewItemDialogProps {
   // Folder selected when the dialog opens (files and images only)
   defaultFolder?: FolderOption;
   label?: string;
+  // Shown instead of the label on small screens; without it only the + icon shows there
+  shortLabel?: string;
   // Types shown with a lock that can't be picked; decided on the server (see NewItemButton)
   lockedTypes?: readonly CreatableItemType[];
   // Trigger can't be clicked, e.g. while the server is still checking the plan
@@ -400,6 +402,7 @@ export default function NewItemDialog({
   types,
   defaultFolder,
   label = "New Item",
+  shortLabel,
   lockedTypes = NO_LOCKED_TYPES,
   disabled = false,
 }: NewItemDialogProps) {
@@ -419,6 +422,7 @@ export default function NewItemDialog({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger render={<Button size="lg" aria-label={label} disabled={disabled} />}>
         <Plus />
+        {shortLabel && <span className="md:hidden">{shortLabel}</span>}
         <span className="hidden md:inline">{label}</span>
       </DialogTrigger>
       <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col sm:max-w-lg">
