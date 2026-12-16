@@ -1,25 +1,18 @@
-# Current Feature: Empty States and Dashboard Link
+# Current Feature
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-In Progress
+Completed
 
 ## Goals
 
 <!-- Goals & requirements -->
 
-- Empty `/items/[type]` pages show the type's icon, a short hint and a "New <Type>" button instead of one line of text
-- The header's "New <Type>" button is hidden while the empty state shows, so there is only one
-- "Dashboard" link at the top of the sidebar, highlighted on `/dashboard`, also in the collapsed rail and mobile drawer
-
 ## Notes
 
 <!-- Any extra notes -->
-
-- From the 2026-12-16 UI review (items 7 and 8)
-- The "No images outside folders." line stays as it is, since those pages aren't really empty
 
 ## History
 
@@ -95,3 +88,4 @@ In Progress
 - Fix AI Rate Limit Wait — after a refusal, users can try again as soon as the sliding window frees a request; `@upstash/ratelimit` kept refused users in an in-memory cache until the window ended (up to an hour for AI), so `ephemeralCache: false` in `getLimiter` (`src/lib/rate-limit.ts`) turns it off for every limit, with the request limits unchanged; the AI limit message is now "You've reached the limit of 20 AI requests per hour. Please try again later." (`aiRateLimitMessage`, number read from the rule) instead of a wait that was often too long; tests for both (887 tests); no migration; the lockout and the fix were confirmed against real Upstash with a small throwaway limit, the new message wasn't checked in the browser; other limits still show the time until the window ends, so people may get back in sooner, and refused requests now use Upstash commands
 - AI Prompt Optimizer — Pro users get an "Optimize" button (Sparkles, Loader2 spinner while running) next to Copy when viewing a prompt in the item drawer, not in the create or edit forms; Original/Optimized tabs then switch between the two versions in the same box, with Discard and "Use this" below; "Use this" opens the drawer's edit mode with the rewrite in Content (`initialContent` on `ItemDrawerEditForm`, `draftContent` in `ItemDrawer`), so nothing is saved until Save, and Cancel keeps the original but drops the rewrite; a rewrite identical to the original shows an "already clear" toast instead of tabs; new `PromptOptimizer` (`src/components/ai/PromptOptimizer.tsx`, keyed by item id, results that arrive after closing are ignored) wraps `MarkdownEditor`, which gained `headerTabs` and `headerAction` props; the access-aware button and the free user's Crown moved out of `CodeExplainer` into shared `AiActionButton` (`src/components/ai/AiActionButton.tsx`); `optimizePrompt` server action in `src/actions/ai.ts` (`optimizePromptSchema` in `src/lib/validations/ai.ts`) shares `getAiDenial` and the `ai` rate limit (20/h per user) with the other AI actions, uses `AI_MODEL` (`gpt-6-luna`), keeps intent, language and placeholders like `{{name}}`, refuses prompts over 8,000 characters (`AI_OPTIMIZE_CONTENT_LIMIT`) instead of cutting them, rejects cut-off answers (4,000 output tokens) and has a 60s timeout without retries; a server action rather than the integration plan's streaming route; tests for the action and schema (900 tests); no migration; checked in the browser with Playwright and real OpenAI requests (tabs, Discard, Use this with Cancel and Save, failed request, too-long prompt, 375 and 320px, Explain button still there; the Crown with a forced free-user state, not a real free account); the rate limit message and the time a prompt near 8,000 characters takes weren't checked
 - UI Review Fixes — fixes from a Playwright UI review; `/register` has a "Sign up with GitHub" button (`GitHubSignInButton` takes a `label`) and the "or" divider, now shared as `AuthDivider` (`src/components/auth/AuthDivider.tsx`), both hidden once the "Check your inbox" notice shows; "New Collection" uses a box icon (`PackagePlus`) and favorite collections in the sidebar use `Package`, so they no longer look like folders; on phones the item type pages' create button says "+ New" (`shortLabel` on `NewItemDialog`) and the page header wraps when it runs out of room; the card copy and 3-dots buttons are 40px below `lg` with negative margins that keep the cards unchanged, and "Forgot password?" has a 38px tall tap area; the top bar search says "Search" without the shortcut hint below `md`, and from `md` the hint is "Ctrl K" except on Apple devices (`getSearchShortcutLabel` in `src/lib/platform.ts`, read in the browser, so it appears after load); the auth pages use the blue `LogoMark`; the `ui-reviewer` agent's tools line had stray backslashes that left it without Playwright; tests for the platform helpers (907 tests); no migration; checked in the browser with Playwright from 320 to 1280px (the GitHub button only up to GitHub's page, not a finished sign-up); the corrected agent hasn't been run yet, "Search" is still cut off at 320px, the homepage preview still shows ⌘K, and collections still have folder icons in the dashboard and profile stats, item drawer and search palette; the review's optional suggestions (empty states, Dashboard link in the sidebar, collections in the collapsed sidebar, dashboard order, Pro first on phones, scrollbar shift, social proof) are not done
+- Empty States and Dashboard Link — empty `/items/[type]` pages show the type's icon, a short hint and a "New <Type>" button (`ItemsEmptyState` in `src/components/items/ItemsEmptyState.tsx`) instead of one line of text; the page header's own "New <Type>" button is hidden while the empty state shows, in CSS only (`data-empty-state` + `group-has-*/items:hidden` on the page wrapper, no extra query), so there is only one; "No images outside folders." stays a plain line with the header button; "Dashboard" link at the top of the sidebar (`SidebarLink` in its own Suspense because it reads the pathname), highlighted on `/dashboard` and shown in the collapsed rail; no new tests (907 tests), no migration; checked in the browser with Playwright at 1280 and 375px (which button shows on empty and filled pages, creating the first note and deleting it again); the header button can show for a moment while an empty page loads, "Select" still shows on empty images and files pages, the folders case and the Dashboard link in the mobile drawer weren't checked in the browser, and a new item takes about 5 seconds to appear in the list on the dev server (same from either button)
