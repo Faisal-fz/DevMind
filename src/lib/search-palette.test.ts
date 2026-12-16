@@ -29,10 +29,31 @@ describe("searchPalette", () => {
     expect(result.collections).toEqual([data.collections[0]]);
   });
 
-  it("fuzzy-matches titles and drops non-matches", () => {
-    const result = searchPalette(data, "usath");
+  it("matches part of a word, ignoring case", () => {
+    const result = searchPalette(data, "AUTH");
     expect(result.items.map((item) => item.id)).toEqual(["i2"]);
     expect(result.collections).toEqual([]);
+  });
+
+  it("doesn't match letters scattered across the text", () => {
+    expect(searchPalette(data, "usath").items).toEqual([]);
+    expect(searchPalette(data, "dvps").collections).toEqual([]);
+  });
+
+  it("needs every word, in any order and across title, preview and type", () => {
+    expect(searchPalette(data, "cleanup docker").items.map((item) => item.id)).toEqual(["i3"]);
+    expect(searchPalette(data, "command prune").items.map((item) => item.id)).toEqual(["i3"]);
+    expect(searchPalette(data, "patterns react").collections.map(({ id }) => id)).toEqual(["c1"]);
+    expect(searchPalette(data, "docker react").items).toEqual([]);
+  });
+
+  it("ranks a title match above a preview match", () => {
+    const items = [
+      { id: "preview", title: "Cleanup", typeName: "command", preview: "docker system prune" },
+      { id: "title", title: "Docker docs", typeName: "link", preview: null },
+    ];
+    const result = searchPalette({ items, collections: [] }, "docker");
+    expect(result.items.map((item) => item.id)).toEqual(["title", "preview"]);
   });
 
   it("matches item previews and type names", () => {

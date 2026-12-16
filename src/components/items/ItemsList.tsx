@@ -183,7 +183,7 @@ export function ItemsListSkeleton({ typeName }: ItemsListSkeletonProps) {
   return (
     <div className={GRID_CLASS}>
       {Array.from({ length: SKELETON_COUNT }, (_, index) => (
-        <div key={index} className="h-[74px] animate-pulse rounded-xl border bg-card" />
+        <div key={index} className="h-32.5 animate-pulse xl:h-[74px] rounded-xl border bg-card" />
       ))}
     </div>
   );
