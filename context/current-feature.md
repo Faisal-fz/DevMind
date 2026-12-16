@@ -1,18 +1,28 @@
-# Current Feature
+# Current Feature: Billing Production Fixes
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-Completed
+In Progress
 
 ## Goals
 
 <!-- Goals & requirements -->
 
+- A failed renewal no longer gives free Pro time: only an active subscription moves `currentPeriodEnd` forward
+- `createSubscription` refuses users whose subscription is `HALTED`
+- The webhook logs and ignores subscriptions Razorpay doesn't know, instead of answering 500
+- Razorpay requests time out (10 seconds, 3 seconds in the webhook)
+- Cancelling while a failed payment is being retried ends the subscription right away
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- Found in the 2026-12-16 billing review; Razorpay's `current_end` already covers the unpaid period once a renewal fails
+- No migration
+- Not included: a daily check for missed webhooks, refunds and disputes, legal pages, Live keys
 
 ## History
 

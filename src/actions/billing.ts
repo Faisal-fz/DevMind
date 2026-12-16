@@ -28,6 +28,7 @@ import {
 import type {
   CancelSubscriptionResult,
   CreateSubscriptionResult,
+  RazorpaySubscriptionEntity,
   VerifySubscriptionPaymentResult,
 } from "@/types/billing";
 
@@ -39,6 +40,8 @@ const PAYMENT_PROCESSING_ERROR =
 const CHECKOUT_CONFLICT_ERROR = "Checkout was started somewhere else. Please try again.";
 const INVALID_PAYMENT_ERROR = "We couldn't verify your payment.";
 const PAYMENT_MISMATCH_ERROR = "This payment doesn't match your subscription.";
+const PAYMENT_FAILED_ERROR =
+  "Your last payment failed. Update your payment method in settings instead of subscribing again.";
 const NO_SUBSCRIPTION_ERROR = "You don't have an active subscription to cancel.";
 const ALREADY_CANCELLING_ERROR = "Your subscription is already set to cancel.";
 
@@ -81,6 +84,9 @@ async function cancelQuietly(subscriptionId: string): Promise<void> {
 async function startSubscription(userId: string, plan: BillingPlan): Promise<CreateSubscriptionResult> {
   const state = await getSubscriptionState(userId);
   if (!state) return { success: false, error: SIGNED_OUT_ERROR };
+
+  // Still live at Razorpay and can resume, so a second subscription could bill the user twice
+  if (state.subscriptionStatus === "HALTED") return { success: false, error: PAYMENT_FAILED_ERROR };
 
   const now = new Date();
   if (computeIsPro(state.subscriptionStatus, state.currentPeriodEnd, now, state.cancelAtPeriodEnd)) {
@@ -130,6 +136,18 @@ export async function createSubscription(data: unknown): Promise<CreateSubscript
   }
 }
 
+// For a subscription whose renewal failed: the new period isn't paid for, so there's nothing to wait for.
+// Ending it now also stops Razorpay's retries, which could otherwise charge a user who has left or
+// subscribed again.
+async function cancelUnpaidRenewal(
+  subscription: RazorpaySubscriptionEntity,
+): Promise<CancelSubscriptionResult> {
+  await cancelSubscriptionNow(subscription.id);
+  const synced = await syncSubscription({ ...subscription, status: "cancelled" });
+  if (!synced) return { success: false, error: GENERIC_ERROR };
+  return { success: true, data: { currentPeriodEnd: synced.currentPeriodEnd?.toISOString() ?? null } };
+}
+
 async function scheduleCancellation(userId: string): Promise<CancelSubscriptionResult> {
   const state = await getSubscriptionState(userId);
   if (!state) return { success: false, error: SIGNED_OUT_ERROR };
@@ -139,6 +157,15 @@ async function scheduleCancellation(userId: string): Promise<CancelSubscriptionR
     return { success: false, error: NO_SUBSCRIPTION_ERROR };
   }
   if (state.cancelAtPeriodEnd) return { success: false, error: ALREADY_CANCELLING_ERROR };
+  let { currentPeriodEnd } = state;
+
+  if (state.subscriptionStatus === "PENDING") {
+    const latest = toSubscriptionEntity(await getRazorpay().subscriptions.fetch(subscriptionId));
+    if (latest.status !== "active") return cancelUnpaidRenewal(latest);
+    // A retry has just gone through, so there is a paid period to finish
+    const synced = await syncSubscription(latest);
+    if (synced) currentPeriodEnd = synced.currentPeriodEnd;
+  }
 
   // Razorpay keeps the subscription active until the cycle ends, then sends subscription.cancelled
   await getRazorpay().subscriptions.cancel(subscriptionId, true);
@@ -148,10 +175,11 @@ async function scheduleCancellation(userId: string): Promise<CancelSubscriptionR
     return { success: false, error: GENERIC_ERROR };
   }
 
-  return { success: true, data: { currentPeriodEnd: state.currentPeriodEnd?.toISOString() ?? null } };
+  return { success: true, data: { currentPeriodEnd: currentPeriodEnd?.toISOString() ?? null } };
 }
 
-// Cancels at the end of the current period, so the user keeps Pro until then. Nothing is refunded.
+// Cancels at the end of the current period, so the user keeps Pro until then, or right away when the
+// current period's payment failed. Nothing is refunded.
 export async function cancelSubscription(): Promise<CancelSubscriptionResult> {
   try {
     const userId = await getUserId();

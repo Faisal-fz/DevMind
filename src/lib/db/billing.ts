@@ -99,11 +99,24 @@ export async function saveCreatedSubscription(
 
 const ENDED_STATUSES: ReadonlySet<SubscriptionStatus> = new Set(["CANCELLED", "COMPLETED"]);
 
-const OWNER_SELECT = { id: true, razorpaySubscriptionId: true } as const;
+const OWNER_SELECT = { id: true, razorpaySubscriptionId: true, currentPeriodEnd: true } as const;
 
 interface SubscriptionOwner {
   id: string;
   razorpaySubscriptionId: string | null;
+  currentPeriodEnd: Date | null;
+}
+
+// The end of the last period that was paid for. When a renewal fails, Razorpay has already moved
+// current_end to the end of the new, unpaid period, so its date only counts while the subscription is
+// active. In any other status the date saved while it was last active is kept.
+function getPaidPeriodEnd(
+  entity: RazorpaySubscriptionEntity,
+  status: SubscriptionStatus,
+  owner: SubscriptionOwner,
+): Date | null {
+  if (status === "ACTIVE") return entity.current_end ? new Date(entity.current_end * 1000) : null;
+  return owner.razorpaySubscriptionId === entity.id ? owner.currentPeriodEnd : null;
 }
 
 function getNotesUserId(notes: RazorpaySubscriptionEntity["notes"]): string | null {
@@ -142,7 +155,7 @@ export async function syncSubscription(
   const status = mapRazorpayStatus(entity.status);
   const plan = getBillingPlanByPlanId(entity.plan_id);
   if (!plan) console.error(`Unknown Razorpay plan: ${entity.plan_id}`);
-  const currentPeriodEnd = entity.current_end ? new Date(entity.current_end * 1000) : null;
+  const currentPeriodEnd = getPaidPeriodEnd(entity, status, owner);
   const isPro = computeIsPro(status, currentPeriodEnd, now);
 
   // Matching the subscription ID we found keeps a subscription saved in the meantime from being overwritten

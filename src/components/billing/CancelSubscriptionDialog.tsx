@@ -12,16 +12,31 @@ import { formatLongDate } from "@/lib/format";
 interface CancelSubscriptionDialogProps {
   // ISO date the current paid period ends
   currentPeriodEnd: string | null;
+  // The last payment failed and is being retried, so cancelling ends Pro right away
+  isPaymentPending: boolean;
 }
 
-export default function CancelSubscriptionDialog({ currentPeriodEnd }: CancelSubscriptionDialogProps) {
+function getDescription(periodEnd: string | null, isPaymentPending: boolean): string {
+  if (isPaymentPending) {
+    return "Your last payment failed, so Pro ends right away. Razorpay stops retrying the payment.";
+  }
+  const keepPro = periodEnd
+    ? `You keep Pro until ${periodEnd}, and you won't be charged again.`
+    : "You keep Pro until the end of the current billing period, and you won't be charged again.";
+  return `${keepPro} Nothing is refunded for the time left.`;
+}
+
+export default function CancelSubscriptionDialog({
+  currentPeriodEnd,
+  isPaymentPending,
+}: CancelSubscriptionDialogProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const periodEnd = currentPeriodEnd ? formatLongDate(currentPeriodEnd) : null;
 
   function handleSuccess() {
     toast.success("Subscription cancelled", {
-      description: periodEnd ? `You keep Pro until ${periodEnd}.` : undefined,
+      description: periodEnd && !isPaymentPending ? `You keep Pro until ${periodEnd}.` : undefined,
     });
     router.refresh();
   }
@@ -32,14 +47,7 @@ export default function CancelSubscriptionDialog({ currentPeriodEnd }: CancelSub
       onOpenChange={setOpen}
       trigger={<Button variant="outline">Cancel subscription</Button>}
       title="Cancel your Pro subscription?"
-      description={
-        <>
-          {periodEnd
-            ? `You keep Pro until ${periodEnd}, and you won't be charged again.`
-            : "You keep Pro until the end of the current billing period, and you won't be charged again."}{" "}
-          Nothing is refunded for the time left.
-        </>
-      }
+      description={getDescription(periodEnd, isPaymentPending)}
       confirmLabel="Cancel subscription"
       pendingLabel="Cancelling..."
       cancelLabel="Keep Pro"

@@ -18,6 +18,13 @@ import type { BillingSummary } from "@/types/billing";
 // Statuses Razorpay will charge again at the end of the period, so the user can cancel them
 const RENEWING_STATUSES: ReadonlySet<SubscriptionStatus> = new Set(["ACTIVE", "PENDING"]);
 
+// After a failed payment the saved date is the end of the last paid period, usually in the past
+const PERIOD_LABELS: Partial<Record<SubscriptionStatus, string>> = {
+  ACTIVE: "Renews on",
+  PENDING: "Paid until",
+  HALTED: "Paid until",
+};
+
 function Notice({ children }: { children: React.ReactNode }) {
   return (
     <div role="status" className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm">
@@ -32,7 +39,7 @@ function PeriodLine({ summary }: { summary: BillingSummary }) {
   if (summary.cancelAtPeriodEnd) {
     return <p className="text-sm text-muted-foreground">Cancels on {periodEnd}. You keep Pro until then.</p>;
   }
-  const label = RENEWING_STATUSES.has(summary.status) ? "Renews on" : "Pro until";
+  const label = PERIOD_LABELS[summary.status] ?? "Pro until";
   return (
     <p className="text-sm text-muted-foreground">
       {label} {periodEnd}
@@ -47,7 +54,7 @@ function HaltedNotice({ shortUrl }: { shortUrl: string | null }) {
       className="flex flex-col gap-3 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm sm:flex-row sm:items-center sm:justify-between"
     >
       <p className="text-destructive">
-        Payment failed. Update your payment method to keep Pro.
+        Payment failed. Update your payment method to continue with Pro.
         {!shortUrl && " Use the link in Razorpay's email about the failed payment."}
       </p>
       {shortUrl && (
@@ -83,7 +90,10 @@ function SubscriptionDetails({ summary }: { summary: BillingSummary }) {
       )}
       {summary.status === "HALTED" && <HaltedNotice shortUrl={summary.shortUrl} />}
       {canCancel && (
-        <CancelSubscriptionDialog currentPeriodEnd={summary.currentPeriodEnd?.toISOString() ?? null} />
+        <CancelSubscriptionDialog
+          currentPeriodEnd={summary.currentPeriodEnd?.toISOString() ?? null}
+          isPaymentPending={summary.status === "PENDING"}
+        />
       )}
     </div>
   );

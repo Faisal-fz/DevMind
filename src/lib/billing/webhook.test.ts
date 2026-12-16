@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
 
 // Razorpay is never called for real
 vi.mock("@/lib/razorpay", () => ({
-  getRazorpay: () => ({ subscriptions: { fetch: mocks.fetch } }),
+  getWebhookRazorpay: () => ({ subscriptions: { fetch: mocks.fetch } }),
 }));
 vi.mock("@/lib/db/billing", () => ({ syncSubscription: mocks.syncSubscription }));
 vi.mock("@/lib/db/webhook-events", () => ({
@@ -179,6 +179,18 @@ describe("handleRazorpayEvent", () => {
     await expect(handleRazorpayEvent("evt_1", webhookPayload())).resolves.toBe("handled");
     expect(mocks.recordWebhookEvent).toHaveBeenCalledWith("evt_1", "subscription.charged");
     expect(console.warn).toHaveBeenCalledWith(expect.stringContaining("sub_1"));
+  });
+
+  it("ignores and logs a subscription Razorpay doesn't know, without recording it", async () => {
+    mocks.fetch.mockRejectedValue({
+      statusCode: 400,
+      error: { code: "BAD_REQUEST_ERROR", description: "The id provided does not exist" },
+    });
+
+    await expect(handleRazorpayEvent("evt_1", webhookPayload())).resolves.toBe("ignored");
+    expect(mocks.syncSubscription).not.toHaveBeenCalled();
+    expect(mocks.recordWebhookEvent).not.toHaveBeenCalled();
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining("sub_1"));
   });
 
   it("rethrows without recording when the Razorpay fetch fails", async () => {
