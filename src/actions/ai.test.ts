@@ -20,7 +20,7 @@ vi.mock("@/lib/rate-limit", async (importOriginal) => ({
   checkRateLimit: mocks.checkRateLimit,
 }));
 
-import { generateAutoTags } from "./ai";
+import { generateAutoTags, generateDescription } from "./ai";
 
 const valid = { title: "useAuth hook", content: "export function useAuth() {}" };
 
@@ -135,5 +135,87 @@ describe("generateAutoTags", () => {
     expect(result.success).toBe(false);
     expect(result.error).not.toContain("db down");
     expect(log).toHaveBeenCalled();
+  });
+});
+
+describe("generateDescription", () => {
+  const item = { type: "link", title: "React docs", url: "https://react.dev", tags: ["react"] };
+
+  beforeEach(() => {
+    mocks.responsesCreate.mockResolvedValue({
+      status: "completed",
+      output_text: "Official React docs.\nCovers hooks and components.",
+    });
+  });
+
+  it("returns a cleaned description based on the form's values", async () => {
+    const result = await generateDescription(item);
+
+    expect(result).toEqual({
+      success: true,
+      data: { description: "Official React docs. Covers hooks and components." },
+    });
+    expect(mocks.checkRateLimit).toHaveBeenCalledWith("ai", "user-1");
+    const request = mocks.responsesCreate.mock.calls[0][0];
+    expect(request).toMatchObject({ model: "test-model", store: false });
+    expect(request.input).toContain(JSON.stringify(item.url));
+  });
+
+  it("rejects an item with nothing to describe before checking the session", async () => {
+    const result = await generateDescription({ type: "note", title: "", content: " ", tags: [] });
+
+    expect(result).toEqual({ success: false, error: "Fill in some details first" });
+    expect(mocks.auth).not.toHaveBeenCalled();
+  });
+
+  it("is unavailable while AI is switched off", async () => {
+    vi.stubEnv("AI_ENABLED", "false");
+
+    expect((await generateDescription(item)).success).toBe(false);
+    expect(mocks.responsesCreate).not.toHaveBeenCalled();
+  });
+
+  it("returns the signed-out error without a session", async () => {
+    mocks.auth.mockResolvedValue(null);
+
+    expect((await generateDescription(item)).success).toBe(false);
+    expect(mocks.responsesCreate).not.toHaveBeenCalled();
+  });
+
+  it("asks free users to upgrade without using up the rate limit", async () => {
+    mocks.canUseAi.mockResolvedValue({ allowed: false });
+
+    expect(await generateDescription(item)).toMatchObject({ success: false, upgradeRequired: true });
+    expect(mocks.checkRateLimit).not.toHaveBeenCalled();
+    expect(mocks.responsesCreate).not.toHaveBeenCalled();
+  });
+
+  it("stops at the rate limit", async () => {
+    mocks.checkRateLimit.mockResolvedValue({ success: false, remaining: 0, reset: 0 });
+
+    expect((await generateDescription(item)).error).toContain("Too many attempts");
+    expect(mocks.responsesCreate).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["empty", { status: "completed", output_text: "" }],
+    ["cut off", { status: "incomplete", output_text: "Official React docs that" }],
+  ])("returns an error when the answer is %s", async (_label, response) => {
+    mocks.responsesCreate.mockResolvedValue(response);
+
+    expect(await generateDescription(item)).toEqual({
+      success: false,
+      error: "The AI couldn't describe this item.",
+    });
+  });
+
+  it("reports an AI service error without logging the user's content", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.responsesCreate.mockRejectedValue(
+      new OpenAI.APIError(503, { message: item.title }, item.title, new Headers()),
+    );
+
+    expect((await generateDescription(item)).error).toContain("AI service is unavailable");
+    expect(JSON.stringify(log.mock.calls)).not.toContain(item.title);
   });
 });

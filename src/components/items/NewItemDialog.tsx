@@ -17,7 +17,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import ItemDescriptionField from "@/components/items/ItemDescriptionField";
 import ItemFormField from "@/components/items/ItemFormField";
 import ItemTagsField from "@/components/items/ItemTagsField";
 import ItemTypeSelector from "@/components/items/ItemTypeSelector";
@@ -143,6 +143,8 @@ function NewItemForm({
   const [progress, setProgress] = useState<number | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [isPending, startTransition] = useTransition();
+  // Saving waits for a running request, so the item isn't saved without the new description
+  const [isGenerating, setIsGenerating] = useState(false);
   // A locked type can't be created, so don't offer a file picker for it
   const uploadType = isUploadItemType(type) && !isTypeLocked ? type : null;
   // Only files and images go in folders, so load them once one of those is chosen
@@ -279,16 +281,24 @@ function NewItemForm({
           </ItemFormField>
         )}
 
-        <ItemFormField label="Description" error={fieldErrors.description}>
-          {(props) => (
-            <Textarea
-              {...props}
-              rows={2}
-              value={values.description}
-              onChange={(event) => setValue("description", event.target.value)}
-            />
-          )}
-        </ItemFormField>
+        <ItemDescriptionField
+          value={values.description}
+          onChange={(description) => setValue("description", description)}
+          source={{
+            type: type,
+            title: values.title,
+            content: hasContentField(type) ? values.content : undefined,
+            language: hasLanguageField(type) ? values.language : undefined,
+            url: hasUrlField(type) ? values.url : undefined,
+            fileName: uploadType ? file?.name : undefined,
+            tags: parseTagsInput(values.tags),
+          }}
+          rows={2}
+          error={fieldErrors.description}
+          disabled={isPending}
+          isGenerating={isGenerating}
+          onGeneratingChange={setIsGenerating}
+        />
 
         {hasLanguageField(type) && (
           <ItemFormField label="Language" error={fieldErrors.language}>
@@ -360,7 +370,7 @@ function NewItemForm({
         </Button>
         <Button
           type="submit"
-          disabled={isPending || isTypeLocked || !canSubmit(type, values, file)}
+          disabled={isPending || isGenerating || isTypeLocked || !canSubmit(type, values, file)}
         >
           {getSubmitLabel(isPending, progress)}
         </Button>
