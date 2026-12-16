@@ -1,18 +1,38 @@
-# Current Feature
+# Current Feature: AI Explain Code
 
 ## Status
 
 <!-- Not Started|In Progress|Completed -->
 
-Completed
+In Progress
 
 ## Goals
 
 <!-- Goals & requirements -->
 
+- `explainCode` server action with session check, Pro gating, Zod validation and rate limiting
+- "Explain" button (Sparkles icon) in the code editor header, next to the Copy button
+- Shown only for snippets and commands in the item drawer's read view, not in the create or edit forms
+- After generating, Code/Explain tabs in the editor header switch between the two views
+- Explanation rendered as markdown in the same space as the code
+- Concise explanation (about 200–300 words) covering what the code does and its key concepts
+- Loader2 spinner while generating
+- Free users see a Crown icon with the tooltip "AI features require Pro subscription"
+- Errors shown as toasts (Pro gating, rate limit, AI service errors)
+- Unit tests for the server action
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- Spec: `context/features/ai-explain-spec.md`; wider context in `docs/ai-integration-plan.md`
+- Explanations aren't saved to the database; each click generates a new one
+- Follow the existing AI patterns: `src/actions/ai.ts` (`getAiDenial`, `toAiFailure`), `src/lib/validations/ai.ts`, the shared `ai` rate limit (20/h per user)
+- Model: the spec says `gpt-5-nano`, which was shut down; use the existing `AI_MODEL` (`gpt-6-luna`)
+- Pro status: the spec passes `isPro` as a prop, but `useAiAccess()` already gives this to client components. It returns false both for free users and when `AI_ENABLED` is off, so the Crown needs a way to tell them apart (no Crown while AI is off)
+- The Crown for free users differs from "Suggest Tags" and "Generate Description", which are hidden without access
+- The plan doc suggests a streaming API route for explanations; the spec asks for a server action, so Favorite, Pin and Save wait while an explanation is generating
+- There's no shadcn `tooltip` component in the project yet
 
 ## History
 

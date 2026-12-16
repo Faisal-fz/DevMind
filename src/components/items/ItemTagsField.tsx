@@ -127,7 +127,7 @@ interface SuggestTagsButtonProps {
 
 // Hidden for users without AI access; the action checks again
 function SuggestTagsButton({ onClick, isSuggesting, disabled }: SuggestTagsButtonProps) {
-  if (!useAiAccess()) return null;
+  if (useAiAccess() !== "available") return null;
 
   return (
     <Button type="button" variant="ghost" size="xs" onClick={onClick} disabled={disabled || isSuggesting}>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { AI_CONTENT_LIMIT } from "@/lib/constants/ai";
-import { generateAutoTagsSchema, generateDescriptionSchema } from "./ai";
+import { AI_CONTENT_LIMIT, AI_EXPLAIN_CONTENT_LIMIT } from "@/lib/constants/ai";
+import { explainCodeSchema, generateAutoTagsSchema, generateDescriptionSchema } from "./ai";
 
 describe("generateAutoTagsSchema", () => {
   it("trims the title and cuts content to the AI limit", () => {
@@ -80,5 +80,42 @@ describe("generateDescriptionSchema", () => {
       expect(generateDescriptionSchema.safeParse({ ...base, title: "ok", ...fields }).success).toBe(false);
     }
     expect(generateDescriptionSchema.safeParse(null).success).toBe(false);
+  });
+});
+
+describe("explainCodeSchema", () => {
+  const base = { type: "snippet", content: "const a = 1;", language: "typescript" };
+
+  it("accepts code without a language", () => {
+    expect(explainCodeSchema.parse({ ...base, language: null })).toEqual({
+      ...base,
+      language: null,
+      isCutOff: false,
+    });
+  });
+
+  it("cuts long code and marks it as cut off", () => {
+    const atLimit = explainCodeSchema.parse({ ...base, content: "a".repeat(AI_EXPLAIN_CONTENT_LIMIT) });
+    const overLimit = explainCodeSchema.parse({
+      ...base,
+      content: "a".repeat(AI_EXPLAIN_CONTENT_LIMIT + 1),
+    });
+
+    expect(atLimit.isCutOff).toBe(false);
+    expect(overLimit.isCutOff).toBe(true);
+    expect(overLimit.content).toHaveLength(AI_EXPLAIN_CONTENT_LIMIT);
+  });
+
+  it("rejects other types, blank code and values an item couldn't hold", () => {
+    const invalid = [
+      { type: "prompt" },
+      { content: " \n" },
+      { content: "a".repeat(100_001) },
+      { language: "a".repeat(51) },
+    ];
+    for (const fields of invalid) {
+      expect(explainCodeSchema.safeParse({ ...base, ...fields }).success).toBe(false);
+    }
+    expect(explainCodeSchema.safeParse(null).success).toBe(false);
   });
 });

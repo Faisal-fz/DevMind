@@ -20,7 +20,7 @@ vi.mock("@/lib/rate-limit", async (importOriginal) => ({
   checkRateLimit: mocks.checkRateLimit,
 }));
 
-import { generateAutoTags, generateDescription } from "./ai";
+import { explainCode, generateAutoTags, generateDescription } from "./ai";
 
 const valid = { title: "useAuth hook", content: "export function useAuth() {}" };
 
@@ -217,5 +217,89 @@ describe("generateDescription", () => {
 
     expect((await generateDescription(item)).error).toContain("AI service is unavailable");
     expect(JSON.stringify(log.mock.calls)).not.toContain(item.title);
+  });
+});
+
+describe("explainCode", () => {
+  const code = { type: "command", content: "git reset --hard HEAD~1", language: "bash" };
+
+  beforeEach(() => {
+    mocks.responsesCreate.mockResolvedValue({
+      status: "completed",
+      output_text: "\nUndoes the last commit.\n\n### Gotchas\n\n- Changes are lost\n",
+    });
+  });
+
+  it("returns the explanation with its markdown kept", async () => {
+    const result = await explainCode(code);
+
+    expect(result).toEqual({
+      success: true,
+      data: { explanation: "Undoes the last commit.\n\n### Gotchas\n\n- Changes are lost" },
+    });
+    expect(mocks.canUseAi).toHaveBeenCalledWith("user-1");
+    expect(mocks.checkRateLimit).toHaveBeenCalledWith("ai", "user-1");
+    const request = mocks.responsesCreate.mock.calls[0][0];
+    expect(request).toMatchObject({ model: "test-model", store: false });
+    expect(request.input).toContain(JSON.stringify({ ...code, isCutOff: false }));
+  });
+
+  it.each([
+    ["another item type", { ...code, type: "note" }, "Only snippets and commands can be explained"],
+    ["empty code", { ...code, content: " \n" }, "There's no code to explain"],
+  ])("rejects %s before checking the session", async (_label, data, error) => {
+    expect(await explainCode(data)).toEqual({ success: false, error });
+    expect(mocks.auth).not.toHaveBeenCalled();
+  });
+
+  it("is unavailable while AI is switched off", async () => {
+    vi.stubEnv("AI_ENABLED", "false");
+
+    expect((await explainCode(code)).error).toBe("AI features aren't available yet.");
+    expect(mocks.responsesCreate).not.toHaveBeenCalled();
+  });
+
+  it("returns the signed-out error without a session", async () => {
+    mocks.auth.mockResolvedValue(null);
+
+    expect((await explainCode(code)).success).toBe(false);
+    expect(mocks.responsesCreate).not.toHaveBeenCalled();
+  });
+
+  it("asks free users to upgrade without using up the rate limit", async () => {
+    mocks.canUseAi.mockResolvedValue({ allowed: false });
+
+    expect(await explainCode(code)).toMatchObject({ success: false, upgradeRequired: true });
+    expect(mocks.checkRateLimit).not.toHaveBeenCalled();
+    expect(mocks.responsesCreate).not.toHaveBeenCalled();
+  });
+
+  it("stops at the rate limit", async () => {
+    mocks.checkRateLimit.mockResolvedValue({ success: false, remaining: 0, reset: 0 });
+
+    expect((await explainCode(code)).error).toContain("Too many attempts");
+    expect(mocks.responsesCreate).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["empty", { status: "completed", output_text: " " }],
+    ["cut off", { status: "incomplete", output_text: "Undoes the last" }],
+  ])("returns an error when the answer is %s", async (_label, response) => {
+    mocks.responsesCreate.mockResolvedValue(response);
+
+    expect(await explainCode(code)).toEqual({
+      success: false,
+      error: "The AI couldn't explain this code.",
+    });
+  });
+
+  it("reports an AI service error without logging the user's code", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.responsesCreate.mockRejectedValue(
+      new OpenAI.APIError(503, { message: code.content }, code.content, new Headers()),
+    );
+
+    expect((await explainCode(code)).error).toContain("AI service is unavailable");
+    expect(JSON.stringify(log.mock.calls)).not.toContain("git reset");
   });
 });

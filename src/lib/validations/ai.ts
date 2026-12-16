@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AI_CONTENT_LIMIT } from "@/lib/constants/ai";
+import { AI_CONTENT_LIMIT, AI_EXPLAIN_CONTENT_LIMIT } from "@/lib/constants/ai";
 import { CREATABLE_ITEM_TYPES } from "@/lib/constants/item-types";
 import { ITEM_LIMITS } from "@/lib/validations/items";
 
@@ -38,3 +38,23 @@ export const generateDescriptionSchema = z
 
 export type GenerateDescriptionInput = z.input<typeof generateDescriptionSchema>;
 export type GenerateDescriptionData = z.output<typeof generateDescriptionSchema>;
+
+// Only the types shown in the code editor; the rest are readable as they are
+export const explainCodeSchema = z
+  .object({
+    type: z.enum(["snippet", "command"], "Only snippets and commands can be explained"),
+    content: z
+      .string()
+      .max(ITEM_LIMITS.content, "Content is too long")
+      .trim()
+      .min(1, "There's no code to explain"),
+    language: z.string().trim().max(ITEM_LIMITS.language, "Language is too long").nullable(),
+  })
+  .transform((data) => ({
+    ...data,
+    content: data.content.slice(0, AI_EXPLAIN_CONTENT_LIMIT),
+    // Tells the model to mention that it only saw the beginning
+    isCutOff: data.content.length > AI_EXPLAIN_CONTENT_LIMIT,
+  }));
+
+export type ExplainCodeData = z.output<typeof explainCodeSchema>;
