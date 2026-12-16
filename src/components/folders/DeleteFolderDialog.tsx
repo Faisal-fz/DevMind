@@ -8,7 +8,7 @@ import { cn } from "cn";
 import { deleteFolder } from "@/actions/folders";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import { Button } from "@/components/ui/button";
-import { formatFolderCount } from "@/lib/constants/folders";
+import { formatCount } from "@/lib/format";
 import type { DeleteFolderResult } from "@/types/folders";
 
 interface DeleteFolderDialogProps {
@@ -79,7 +79,7 @@ export default function DeleteFolderDialog({
   const choiceName = useId();
   const [open, setOpen] = useState(false);
   const [deleteItems, setDeleteItems] = useState(false);
-  const items = formatFolderCount(itemCount, "item");
+  const items = formatCount(itemCount, "item");
 
   function handleOpenChange(nextOpen: boolean) {
     setOpen(nextOpen);
@@ -90,7 +90,7 @@ export default function DeleteFolderDialog({
   function handleSuccess(result: DeleteFolderResult) {
     const deleted = result.data?.deletedItems ?? 0;
     toast.success(
-      deleted > 0 ? `Folder and ${formatFolderCount(deleted, "item")} deleted` : "Folder deleted",
+      deleted > 0 ? `Folder and ${formatCount(deleted, "item")} deleted` : "Folder deleted",
     );
     router.replace(redirectTo);
     router.refresh();

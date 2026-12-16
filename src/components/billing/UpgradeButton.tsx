@@ -3,10 +3,10 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { cn } from "cn";
 import { Crown } from "lucide-react";
-import { auth } from "@/auth";
 import { buttonVariants } from "@/components/ui/button";
 import { userCanUpgrade } from "@/lib/billing/limits";
 import { UPGRADE_PATH } from "@/lib/constants/billing";
+import { getUserId } from "@/lib/session";
 
 // A failed check shouldn't break the top bar, so the button is just left out
 async function canUpgradeOrHide(userId: string): Promise<boolean> {
@@ -21,8 +21,7 @@ async function canUpgradeOrHide(userId: string): Promise<boolean> {
 async function UpgradeLink() {
   // auth() uses crypto before reading cookies, so opt into request-time rendering first
   await connection();
-  const session = await auth();
-  const userId = session?.user?.id;
+  const userId = await getUserId();
   if (!userId || !(await canUpgradeOrHide(userId))) return null;
 
   return (

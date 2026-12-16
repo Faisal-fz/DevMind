@@ -1,6 +1,7 @@
-import { FolderOpen, Layers, type LucideIcon } from "lucide-react";
+import { FolderOpen, Layers } from "lucide-react";
 import { cn } from "cn";
 import ProfileSection from "@/components/profile/ProfileSection";
+import StatCard, { type StatCardProps } from "@/components/shared/StatCard";
 import type { ProfileStats as ProfileStatsData } from "@/lib/db/profile";
 import {
   ITEM_TYPE_BG_COLORS,
@@ -14,14 +15,8 @@ interface ProfileStatsProps {
   stats: ProfileStatsData;
 }
 
-interface TotalCard {
-  label: string;
-  value: number;
-  icon: LucideIcon;
-}
-
 export default function ProfileStats({ stats }: ProfileStatsProps) {
-  const totals: TotalCard[] = [
+  const totals: StatCardProps[] = [
     { label: "Total Items", value: stats.items, icon: Layers },
     { label: "Collections", value: stats.collections, icon: FolderOpen },
   ];
@@ -29,14 +24,8 @@ export default function ProfileStats({ stats }: ProfileStatsProps) {
   return (
     <ProfileSection title="Usage" description="What you've saved in DevMind">
       <div className="grid grid-cols-2 gap-4">
-        {totals.map(({ label, value, icon: Icon }) => (
-          <div key={label} className="rounded-lg border bg-background/40 p-4">
-            <div className="flex items-center justify-between gap-2">
-              <p className="truncate text-sm text-muted-foreground">{label}</p>
-              <Icon className="size-4 shrink-0 text-muted-foreground" />
-            </div>
-            <p className="mt-2 text-2xl font-semibold tabular-nums">{value}</p>
-          </div>
+        {totals.map((total) => (
+          <StatCard key={total.label} {...total} className="rounded-lg bg-background/40" />
         ))}
       </div>
 

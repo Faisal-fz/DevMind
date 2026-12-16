@@ -9,6 +9,7 @@ import { ItemsListSkeleton } from "@/components/items/ItemsList";
 import Pagination from "@/components/shared/Pagination";
 import { ITEMS_PER_PAGE } from "@/lib/constants/pagination";
 import { getCollectionDetail } from "@/lib/db/collections";
+import { formatCount } from "@/lib/format";
 import { getPageHref, getTotalPages, parsePageParam } from "@/lib/pagination";
 
 export const metadata: Metadata = { title: "Collection | DevMind" };
@@ -53,9 +54,7 @@ async function CollectionPageContent({ params, searchParams }: CollectionPageCon
             />
           </div>
         </div>
-        <p className="text-sm text-muted-foreground">
-          {itemCount} {itemCount === 1 ? "item" : "items"}
-        </p>
+        <p className="text-sm text-muted-foreground">{formatCount(itemCount, "item")}</p>
         {collection.description && (
           <p className="text-muted-foreground">{collection.description}</p>
         )}

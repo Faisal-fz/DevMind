@@ -2,12 +2,11 @@ import { CalendarDays, Mail } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import UserAvatar from "@/components/shared/UserAvatar";
 import type { UserProfile } from "@/lib/db/profile";
+import { formatLongDate } from "@/lib/format";
 
 interface ProfileInfoProps {
   profile: UserProfile;
 }
-
-const JOINED_FORMAT = new Intl.DateTimeFormat("en-US", { dateStyle: "long" });
 
 export default function ProfileInfo({ profile }: ProfileInfoProps) {
   const { name, email, image, createdAt, hasPassword } = profile;
@@ -32,7 +31,7 @@ export default function ProfileInfo({ profile }: ProfileInfoProps) {
         </p>
         <p className="flex items-center justify-center gap-2 text-sm text-muted-foreground sm:justify-start">
           <CalendarDays className="size-4 shrink-0" />
-          Joined {JOINED_FORMAT.format(createdAt)}
+          Joined {formatLongDate(createdAt)}
         </p>
       </div>
     </section>

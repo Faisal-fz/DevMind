@@ -1,6 +1,7 @@
-import { Download, Pin, Star } from "lucide-react";
+import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import ItemCardButton from "@/components/items/ItemCardButton";
+import ItemStatusIcons from "@/components/items/ItemStatusIcons";
 import SelectableItem from "@/components/items/SelectableItem";
 import RemoveFromFolderButton from "@/components/folders/RemoveFromFolderButton";
 import type { FileListItem } from "@/lib/db/items";
@@ -44,12 +45,7 @@ export default function FileRow({ item, inFolder = false }: FileRowProps) {
             <h3 className="flex min-w-0">
               <ItemCardButton itemId={item.id} title={item.title} />
             </h3>
-            {item.isPinned && (
-              <Pin className="size-3.5 shrink-0 text-muted-foreground" aria-label="Pinned" />
-            )}
-            {item.isFavorite && (
-              <Star className="size-3.5 shrink-0 fill-yellow-400 text-yellow-400" aria-label="Favorite" />
-            )}
+            <ItemStatusIcons isPinned={item.isPinned} isFavorite={item.isFavorite} />
           </div>
           {item.fileName && item.fileName !== item.title && (
             <p className="truncate text-sm text-muted-foreground">{item.fileName}</p>

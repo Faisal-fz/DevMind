@@ -1,8 +1,8 @@
 import { Suspense, type ComponentProps } from "react";
 import { connection } from "next/server";
-import { auth } from "@/auth";
 import NewItemDialog from "@/components/items/NewItemDialog";
 import { canUploadFiles } from "@/lib/billing/limits";
+import { getUserId } from "@/lib/session";
 import { UPLOAD_ITEM_TYPES } from "@/lib/uploads";
 
 type NewItemButtonProps = Omit<ComponentProps<typeof NewItemDialog>, "lockedTypes" | "disabled">;
@@ -12,8 +12,7 @@ type NewItemButtonProps = Omit<ComponentProps<typeof NewItemDialog>, "lockedType
 async function NewItemDialogWithAccess(props: NewItemButtonProps) {
   // auth() uses crypto before reading cookies, so opt into request-time rendering first
   await connection();
-  const session = await auth();
-  const userId = session?.user?.id;
+  const userId = await getUserId();
   const uploadsAllowed = userId ? await canUploadFilesOrAllow(userId) : true;
   return <NewItemDialog {...props} lockedTypes={uploadsAllowed ? undefined : UPLOAD_ITEM_TYPES} />;
 }

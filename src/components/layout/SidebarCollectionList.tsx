@@ -1,12 +1,11 @@
-import { ArrowRight, Package, Star } from "lucide-react";
+import { ArrowRight, Package } from "lucide-react";
 import { connection } from "next/server";
 import { cn } from "cn";
 import SidebarLink from "@/components/layout/SidebarLink";
-import { auth } from "@/auth";
+import FavoriteStar from "@/components/shared/FavoriteStar";
 import { getSidebarCollections, type CollectionSummary } from "@/lib/db/collections";
 import { ITEM_TYPE_DOT_COLORS, isItemTypeName } from "@/lib/constants/item-types";
-
-const SKELETON_COUNT = 5;
+import { getUserId } from "@/lib/session";
 
 interface CollectionGroupProps {
   label: string;
@@ -50,7 +49,7 @@ function CollectionGroup({ label, collections, showFavorite = false }: Collectio
               )}
               <span className="flex-1 truncate">{collection.name}</span>
               {showFavorite ? (
-                <Star className="size-3.5 fill-yellow-400 text-yellow-400" aria-label="Favorite" />
+                <FavoriteStar />
               ) : (
                 <span className="text-xs text-muted-foreground tabular-nums">
                   {collection.itemCount}
@@ -67,8 +66,7 @@ function CollectionGroup({ label, collections, showFavorite = false }: Collectio
 export default async function SidebarCollectionList() {
   // auth() uses crypto before reading cookies, so opt into request-time rendering first
   await connection();
-  const session = await auth();
-  const userId = session?.user?.id;
+  const userId = await getUserId();
   if (!userId) return null;
 
   const { favorites, recent } = await getSidebarCollections(userId);
@@ -82,15 +80,5 @@ export default async function SidebarCollectionList() {
         <span className="flex-1 truncate">View all collections</span>
       </SidebarLink>
     </div>
-  );
-}
-
-export function SidebarCollectionListSkeleton() {
-  return (
-    <ul className="space-y-0.5">
-      {Array.from({ length: SKELETON_COUNT }, (_, index) => (
-        <li key={index} className="h-8 animate-pulse rounded-md bg-sidebar-accent/50" />
-      ))}
-    </ul>
   );
 }

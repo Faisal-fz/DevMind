@@ -3,13 +3,10 @@ import Link from "next/link";
 import { Layers, LayoutDashboard } from "lucide-react";
 import SidebarLink from "@/components/layout/SidebarLink";
 import SidebarSection from "@/components/layout/SidebarSection";
-import SidebarTypeList, { SidebarTypeListSkeleton } from "@/components/layout/SidebarTypeList";
-import SidebarCollectionList, {
-  SidebarCollectionListSkeleton,
-} from "@/components/layout/SidebarCollectionList";
-import SidebarFolderList, {
-  SidebarFolderListSkeleton,
-} from "@/components/layout/SidebarFolderList";
+import SidebarListSkeleton from "@/components/layout/SidebarListSkeleton";
+import SidebarTypeList from "@/components/layout/SidebarTypeList";
+import SidebarCollectionList from "@/components/layout/SidebarCollectionList";
+import SidebarFolderList from "@/components/layout/SidebarFolderList";
 import SidebarUser,{ SidebarUserSkeleton } from "@/components/layout/SidebarUser";
 
 export default function SidebarContent() {
@@ -37,20 +34,20 @@ export default function SidebarContent() {
           </SidebarLink>
         </Suspense>
         <SidebarSection title="Types">
-          <Suspense fallback={<SidebarTypeListSkeleton />}>
+          <Suspense fallback={<SidebarListSkeleton rows={7} />}>
             <SidebarTypeList />
           </Suspense>
         </SidebarSection>
         <div className="space-y-4 in-data-[collapsed]:hidden">
           <div className="mx-2 border-t border-sidebar-border" />
           <SidebarSection title="Collections">
-            <Suspense fallback={<SidebarCollectionListSkeleton />}>
+            <Suspense fallback={<SidebarListSkeleton rows={5} />}>
               <SidebarCollectionList />
             </Suspense>
           </SidebarSection>
           <div className="mx-2 border-t border-sidebar-border" />
           <SidebarSection title="Folders">
-            <Suspense fallback={<SidebarFolderListSkeleton />}>
+            <Suspense fallback={<SidebarListSkeleton rows={3} />}>
               <SidebarFolderList />
             </Suspense>
           </SidebarSection>

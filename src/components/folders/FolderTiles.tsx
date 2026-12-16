@@ -1,10 +1,10 @@
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { auth } from "@/auth";
 import FolderDropTarget from "@/components/folders/FolderDropTarget";
 import FolderTile from "@/components/folders/FolderTile";
 import { getFolders } from "@/lib/db/folders";
 import { getItemTypeHref } from "@/lib/constants/item-types";
+import { getUserId } from "@/lib/session";
 
 const SKELETON_COUNT = 4;
 const TILE_GRID_CLASS = "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4";
@@ -17,8 +17,7 @@ interface FolderTilesProps {
 export default async function FolderTiles({ typeName }: FolderTilesProps) {
   // auth() uses crypto before reading cookies, so opt into request-time rendering first
   await connection();
-  const session = await auth();
-  const userId = session?.user?.id;
+  const userId = await getUserId();
   if (!userId) redirect(`/sign-in?callbackUrl=${getItemTypeHref(typeName)}`);
 
   const folders = await getFolders(userId);

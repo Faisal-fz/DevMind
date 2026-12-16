@@ -5,7 +5,7 @@ import { FolderInput } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import MoveToFolderDialog from "@/components/folders/MoveToFolderDialog";
 import { useItemSelection } from "@/components/items/ItemSelectionProvider";
-import { formatFolderCount } from "@/lib/constants/folders";
+import { formatCount } from "@/lib/format";
 
 interface SelectionBarProps {
   // Set on a folder page, so "No folder" is offered and the folder itself isn't
@@ -32,7 +32,7 @@ export default function SelectionBar({ currentFolderId }: SelectionBarProps) {
           <p className="text-sm whitespace-nowrap" aria-live="polite">
             {count === 0
               ? "Select items to move"
-              : `${formatFolderCount(count, "item")} selected`}
+              : `${formatCount(count, "item")} selected`}
           </p>
           <Button
             size="lg"

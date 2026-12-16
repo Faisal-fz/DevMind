@@ -7,8 +7,7 @@ import { cancelSubscription } from "@/actions/billing";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { GENERIC_ERROR } from "@/lib/constants/errors";
-
-const DATE_FORMAT = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" });
+import { formatLongDate } from "@/lib/format";
 
 interface CancelSubscriptionDialogProps {
   // ISO date the current paid period ends
@@ -18,7 +17,7 @@ interface CancelSubscriptionDialogProps {
 export default function CancelSubscriptionDialog({ currentPeriodEnd }: CancelSubscriptionDialogProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const periodEnd = currentPeriodEnd ? DATE_FORMAT.format(new Date(currentPeriodEnd)) : null;
+  const periodEnd = currentPeriodEnd ? formatLongDate(currentPeriodEnd) : null;
 
   function handleSuccess() {
     toast.success("Subscription cancelled", {

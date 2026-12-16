@@ -58,8 +58,3 @@ export function isFolderItemType(name: string): name is FolderItemType {
 export function getFolderHref(folderId: string): string {
   return `/folders/${folderId}`;
 }
-
-// "1 image", "3 files", "2 items"
-export function formatFolderCount(count: number, typeName: "image" | "file" | "item"): string {
-  return `${count} ${typeName}${count === 1 ? "" : "s"}`;
-}

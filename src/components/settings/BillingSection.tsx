@@ -12,9 +12,8 @@ import { isBillingEnabled } from "@/lib/billing/access";
 import { computeIsPro } from "@/lib/billing/status";
 import { BILLING_PLANS } from "@/lib/constants/billing";
 import { getBillingSummary } from "@/lib/db/billing";
+import { formatLongDate } from "@/lib/format";
 import type { BillingSummary } from "@/types/billing";
-
-const DATE_FORMAT = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" });
 
 // Statuses Razorpay will charge again at the end of the period, so the user can cancel them
 const RENEWING_STATUSES: ReadonlySet<SubscriptionStatus> = new Set(["ACTIVE", "PENDING"]);
@@ -28,7 +27,7 @@ function Notice({ children }: { children: React.ReactNode }) {
 }
 
 function PeriodLine({ summary }: { summary: BillingSummary }) {
-  const periodEnd = summary.currentPeriodEnd && DATE_FORMAT.format(summary.currentPeriodEnd);
+  const periodEnd = summary.currentPeriodEnd && formatLongDate(summary.currentPeriodEnd);
   if (!periodEnd) return null;
   if (summary.cancelAtPeriodEnd) {
     return <p className="text-sm text-muted-foreground">Cancels on {periodEnd}. You keep Pro until then.</p>;

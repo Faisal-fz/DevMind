@@ -6,6 +6,7 @@ import type { BeforeMount, OnMount } from "@monaco-editor/react";
 import { Check, Copy } from "lucide-react";
 import { cn } from "cn";
 import MarkdownPreview from "@/components/shared/MarkdownPreview";
+import WindowDots from "@/components/shared/WindowDots";
 import { Button } from "@/components/ui/button";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { useEditorPreferences } from "@/components/shared/EditorPreferencesContext";
@@ -58,16 +59,6 @@ const defineThemes: BeforeMount = (monaco) => {
     monaco.editor.defineTheme(name, data);
   }
 };
-
-function WindowDots() {
-  return (
-    <div className="flex items-center gap-1.5" aria-hidden="true">
-      <span className="size-3 rounded-full bg-[#ff5f57]" />
-      <span className="size-3 rounded-full bg-[#febc2e]" />
-      <span className="size-3 rounded-full bg-[#28c840]" />
-    </div>
-  );
-}
 
 export default function CodeEditor({
   value,

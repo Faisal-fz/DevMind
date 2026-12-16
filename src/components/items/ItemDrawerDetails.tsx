@@ -16,17 +16,10 @@ import { Badge } from "@/components/ui/badge";
 import MarkdownEditor from "@/components/shared/MarkdownEditor";
 import { isCodeItemType, isMarkdownItemType } from "@/lib/constants/item-types";
 import { getFolderColorClasses, getFolderHref } from "@/lib/constants/folders";
-import { formatFileSize } from "@/lib/format";
+import { formatFileSize, formatLongDate } from "@/lib/format";
 import { getItemFileUrl } from "@/lib/uploads";
 import { isSafeHttpUrl } from "@/lib/url";
 import type { ItemDetailData } from "@/types/items";
-
-const DATE_FORMAT = new Intl.DateTimeFormat("en-US", {
-  month: "long",
-  day: "numeric",
-  year: "numeric",
-  timeZone: "UTC",
-});
 
 interface ItemDrawerDetailsProps {
   item: ItemDetailData;
@@ -211,9 +204,9 @@ export function ItemDrawerMeta({ item }: ItemDrawerDetailsProps) {
       <DetailSection title="Details" icon={Calendar}>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
           <dt className="text-muted-foreground">Created</dt>
-          <dd className="text-right">{DATE_FORMAT.format(new Date(item.createdAt))}</dd>
+          <dd className="text-right">{formatLongDate(item.createdAt)}</dd>
           <dt className="text-muted-foreground">Updated</dt>
-          <dd className="text-right">{DATE_FORMAT.format(new Date(item.updatedAt))}</dd>
+          <dd className="text-right">{formatLongDate(item.updatedAt)}</dd>
         </dl>
       </DetailSection>
     </>
