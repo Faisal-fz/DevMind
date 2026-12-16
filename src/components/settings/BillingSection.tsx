@@ -1,12 +1,10 @@
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { ExternalLink } from "lucide-react";
 import { auth } from "@/auth";
 import BillingStatusBadge from "@/components/billing/BillingStatusBadge";
 import CancelSubscriptionDialog from "@/components/billing/CancelSubscriptionDialog";
 import PlanPicker from "@/components/billing/PlanPicker";
 import ProfileSection from "@/components/profile/ProfileSection";
-import { buttonVariants } from "@/components/ui/button";
 import type { SubscriptionStatus } from "@/generated/prisma/client";
 import { isBillingEnabled } from "@/lib/billing/access";
 import { computeIsPro } from "@/lib/billing/status";
@@ -47,32 +45,25 @@ function PeriodLine({ summary }: { summary: BillingSummary }) {
   );
 }
 
-function HaltedNotice({ shortUrl }: { shortUrl: string | null }) {
+function HaltedNotice({ hasPro }: { hasPro: boolean }) {
   return (
-    <div
+    <p
       role="alert"
-      className="flex flex-col gap-3 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm sm:flex-row sm:items-center sm:justify-between"
+      className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
     >
-      <p className="text-destructive">
-        Payment failed. Update your payment method to continue with Pro.
-        {!shortUrl && " Use the link in Razorpay's email about the failed payment."}
-      </p>
-      {shortUrl && (
-        <a
-          href={shortUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={buttonVariants({ variant: "outline", size: "sm" })}
-        >
-          Update payment method
-          <ExternalLink />
-        </a>
-      )}
-    </div>
+      {hasPro
+        ? "Your last payment failed. You keep Pro until the date above, then you can subscribe again."
+        : "Your last payment failed, so Pro has ended. Subscribe again to get it back. Your old subscription is cancelled first, so you won't be charged twice."}
+    </p>
   );
 }
 
-function SubscriptionDetails({ summary }: { summary: BillingSummary }) {
+interface SubscriptionDetailsProps {
+  summary: BillingSummary;
+  hasPro: boolean;
+}
+
+function SubscriptionDetails({ summary, hasPro }: SubscriptionDetailsProps) {
   const planLabel = summary.plan ? BILLING_PLANS[summary.plan].label : null;
   const canCancel = RENEWING_STATUSES.has(summary.status) && !summary.cancelAtPeriodEnd;
 
@@ -88,7 +79,7 @@ function SubscriptionDetails({ summary }: { summary: BillingSummary }) {
       {summary.status === "PENDING" && (
         <Notice>Your last payment failed and Razorpay is retrying it. You keep Pro meanwhile.</Notice>
       )}
-      {summary.status === "HALTED" && <HaltedNotice shortUrl={summary.shortUrl} />}
+      {summary.status === "HALTED" && <HaltedNotice hasPro={hasPro} />}
       {canCancel && (
         <CancelSubscriptionDialog
           currentPeriodEnd={summary.currentPeriodEnd?.toISOString() ?? null}
@@ -121,8 +112,7 @@ export default async function BillingSection() {
     new Date(),
     summary.cancelAtPeriodEnd,
   );
-  // A halted subscription is still live at Razorpay and resumes once the payment method is fixed, so it's
-  // shown even after access ends: a new checkout on top of it could bill the user twice
+  // A halted subscription is shown even after access ends, to explain why it ended
   const showSubscription = hasPro || summary.status === "HALTED";
 
   return (
@@ -134,11 +124,16 @@ export default async function BillingSection() {
           : "Upgrade to Pro for unlimited items, uploads and AI features"
       }
     >
-      {showSubscription ? (
-        <SubscriptionDetails summary={summary} />
-      ) : (
-        <PlanPicker name={session?.user?.name} email={session?.user?.email} />
-      )}
+      <div className="space-y-6">
+        {showSubscription && <SubscriptionDetails summary={summary} hasPro={hasPro} />}
+        {!hasPro && (
+          <PlanPicker
+            name={session?.user?.name}
+            email={session?.user?.email}
+            submitLabel={summary.status === "HALTED" ? "Subscribe again" : undefined}
+          />
+        )}
+      </div>
     </ProfileSection>
   );
 }

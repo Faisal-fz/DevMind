@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getBillingPlanByPlanId } from "@/lib/billing/plans";
 import { computeIsPro, mapRazorpayStatus } from "@/lib/billing/status";
-import { getRazorpay } from "@/lib/razorpay";
+import { getWebhookRazorpay } from "@/lib/razorpay";
 import type { BillingPlan, SubscriptionStatus } from "@/generated/prisma/client";
 import type {
   BillingSummary,
@@ -10,22 +10,10 @@ import type {
   SyncedSubscription,
 } from "@/types/billing";
 
-// A failed lookup only hides the payment link, so the settings page still loads
-async function getSubscriptionShortUrl(subscriptionId: string): Promise<string | null> {
-  try {
-    const subscription = await getRazorpay().subscriptions.fetch(subscriptionId);
-    return subscription.short_url || null;
-  } catch (error) {
-    console.error(`Failed to fetch subscription ${subscriptionId}:`, error);
-    return null;
-  }
-}
-
 export async function getBillingSummary(userId: string): Promise<BillingSummary | null> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
     select: {
-      razorpaySubscriptionId: true,
       subscriptionStatus: true,
       subscriptionPlan: true,
       currentPeriodEnd: true,
@@ -35,18 +23,12 @@ export async function getBillingSummary(userId: string): Promise<BillingSummary 
   });
   if (!user) return null;
 
-  const shortUrl =
-    user.subscriptionStatus === "HALTED" && user.razorpaySubscriptionId
-      ? await getSubscriptionShortUrl(user.razorpaySubscriptionId)
-      : null;
-
   return {
     status: user.subscriptionStatus,
     plan: user.subscriptionPlan,
     currentPeriodEnd: user.currentPeriodEnd,
     isPro: user.isPro,
     cancelAtPeriodEnd: user.cancelAtPeriodEnd,
-    shortUrl,
   };
 }
 
@@ -99,12 +81,36 @@ export async function saveCreatedSubscription(
 
 const ENDED_STATUSES: ReadonlySet<SubscriptionStatus> = new Set(["CANCELLED", "COMPLETED"]);
 
-const OWNER_SELECT = { id: true, razorpaySubscriptionId: true, currentPeriodEnd: true } as const;
+const OWNER_SELECT = {
+  id: true,
+  razorpaySubscriptionId: true,
+  subscriptionStatus: true,
+  currentPeriodEnd: true,
+} as const;
 
 interface SubscriptionOwner {
   id: string;
   razorpaySubscriptionId: string | null;
+  subscriptionStatus: SubscriptionStatus;
   currentPeriodEnd: Date | null;
+}
+
+async function isCurrentPeriodPaid(entity: RazorpaySubscriptionEntity): Promise<boolean> {
+  const { items } = await getWebhookRazorpay().invoices.all({ subscription_id: entity.id });
+  return items.some((invoice) => invoice.status === "paid" && invoice.billing_end === entity.current_end);
+}
+
+// Razorpay makes a halted subscription active again once the card is updated, without charging for the
+// period that failed. It stays halted here until a period is paid for, so that time isn't free.
+async function getStatus(
+  entity: RazorpaySubscriptionEntity,
+  owner: SubscriptionOwner,
+): Promise<SubscriptionStatus> {
+  const status = mapRazorpayStatus(entity.status);
+  const wasHalted =
+    owner.subscriptionStatus === "HALTED" && owner.razorpaySubscriptionId === entity.id;
+  if (status !== "ACTIVE" || !wasHalted) return status;
+  return (await isCurrentPeriodPaid(entity)) ? "ACTIVE" : "HALTED";
 }
 
 // The end of the last period that was paid for. When a renewal fails, Razorpay has already moved
@@ -152,7 +158,7 @@ export async function syncSubscription(
   const owner = await findSubscriptionOwner(entity);
   if (!owner) return null;
 
-  const status = mapRazorpayStatus(entity.status);
+  const status = await getStatus(entity, owner);
   const plan = getBillingPlanByPlanId(entity.plan_id);
   if (!plan) console.error(`Unknown Razorpay plan: ${entity.plan_id}`);
   const currentPeriodEnd = getPaidPeriodEnd(entity, status, owner);

@@ -32,7 +32,7 @@ export function getRazorpay(): Razorpay {
   return client;
 }
 
-// For the webhook route only, which has to answer quickly; Razorpay retries when it fails
+// For everything the webhook route calls, which has to answer quickly; Razorpay retries when it fails
 export function getWebhookRazorpay(): Razorpay {
   webhookClient ??= createClient(WEBHOOK_REQUEST_TIMEOUT_MS);
   return webhookClient;

@@ -40,8 +40,6 @@ const PAYMENT_PROCESSING_ERROR =
 const CHECKOUT_CONFLICT_ERROR = "Checkout was started somewhere else. Please try again.";
 const INVALID_PAYMENT_ERROR = "We couldn't verify your payment.";
 const PAYMENT_MISMATCH_ERROR = "This payment doesn't match your subscription.";
-const PAYMENT_FAILED_ERROR =
-  "Your last payment failed. Update your payment method in settings instead of subscribing again.";
 const NO_SUBSCRIPTION_ERROR = "You don't have an active subscription to cancel.";
 const ALREADY_CANCELLING_ERROR = "Your subscription is already set to cancel.";
 
@@ -73,6 +71,28 @@ async function clearLeftoverSubscription(subscriptionId: string, now: Date): Pro
   return synced?.isPro ? ALREADY_PRO_ERROR : PAYMENT_PROCESSING_ERROR;
 }
 
+// A halted subscription is still live at Razorpay and can start charging again, so it's cancelled before
+// the user subscribes again. Returns an error to stop at, or null to go ahead with a new subscription.
+async function endHaltedSubscription(subscriptionId: string, now: Date): Promise<string | null> {
+  let latest;
+  try {
+    latest = toSubscriptionEntity(await getRazorpay().subscriptions.fetch(subscriptionId));
+  } catch (error) {
+    if (isRazorpayNotFoundError(error)) return null;
+    throw error;
+  }
+
+  // A later charge may have gone through without its webhook arriving: never cancel a paid subscription
+  const synced = await syncSubscription(latest, now);
+  if (!synced) return CHECKOUT_CONFLICT_ERROR;
+  if (synced.isPro) return ALREADY_PRO_ERROR;
+
+  await cancelSubscriptionNow(subscriptionId);
+  // Saved here rather than left to the webhook, which could change the status in the middle of checkout
+  const ended = await syncSubscription({ ...latest, status: "cancelled" }, now);
+  return ended ? null : CHECKOUT_CONFLICT_ERROR;
+}
+
 async function cancelQuietly(subscriptionId: string): Promise<void> {
   try {
     await getRazorpay().subscriptions.cancel(subscriptionId, false);
@@ -82,11 +102,8 @@ async function cancelQuietly(subscriptionId: string): Promise<void> {
 }
 
 async function startSubscription(userId: string, plan: BillingPlan): Promise<CreateSubscriptionResult> {
-  const state = await getSubscriptionState(userId);
+  let state = await getSubscriptionState(userId);
   if (!state) return { success: false, error: SIGNED_OUT_ERROR };
-
-  // Still live at Razorpay and can resume, so a second subscription could bill the user twice
-  if (state.subscriptionStatus === "HALTED") return { success: false, error: PAYMENT_FAILED_ERROR };
 
   const now = new Date();
   if (computeIsPro(state.subscriptionStatus, state.currentPeriodEnd, now, state.cancelAtPeriodEnd)) {
@@ -96,6 +113,14 @@ async function startSubscription(userId: string, plan: BillingPlan): Promise<Cre
   if (state.subscriptionStatus === "CREATED" && state.razorpaySubscriptionId) {
     const stopError = await clearLeftoverSubscription(state.razorpaySubscriptionId, now);
     if (stopError) return { success: false, error: stopError };
+  }
+
+  if (state.subscriptionStatus === "HALTED" && state.razorpaySubscriptionId) {
+    const stopError = await endHaltedSubscription(state.razorpaySubscriptionId, now);
+    if (stopError) return { success: false, error: stopError };
+    // Ending it changed the saved status, which saving the new subscription below has to match
+    state = await getSubscriptionState(userId);
+    if (!state) return { success: false, error: SIGNED_OUT_ERROR };
   }
 
   const subscription = await getRazorpay().subscriptions.create({

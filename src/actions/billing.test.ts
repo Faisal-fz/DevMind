@@ -143,23 +143,99 @@ describe("createSubscription", () => {
     expect(mocks.create).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ["running", DAY_MS],
-    ["over", -DAY_MS],
-  ])("refuses a halted subscription while its paid period is %s", async (_label, offset) => {
-    mocks.getSubscriptionState.mockResolvedValue({
-      razorpaySubscriptionId: "sub_1",
+  describe("after a payment failed for good", () => {
+    const haltedState = {
+      razorpaySubscriptionId: "sub_old",
       subscriptionStatus: "HALTED",
-      currentPeriodEnd: new Date(Date.now() + offset),
+      currentPeriodEnd: new Date(Date.now() - DAY_MS),
       cancelAtPeriodEnd: false,
+    };
+    const endedState = { ...haltedState, subscriptionStatus: "CANCELLED" };
+
+    beforeEach(() => {
+      mocks.getSubscriptionState.mockResolvedValueOnce(haltedState).mockResolvedValueOnce(endedState);
+      mocks.fetch.mockResolvedValue(razorpaySubscription({ id: "sub_old", status: "halted" }));
+      mocks.syncSubscription
+        .mockResolvedValueOnce({ status: "HALTED", isPro: false })
+        .mockResolvedValueOnce({ status: "CANCELLED", isPro: false });
     });
 
-    const result = await createSubscription({ plan: "MONTHLY" });
+    it("ends the halted subscription before starting a new one", async () => {
+      await expect(createSubscription({ plan: "YEARLY" })).resolves.toEqual({
+        success: true,
+        data: { subscriptionId: "sub_new" },
+      });
+      expect(mocks.cancel).toHaveBeenCalledTimes(1);
+      expect(mocks.cancel).toHaveBeenCalledWith("sub_old", false);
+      expect(mocks.syncSubscription).toHaveBeenLastCalledWith(
+        expect.objectContaining({ id: "sub_old", status: "cancelled" }),
+        expect.any(Date),
+      );
+      expect(mocks.cancel.mock.invocationCallOrder[0]).toBeLessThan(
+        mocks.create.mock.invocationCallOrder[0],
+      );
+      // Saved over the state after ending the old one, or the save would always lose
+      expect(mocks.saveCreatedSubscription).toHaveBeenCalledWith("user-1", endedState, {
+        id: "sub_new",
+        plan: "YEARLY",
+      });
+    });
 
-    expect(result.success).toBe(false);
-    expect(result.error).toMatch(/Update your payment method/);
-    expect(mocks.create).not.toHaveBeenCalled();
-    expect(mocks.saveCreatedSubscription).not.toHaveBeenCalled();
+    it("doesn't cancel it when a later charge has gone through", async () => {
+      mocks.syncSubscription.mockReset();
+      mocks.syncSubscription.mockResolvedValue({ status: "ACTIVE", isPro: true });
+
+      const result = await createSubscription({ plan: "MONTHLY" });
+
+      expect(result).toEqual({ success: false, error: "You already have Pro." });
+      expect(mocks.cancel).not.toHaveBeenCalled();
+      expect(mocks.create).not.toHaveBeenCalled();
+    });
+
+    it("doesn't start a new one when the old one can't be cancelled", async () => {
+      mocks.cancel.mockRejectedValue(new Error("Razorpay down"));
+
+      const result = await createSubscription({ plan: "MONTHLY" });
+
+      expect(result).toEqual({ success: false, error: GENERIC_ERROR });
+      expect(mocks.create).not.toHaveBeenCalled();
+    });
+
+    it("stops when the saved subscription changed meanwhile", async () => {
+      mocks.syncSubscription.mockReset();
+      mocks.syncSubscription.mockResolvedValue(null);
+
+      const result = await createSubscription({ plan: "MONTHLY" });
+
+      expect(result.error).toBe("Checkout was started somewhere else. Please try again.");
+      expect(mocks.cancel).not.toHaveBeenCalled();
+      expect(mocks.create).not.toHaveBeenCalled();
+    });
+
+    it("carries on when Razorpay doesn't know the old subscription", async () => {
+      mocks.fetch.mockRejectedValue({
+        statusCode: 400,
+        error: { description: "The id provided does not exist" },
+      });
+
+      const result = await createSubscription({ plan: "MONTHLY" });
+
+      expect(result.success).toBe(true);
+      expect(mocks.cancel).not.toHaveBeenCalled();
+    });
+
+    it("refuses while a paid period is still running", async () => {
+      mocks.getSubscriptionState.mockReset();
+      mocks.getSubscriptionState.mockResolvedValue({
+        ...haltedState,
+        currentPeriodEnd: new Date(Date.now() + DAY_MS),
+      });
+
+      const result = await createSubscription({ plan: "MONTHLY" });
+
+      expect(result.error).toBe("You already have Pro.");
+      expect(mocks.cancel).not.toHaveBeenCalled();
+    });
   });
 
   it("refuses while a scheduled cancellation's period is still running", async () => {
