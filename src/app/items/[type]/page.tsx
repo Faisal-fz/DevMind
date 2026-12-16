@@ -73,11 +73,14 @@ async function ItemsPageContent({ params, searchParams }: ItemsPageContentProps)
           {isFolderType && <SelectModeButton />}
           {isFolderType && <FolderDialog />}
           {isCreatableItemType(typeName) && (
-            <NewItemButton
-              defaultType={typeName}
-              label={`New ${getItemTypeSingularLabel(typeName)}`}
-              shortLabel="New"
-            />
+            // Hidden while ItemsEmptyState shows, since it has the same button
+            <div className="group-has-[[data-empty-state]]/items:hidden">
+              <NewItemButton
+                defaultType={typeName}
+                label={`New ${getItemTypeSingularLabel(typeName)}`}
+                shortLabel="New"
+              />
+            </div>
           )}
         </div>
       </header>
@@ -113,7 +116,7 @@ function ItemsPageSkeleton() {
 
 export default function ItemsPage({ params, searchParams }: PageProps<"/items/[type]">) {
   return (
-    <div className="mx-auto max-w-7xl space-y-6">
+    <div className="group/items mx-auto max-w-7xl space-y-6">
       <Suspense fallback={<ItemsPageSkeleton />}>
         <ItemsPageContent params={params} searchParams={searchParams} />
       </Suspense>
